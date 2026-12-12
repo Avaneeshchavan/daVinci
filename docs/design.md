@@ -391,6 +391,11 @@ Increase Contrast uses the one separator hairline above, without an accent.
 |---|---|---|
 | `Find.barWidth` | 380 | the find bar's widest allowed width |
 | `Find.fieldMinWidth` | 180 | the search field's minimum width before the bar grows |
+| `Find.barHeight` | 32 | the bar's height; the capsule's radius is half of it |
+| `Find.dimAlpha` | 0.35 | the paper laid over the grid outside the matches while find is open |
+| `Find.matchAlpha` | 0.28 | the accent behind every match |
+| `Find.currentMatchAlpha` | 0.7 | the accent behind the current match |
+| `Find.matchRadius` | 3 | a match highlight's corner radius, clamped to half its height |
 
 ### First run
 
@@ -718,8 +723,8 @@ settles in about 0.4 s; the token is the pace people perceive.
 - 12 pt horizontal padding, 2 pt below the header, no card inset.
 - Selection is drawn **behind** the glyphs, with
   `selectedTextBackgroundColor` when the window is key and
-  `unemphasizedSelectedTextBackgroundColor` when it isn't. Find highlight =
-  accent @ 0.25, still above the text.
+  `unemphasizedSelectedTextBackgroundColor` when it isn't. Find highlights
+  are drawn above the text; see Find bar for the dimming and match shapes.
 - Cursor: a block in the text colour with the glyph under it in the
   background colour. `terminal.cursor.color = "accent"` uses the accent
   instead. A hollow block when the pane isn't focused or the window isn't
@@ -794,23 +799,32 @@ settles in about 0.4 s; the token is the pace people perceive.
 ### Find bar
 
 - Edit › Find… opens one compact bar in the top-trailing corner of the pane
-  area, over the content and below the pane header. It is a `GlassSurface` at
-  `Radius.overlay` with `Space.panePadding` content padding. It is not a sheet
-  or a panel.
-- One horizontal row, leading to trailing:
-  - one native `NSSearchField` with its magnifier and clear button.
+  area, over the content and below the pane header. It is one capsule: a
+  `GlassSurface` `Find.barHeight` (32) tall with
+  `Radius.capsule(height: Find.barHeight)`. It is not a sheet or a panel.
+- One horizontal row, leading to trailing, every control centred on the
+  bar's centre line:
+  - one native `NSSearchField` with the placeholder `Find`, in `Font.body`.
+    It has no bezel, fill, focus ring, magnifier or clear button, so nothing
+    sits behind the typed text and the capsule is its one visible shape.
     `Find.fieldMinWidth` (180) is its minimum width and `Find.barWidth` (380)
     the bar's widest allowed width;
   - the match count in `Font.findCount` (11 pt tabular digits) and
     `secondaryLabelColor`: `1 of 12`, `Searching…` while a scan is running,
     or `No results` when it finishes empty;
-  - Previous (`chevron.up`) and Next (`chevron.down`) as `NSButton` symbol
-    buttons at `Icon.findBarControl` (11), in the accessory-bar style with
-    `showsBorderOnlyWhileMouseInside`, so AppKit draws the hover and press
-    bezel and the rest state has no fill. They are `Space.xxs` apart;
-  - a standard small push button titled Done.
-  The gaps are `Space.m` after the field, `Space.s` after the count, and
-  `Space.m` before Done.
+  - Previous (`chevron.up`), Next (`chevron.down`) and Close (`xmark`) as
+    `NSButton` symbol buttons at `Icon.findBarControl` (11), in the
+    accessory-bar style with `showsBorderOnlyWhileMouseInside`, so AppKit
+    draws the hover and press bezel and the rest state has no fill. They are
+    `Space.xxs` apart. There is no Done button.
+  The bar's leading inset is `Space.l` and its trailing inset `Space.s`; the
+  gaps are `Space.m` after the field and after the count.
+- While the bar is open the terminal dims: the grid draws its own paper at
+  `Find.dimAlpha` over everything except the matches, so the content recedes
+  and each match keeps full contrast. Every match gets a rounded rectangle
+  over its cells at `Find.matchRadius` in the accent at `Find.matchAlpha`;
+  the current match uses `Find.currentMatchAlpha`. This is client drawing
+  only: the mirror and the daemon never see it.
 - Return is Next and Shift-Return is Previous, handled before the field editor
   so the terminal never receives the key. Escape closes the bar. A pointer
   click on Previous or Next returns focus to the field, so typing continues.

@@ -195,13 +195,14 @@ enum FindChecks {
                 && order[3] === controller.nextButtonForChecks
         )
         check(
-            "find: Done ends the row",
-            order.last === controller.doneButtonForChecks
+            "find: close ends the row",
+            order.last === controller.closeButtonForChecks
         )
 
         for (name, button) in [
             ("previous", controller.previousButtonForChecks),
             ("next", controller.nextButtonForChecks),
+            ("close", controller.closeButtonForChecks),
         ] {
             check(
                 "find: \(name) is a borderless symbol button with hover and press",
@@ -213,13 +214,30 @@ enum FindChecks {
             )
         }
         check(
-            "find: Done is a standard push button",
-            controller.doneButtonForChecks.title == "Done"
-                && controller.doneButtonForChecks.bezelStyle == .push
+            "find: close never takes Return from the field",
+            controller.closeButtonForChecks.keyEquivalent != "\r"
+        )
+        let field = controller.searchFieldForChecks
+        let fieldCell = field.cell as? NSSearchFieldCell
+        check(
+            "find: the field has no bezel, fill or focus ring of its own",
+            !field.isBezeled && !field.isBordered && !field.drawsBackground
+                && field.focusRingType == .none
         )
         check(
-            "find: Done never takes Return from the field",
-            controller.doneButtonForChecks.keyEquivalent != "\r"
+            "find: the field has no magnifier or clear button",
+            fieldCell?.searchButtonCell == nil && fieldCell?.cancelButtonCell == nil
+        )
+        check(
+            "find: the bar keeps its token height",
+            abs(controller.barView.frame.height - DesignTokens.Find.barHeight) < 0.5
+        )
+        let barMidY = controller.glassContent.bounds.midY
+        check(
+            "find: every control is centred on the bar",
+            order.allSatisfy { view in
+                abs(controller.glassContent.convert(view.bounds, from: view).midY - barMidY) < 1
+            }
         )
         check(
             "find: opening puts the caret in the field",
@@ -236,7 +254,7 @@ enum FindChecks {
             DesignRenderChecks.glassProblems(
                 in: controller.barView,
                 content: controller.glassContent,
-                radius: DesignTokens.Radius.overlay
+                radius: DesignTokens.Radius.capsule(height: DesignTokens.Find.barHeight)
             ).isEmpty
         )
         check(
@@ -251,7 +269,7 @@ enum FindChecks {
             DesignRenderChecks.glassProblems(
                 in: fallback.barView,
                 content: fallback.glassContent,
-                radius: DesignTokens.Radius.overlay
+                radius: DesignTokens.Radius.capsule(height: DesignTokens.Find.barHeight)
             ).isEmpty
         )
         GlassSurface.forcesFallback = false

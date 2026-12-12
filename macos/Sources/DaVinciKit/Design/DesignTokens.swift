@@ -450,6 +450,18 @@ public enum DesignTokens {
         public static let barWidth: CGFloat = 380
         /// The search field's minimum width before the bar grows.
         public static let fieldMinWidth: CGFloat = 180
+        /// The bar's height. The bar is one capsule, so its corner radius is
+        /// half of this.
+        public static let barHeight: CGFloat = 32
+        /// Opacity of the paper laid over the grid outside the matches while
+        /// find is open.
+        public static let dimAlpha: CGFloat = 0.35
+        /// Accent opacity behind every match.
+        public static let matchAlpha: CGFloat = 0.28
+        /// Accent opacity behind the current match.
+        public static let currentMatchAlpha: CGFloat = 0.7
+        /// Corner radius of a match's highlight.
+        public static let matchRadius: CGFloat = 3
     }
 
     // MARK: Toast

@@ -12,10 +12,32 @@ public protocol FindContentSource: AnyObject {
 
 /// A search field that reports cancel and submit before the default AppKit
 /// handling, so Escape closes the bar and Return moves between matches.
+///
+/// It has no bezel, fill, focus ring, magnifier or clear button: the bar's
+/// capsule is the field's one visible shape, and the bar's close button is
+/// the only ×. Without the two cell buttons the field editor spans the whole
+/// field, so the text keeps its inset and the I-beam covers only the text.
 final class FindSearchField: NSSearchField {
     var onCancel: (() -> Void)?
     /// The Bool is true when the user asked for the previous match.
     var onSubmit: ((Bool) -> Void)?
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        isBordered = false
+        isBezeled = false
+        drawsBackground = false
+        focusRingType = .none
+        if let cell = cell as? NSSearchFieldCell {
+            cell.searchButtonCell = nil
+            cell.cancelButtonCell = nil
+        }
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        nil
+    }
 
     override func cancelOperation(_ sender: Any?) {
         onCancel?()
@@ -60,7 +82,7 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
     private let countLabel = NSTextField(labelWithString: "")
     private let previousButton = FindBarController.symbolButton("chevron.up", label: "Previous match")
     private let nextButton = FindBarController.symbolButton("chevron.down", label: "Next match")
-    private let doneButton = FindBarController.doneButton()
+    private let closeButton = FindBarController.symbolButton("xmark", label: "Close find")
     private var loadedVersion: UInt64?
     nonisolated(unsafe) private var timer: Timer?
 
@@ -76,7 +98,7 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
         self.barContent = content
         self.bar = GlassSurface.make(
             content: content,
-            cornerRadius: DesignTokens.Radius.overlay,
+            cornerRadius: DesignTokens.Radius.capsule(height: DesignTokens.Find.barHeight),
             interactive: true
         )
         super.init()
@@ -97,7 +119,7 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
     var countLabelForChecks: NSTextField { countLabel }
     var previousButtonForChecks: NSButton { previousButton }
     var nextButtonForChecks: NSButton { nextButton }
-    var doneButtonForChecks: NSButton { doneButton }
+    var closeButtonForChecks: NSButton { closeButton }
     /// The controls in their visible leading-to-trailing order.
     var controlOrderForChecks: [NSView] { stack.arrangedSubviews }
 
@@ -120,6 +142,7 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
             startTimer()
         }
         updateUI()
+        onHighlightsChanged?(session)
     }
 
     public func hide() {
@@ -189,8 +212,8 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
 
     private func buildBar() {
         bar.translatesAutoresizingMaskIntoConstraints = false
-        searchField.controlSize = .small
-        searchField.font = DesignTokens.Font.caption1
+        searchField.controlSize = .regular
+        searchField.font = DesignTokens.Font.body
 
         searchField.placeholderString = "Find"
         searchField.delegate = self
@@ -215,26 +238,33 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
 
         configure(button: previousButton, action: #selector(previousPressed(_:)))
         configure(button: nextButton, action: #selector(nextPressed(_:)))
-        configure(button: doneButton, action: #selector(donePressed(_:)))
+        configure(button: closeButton, action: #selector(closePressed(_:)))
 
-        for view in [searchField, countLabel, previousButton, nextButton, doneButton] {
+        for view in [searchField, countLabel, previousButton, nextButton, closeButton] {
             stack.addArrangedSubview(view)
         }
         stack.orientation = .horizontal
         stack.alignment = .centerY
+        // The three buttons share one pitch; the count sits a step further
+        // from the chevrons so it reads as part of the field.
         stack.spacing = DesignTokens.Space.xxs
         stack.setCustomSpacing(DesignTokens.Space.m, after: searchField)
-        stack.setCustomSpacing(DesignTokens.Space.s, after: countLabel)
-        stack.setCustomSpacing(DesignTokens.Space.m, after: nextButton)
+        stack.setCustomSpacing(DesignTokens.Space.m, after: countLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
-        let inset = DesignTokens.Space.panePadding
-        let vertical = DesignTokens.Space.xs
         barContent.addSubview(stack)
         NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: barContent.leadingAnchor, constant: inset),
-            stack.trailingAnchor.constraint(equalTo: barContent.trailingAnchor, constant: -inset),
-            stack.topAnchor.constraint(equalTo: barContent.topAnchor, constant: vertical),
-            stack.bottomAnchor.constraint(equalTo: barContent.bottomAnchor, constant: -vertical),
+            barContent.heightAnchor.constraint(equalToConstant: DesignTokens.Find.barHeight),
+            // The capsule's leading curve needs the wider inset; the trailing
+            // button's own hover bezel supplies the rest on that side.
+            stack.leadingAnchor.constraint(
+                equalTo: barContent.leadingAnchor,
+                constant: DesignTokens.Space.l
+            ),
+            stack.trailingAnchor.constraint(
+                equalTo: barContent.trailingAnchor,
+                constant: -DesignTokens.Space.s
+            ),
+            stack.centerYAnchor.constraint(equalTo: barContent.centerYAnchor),
             searchField.widthAnchor.constraint(
                 greaterThanOrEqualToConstant: DesignTokens.Find.fieldMinWidth
             ),
@@ -258,17 +288,6 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
         button.contentTintColor = DesignTokens.Text.secondary
         button.toolTip = label
         button.setAccessibilityLabel(label)
-        return button
-    }
-
-    /// The bar's trailing Done button. It is a standard push button, so
-    /// Return stays with the field and Escape keeps its cancel behaviour.
-    private static func doneButton() -> NSButton {
-        let button = NSButton(title: "Done", target: nil, action: nil)
-        button.bezelStyle = .push
-        button.controlSize = .small
-        button.toolTip = "Close find"
-        button.setAccessibilityLabel("Done")
         return button
     }
 
@@ -371,7 +390,7 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
         focusField()
     }
 
-    @objc private func donePressed(_ sender: Any?) {
+    @objc private func closePressed(_ sender: Any?) {
         hide()
     }
 

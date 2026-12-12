@@ -276,6 +276,12 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
         guard streamID != 0 else { return nil }
         if findController == nil {
             let controller = FindBarController(host: surface, source: self)
+            surface.findStyle = TerminalFindStyle(
+                dimAlpha: DesignTokens.Find.dimAlpha,
+                matchAlpha: DesignTokens.Find.matchAlpha,
+                currentMatchAlpha: DesignTokens.Find.currentMatchAlpha,
+                cornerRadius: DesignTokens.Find.matchRadius
+            )
             controller.onHighlightsChanged = { [weak self] session in
                 self?.applyFind(session)
             }
@@ -507,6 +513,7 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
     }
 
     private func applyFind(_ session: FindSession) {
+        surface.isFindActive = findController?.isVisible == true
         let highlights = content.findHighlights(for: session)
         if surface.findHighlights != highlights {
             surface.findHighlights = highlights
@@ -593,6 +600,7 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
         lastPasteChunkCount = 0
         surface.selectionHighlights = []
         surface.findHighlights = []
+        surface.isFindActive = false
         surface.scrollsHistory = true
         findController?.hide()
     }

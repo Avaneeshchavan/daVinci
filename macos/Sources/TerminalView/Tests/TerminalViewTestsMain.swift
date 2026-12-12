@@ -432,6 +432,21 @@ struct TerminalViewTestsMain {
             rects.first?.color != rects.last?.color
         )
 
+        view.findStyle = TerminalFindStyle(
+            dimAlpha: 0.3,
+            matchAlpha: 0.25,
+            currentMatchAlpha: 0.6,
+            cornerRadius: 1000
+        )
+        let cell = renderer.metrics.cellRect(column: 0, row: 0, width: 1, in: bounds)
+        reporter.check(
+            "find highlight: the corner radius is clamped to the run",
+            view.findHighlightPath(cell).boundingBox.equalTo(cell)
+                && !view.findHighlightPath(cell).contains(CGPoint(x: cell.minX + 0.01, y: cell.minY + 0.01))
+        )
+        view.isFindActive = true
+        reporter.check("find highlight: find can dim the grid", view.isFindActive)
+
         view.findHighlights = []
         reporter.check("find highlight: clearing removes rects",
               view.findHighlightRects(for: frame, in: bounds).isEmpty)

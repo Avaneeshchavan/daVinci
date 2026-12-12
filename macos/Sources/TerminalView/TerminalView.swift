@@ -34,6 +34,40 @@ public struct TerminalFindHighlight: Equatable, Sendable {
     }
 }
 
+/// How the grid looks while find is open. The app passes its design tokens
+/// in; the defaults draw square highlights and no dimming, so a standalone
+/// view and the fixtures keep their plain output.
+public struct TerminalFindStyle: Equatable, Sendable {
+    /// Opacity of the paper laid over the grid outside the matches, so the
+    /// content recedes and the matches read at full contrast.
+    public var dimAlpha: CGFloat
+    /// Accent opacity behind every match.
+    public var matchAlpha: CGFloat
+    /// Accent opacity behind the current match.
+    public var currentMatchAlpha: CGFloat
+    /// Corner radius of a match's highlight, clamped to half its height.
+    public var cornerRadius: CGFloat
+
+    public init(
+        dimAlpha: CGFloat,
+        matchAlpha: CGFloat,
+        currentMatchAlpha: CGFloat,
+        cornerRadius: CGFloat
+    ) {
+        self.dimAlpha = max(0, min(1, dimAlpha))
+        self.matchAlpha = max(0, min(1, matchAlpha))
+        self.currentMatchAlpha = max(0, min(1, currentMatchAlpha))
+        self.cornerRadius = max(0, cornerRadius)
+    }
+
+    public static let plain = TerminalFindStyle(
+        dimAlpha: 0,
+        matchAlpha: 0.25,
+        currentMatchAlpha: 0.5,
+        cornerRadius: 0
+    )
+}
+
 /// One painted run of a text selection, expressed in the frame's combined
 /// source rows. `TerminalView` maps the row through scrollback to the viewport.
 public struct TerminalSelectionHighlight: Equatable, Sendable {
@@ -81,6 +115,22 @@ public final class TerminalView: NSView {
     /// renderer plan or fixture output. Row indices match `history + screen`.
     public var findHighlights: [TerminalFindHighlight] = [] {
         didSet { needsDisplay = true }
+    }
+
+    /// True while the find bar is open. The grid dims outside the matches;
+    /// this is drawing only and never reaches the terminal or the daemon.
+    public var isFindActive = false {
+        didSet {
+            guard isFindActive != oldValue else { return }
+            needsDisplay = true
+        }
+    }
+
+    public var findStyle = TerminalFindStyle.plain {
+        didSet {
+            guard findStyle != oldValue else { return }
+            needsDisplay = true
+        }
     }
 
     /// Selection runs are painted behind the glyphs as one tinted layer,
@@ -485,20 +535,56 @@ public final class TerminalView: NSView {
         in context: CGContext,
         bounds: CGRect
     ) {
-        for painted in findHighlightRects(for: frame, in: bounds) {
-            context.setFillColor(painted.color.cgColor)
-            context.fill(painted.rect)
+        let painted = findHighlightRects(for: frame, in: bounds)
+        context.saveGState()
+        defer { context.restoreGState() }
+        if isFindActive, findStyle.dimAlpha > 0 {
+            // One even-odd fill dims the grid and leaves every match at full
+            // contrast, so the highlights read without a second pass.
+            let surface = effectiveSurfaceColor
+            let dim = RGBAColor(
+                red: surface.red,
+                green: surface.green,
+                blue: surface.blue,
+                alpha: findStyle.dimAlpha
+            )
+            let path = CGMutablePath()
+            path.addRect(bounds)
+            for match in painted {
+                path.addPath(findHighlightPath(match.rect))
+            }
+            context.addPath(path)
+            context.setFillColor(dim.cgColor)
+            context.fillPath(using: .evenOdd)
         }
+        for match in painted {
+            context.addPath(findHighlightPath(match.rect))
+            context.setFillColor(match.color.cgColor)
+            context.fillPath()
+        }
+    }
+
+    /// A match's rounded highlight. The radius never exceeds half the run's
+    /// shorter side, so a one-cell match stays a pill rather than a circle.
+    func findHighlightPath(_ rect: CGRect) -> CGPath {
+        let radius = min(findStyle.cornerRadius, rect.width / 2, rect.height / 2)
+        guard radius > 0 else { return CGPath(rect: rect, transform: nil) }
+        return CGPath(
+            roundedRect: rect,
+            cornerWidth: radius,
+            cornerHeight: radius,
+            transform: nil
+        )
     }
 
     /// Find matches tint the accent so the highlight follows the system
     /// accent like every other selection colour.
     private var findHighlightColor: RGBAColor {
-        tintedAccent(alpha: 0.25)
+        tintedAccent(alpha: findStyle.matchAlpha)
     }
 
     private var currentFindHighlightColor: RGBAColor {
-        tintedAccent(alpha: 0.5)
+        tintedAccent(alpha: findStyle.currentMatchAlpha)
     }
 
     private func tintedAccent(alpha: CGFloat) -> RGBAColor {
