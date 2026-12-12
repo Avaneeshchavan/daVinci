@@ -283,12 +283,12 @@ enum FindChecks {
             guardCount += 1
         }
         check("find: bar finds every match", !searching && controller.session.matchCount == 2)
-        check("find: bar shows the count", controller.countText == "1 of 2")
+        check("find: bar shows the count", controller.countText == "1/2")
 
         controller.nextMatch()
-        check("find: bar next updates count", controller.countText == "2 of 2")
+        check("find: bar next updates count", controller.countText == "2/2")
         controller.previousMatch()
-        check("find: bar previous updates count", controller.countText == "1 of 2")
+        check("find: bar previous updates count", controller.countText == "1/2")
 
         let beforeReturn = controller.session.currentIndex
         if let event = returnEvent(shift: false) {
