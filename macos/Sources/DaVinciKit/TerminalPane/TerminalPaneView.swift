@@ -42,6 +42,8 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
     private var scroll = ScrollModel(viewportLines: 0, totalLines: 0)
     private var lastSentScroll = 0
     private var findController: FindBarController?
+    /// The find dim, held across incremental scans so typing cannot flicker it.
+    private var findDimmed = false
     private var pendingFindRefresh = false
 
     public init(client: DavinciClient) {
@@ -513,10 +515,18 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
     }
 
     private func applyFind(_ session: FindSession) {
-        // Dim the grid only while there is something to point at. An open bar
-        // with no query or no match leaves the terminal at full contrast.
-        surface.isFindActive = findController?.isVisible == true
-            && findController?.hasMatches == true
+        // Dim the grid only while there is something to point at. The state
+        // sticks through an incremental scan, so typing does not flash the
+        // dim on and off between keystrokes; it clears when the query is
+        // empty or the finished scan has no matches.
+        if session.query.isEmpty {
+            findDimmed = false
+        } else if !session.matches.isEmpty {
+            findDimmed = true
+        } else if !session.isSearching {
+            findDimmed = false
+        }
+        surface.isFindActive = findController?.isVisible == true && findDimmed
         let highlights = content.findHighlights(for: session)
         if surface.findHighlights != highlights {
             surface.findHighlights = highlights
