@@ -208,6 +208,8 @@ public final class FinderPanelController: NSWindowController {
         // more than the contract's fixed number at a time.
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
+        scrollView.scrollerStyle = .overlay
+        scrollView.scrollerKnobStyle = .default
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
         configureEmptyState()

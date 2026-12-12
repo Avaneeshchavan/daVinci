@@ -317,6 +317,7 @@ public final class QuickConnectPanel: NSWindowController {
         tableView.setAccessibilityLabel("Quick connect results")
 
         scrollView.hasVerticalScroller = false
+        scrollView.scrollerStyle = .overlay
         scrollView.setAccessibilityIdentifier("quick-connect.rows")
 
         // One row slot is always reserved. The hint and the results share it,
