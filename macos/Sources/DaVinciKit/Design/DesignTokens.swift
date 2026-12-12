@@ -436,6 +436,10 @@ public enum DesignTokens {
         /// A text prompt is narrower than the list modal: a title, one field
         /// and two buttons.
         public static let promptWidth: CGFloat = 340
+        /// The session rename panel is the list modal's narrower sibling at
+        /// the same anchored origin. Three quarters of its width leaves the
+        /// field and one recommendation row on one line with room to breathe.
+        public static let renameWidth: CGFloat = width * 0.75
         /// Gap between the key window's titlebar and an anchored list modal.
         public static let topOffset: CGFloat = 60
     }
