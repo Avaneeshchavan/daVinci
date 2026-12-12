@@ -373,16 +373,17 @@ Increase Contrast uses the one separator hairline above, without an accent.
 
 ### Glass modal
 
-Quick connect, the command palette and the rename prompt are one modal
-(`GlassModal`). The outer radius is derived, not a token: the field's
-half-height plus the content inset (16 + 8 = 24), so the panel, the field
-capsule and the selected row stay concentric.
+Quick connect, the command palette, the session rename panel and the rename
+prompt sheet are one modal (`GlassModal`). The outer radius is derived, not a
+token: the field's half-height plus the content inset (16 + 8 = 24), so the
+panel, the field capsule and the selected row stay concentric.
 
 | Token | Value | Use |
 |---|---|---|
 | `Modal.width` | 476 | the list modal's width on the 4 pt grid; the quick-connect hint, a typical destination and a command with its shortcut fit on one line |
-| `Modal.promptWidth` | 340 | a text prompt (rename): narrower than the list modal |
-| `Modal.topOffset` | 60 | gap below the key window's titlebar for an anchored list modal |
+| `Modal.promptWidth` | 340 | the rename prompt sheet: narrower than the list modal |
+| `Modal.renameWidth` | `Modal.width × 0.75` (357) | the session rename panel: a quarter narrower than the host panel at the same origin |
+| `Modal.topOffset` | 60 | gap below the key window's titlebar for an anchored modal |
 | `Height.modalRow` | 30 | a single-line result row, about 8% taller than `Height.row` |
 | `Height.modalField` | 32 | the field row; its fill spans the whole row |
 
@@ -820,6 +821,31 @@ settles in about 0.4 s; the token is the pace people perceive.
   from; no window opens. A changed host key or a rejected login stops there.
 - There is no listener, account, relay, pairing, Tailscale or web client.
 
+### Session rename
+
+- File › Rename Session… opens the glass modal at the quick-connect panel's
+  top-centre origin, `Modal.topOffset` below the key window's titlebar. It is
+  not a sheet and is not centred on the window. It is `Modal.renameWidth`
+  wide with the shared `Space.m` inset, so its field and row edges line up
+  with the host panel's and its width reads as a quarter narrower.
+- The field row is the quick-connect field: one `BorderlessSearchField` on the
+  `Fill.field` capsule, filled with the current session name and selected,
+  with focus in the field on open. A pencil SF Symbol takes the leading slot
+  where the host panel shows its magnifier; the native text inset, clear
+  button and I-beam stay. The placeholder is `Rename the session`.
+- Below the field one `Height.modalRow` slot is always reserved, so typing and
+  clearing never move the field. An empty field shows one centred line in
+  `Font.callout` and `secondaryLabelColor`: `Type a name, then press Return`.
+  When the field holds a different non-empty name the slot shows one selected
+  row, `Rename to <name>`, in `Font.body` with the shared `Fill.selected`
+  capsule and the `return` affordance. An unchanged name leaves the slot
+  empty. A name the session model refuses replaces the row with the model's
+  reason and selects the field text again.
+- Clicking the row, or Return, renames the session and closes the panel when
+  the name is valid. Escape, clicking away and an empty or unchanged name
+  leave the session as it is. The panel height is the field row, one row and
+  the `Space.m` insets, and never grows.
+
 ### Find bar
 
 - Edit › Find… opens one compact bar in the top-trailing corner of the pane
@@ -1054,13 +1080,13 @@ or the empty pane paper while the first frame arrives.
 - `NSViewController` in a sheet; standard `NSGridView` form; no colon labels;
   `Cancel` left of the default button, right-aligned; Enter default, Escape
   cancel.
-- One rename prompt serves session rename, tab rename and the other rename
-  prompts. It is the glass modal, `Modal.promptWidth` (340) wide and centred
-  on its window: a centred `Font.headline` title (for example
-  `Rename Session`), the modal's field capsule holding a borderless
-  `NSTextField` filled with the current name and selected (the field label is
-  its placeholder and accessibility label), then the native push buttons. It
-  uses `Space.xl` (16) content insets and `Space.l` between rows.
+- One rename prompt serves tab rename and the other rename prompts. It is the
+  glass modal, `Modal.promptWidth` (340) wide and centred on its window: a
+  centred `Font.headline` title (for example `Rename Tab`), the modal's field
+  capsule holding a borderless `NSTextField` filled with the current name and
+  selected (the field label is its placeholder and accessibility label), then
+  the native push buttons. It uses `Space.xl` (16) content insets and
+  `Space.l` between rows.
 - Rename is the default button (Return). Cancel and Escape close it, as does
   clicking away. An empty or whitespace-only name is refused: the prompt stays
   open, shows a short reason in `Font.caption1` and `secondaryLabelColor`
@@ -1207,8 +1233,9 @@ Every UI change is checked in:
   mode and sorts the PNGs for a UI PR into
   `.context/design-shots/<branch>/light`, `/dark` and `/fullscreen`.
 - `davinci-app-test --design` — renders the window, the focused and unfocused
-  pane card (with its header), the find bar, the palette, the rename sheet and
-  the Settings shell offscreen at 2× and asserts:
+  pane card (with its header), the find bar, the palette, the rename sheet,
+  the session rename panel beside the quick-connect panel and the Settings
+  shell offscreen at 2× and asserts:
   - the gap and the pane differ by at least 6 luminance levels in light and
     dark, with the gap lighter in dark and darker in light;
   - the focused card draws `Surface.paneFocused` and the unfocused card draws
