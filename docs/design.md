@@ -265,7 +265,6 @@ logic switches off.
 | `pane` | 10 |
 | `settingsCard` | 10, alias of `pane` |
 | `overlay` | 12 |
-| `palette` | 14 |
 | `capsule` | height / 2, pills only |
 
 ### Heights
@@ -276,7 +275,9 @@ logic switches off.
 | `paneControl` | 22 |
 | `row` | 28 |
 | `settingsRow` | 32 |
-| `paletteRow` | 28 |
+| `modalRow` | 30 |
+| `modalField` | 32 |
+| `paletteRow` | `modalRow` |
 | `toast` | 32 |
 | `paneMinimumHeight` | 160 |
 
@@ -297,7 +298,6 @@ Every header in every row uses the same height.
 | `paneMinimumWidth` | 280 | a pane's layout slot's minimum width |
 | `windowDefault` | 1440 × 860 | the window's default content size |
 | `windowMinimum` | 640 × 420 | the smallest a window may be dragged |
-| `dialogFieldWidth` | 240 | a one-line field in a rename sheet |
 
 ### Pane header
 
@@ -368,22 +368,37 @@ Increase Contrast uses the one separator hairline above, without an accent.
 | `About.textToButtons` | 24 (`Space.xxxl`) | gap between the paragraph and the button row |
 | `About.textWidth` | 268 | the paragraph's wrapping width; it wraps to exactly `About.textLines` (3) lines |
 
+### Glass modal
+
+Quick connect, the command palette and the rename prompt are one modal
+(`GlassModal`). The outer radius is derived, not a token: the field's
+half-height plus the content inset (16 + 8 = 24), so the panel, the field
+capsule and the selected row stay concentric.
+
+| Token | Value | Use |
+|---|---|---|
+| `Modal.width` | 476 | the list modal's width on the 4 pt grid; the quick-connect hint, a typical destination and a command with its shortcut fit on one line |
+| `Modal.promptWidth` | 340 | a text prompt (rename): narrower than the list modal |
+| `Modal.topOffset` | 60 | gap below the key window's titlebar for an anchored list modal |
+| `Height.modalRow` | 30 | a single-line result row, about 8% taller than `Height.row` |
+| `Height.modalField` | 32 | the field row; its fill spans the whole row |
+
 ### Command palette
 
 | Token | Value | Use |
 |---|---|---|
-| `Palette.width` | 560 | panel width |
+| `Palette.width` | `Modal.width` | panel width |
 | `Palette.visibleRows` | 8 | the most result rows shown at once; the rest scroll |
-| `Palette.topOffset` | 60 | gap below the key window's titlebar |
+| `Palette.topOffset` | `Modal.topOffset` | gap below the key window's titlebar |
 
 ### Quick connect
 
 | Token | Value | Use |
 |---|---|---|
-| `QuickConnect.width` | 476 | panel width: 85% of the palette's 560 on the 4 pt grid; the hint and a typical destination fit on one line |
-| `QuickConnect.topOffset` | 60 | gap below the key window's titlebar |
-| `Height.quickConnectRow` | 30 | a single-line result row, about 8% taller than `Height.row` |
-| `Height.quickConnectField` | 32 | the search field row; its fill spans the whole row |
+| `QuickConnect.width` | `Modal.width` | panel width |
+| `QuickConnect.topOffset` | `Modal.topOffset` | gap below the key window's titlebar |
+| `Height.quickConnectRow` | `modalRow` | a result row |
+| `Height.quickConnectField` | `modalField` | the search field row |
 
 ### Find
 
@@ -897,28 +912,35 @@ or the empty pane paper while the first frame arrives.
   reason.
 - It fades and slides in with `Motion.focus`; Reduce Motion fades only.
 
+### Glass modal
+
+- One borderless `NSPanel` (`GlassModal.makePanel`): `isOpaque = false`,
+  `backgroundColor = .clear`, `hasShadow = true`, `level = .floating`,
+  `hidesOnDeactivate = true`. It can take key status for its field. Escape
+  and clicking away dismiss it.
+- Content is one `GlassSurface` panel with the derived concentric radius and
+  `GlassModal.contentInset` (`Space.m`) padding; field and rows share it.
+- The field row is `Height.modalField` tall: a borderless field with no bezel,
+  no text background and no focus ring, centred on an `NSBox` capsule of
+  `Fill.field` that spans the row.
+- Rows are `Height.modalRow`, body text, `Space.l` side insets. The selected
+  row is a concentric `Fill.selected` capsule painted by the row; the table
+  draws no selection of its own. Pointer hover selects a row.
+
 ### Command palette
 
-- Borderless `NSPanel`: `isOpaque = false`, `backgroundColor = .clear`,
-  `hasShadow = true`, `level = .floating`, `hidesOnDeactivate = true`, and a
-  clear focus ring. It can take key status for its search field.
-- Content is a `GlassSurface`, radius `Radius.palette`. The panel's height is
-  measured from the search row, `Palette.visibleRows` (8) result rows at
-  `Height.paletteRow` (28), the footer and the `Space` gaps; it never grows
-  with the result count.
-- Anchored to the window's top centre, `Palette.topOffset` (60) below the
-  titlebar.
-- Search: `NSSearchField`, default size, capsule. Its native bezel is the
-  field's fill, and `focusRingType = .none` keeps the blue keyboard-focus ring
-  from drawing around a field that opens focused.
+- The glass modal, anchored to the window's top centre, `Palette.topOffset`
+  below the titlebar. The commands take the place of the quick-connect rows.
+- Search: `BorderlessSearchField`, large control size, on the modal's field
+  capsule.
 - The result list is a native `NSScrollView` with a vertical system scroller
-  and no custom scrollbar. More than `Palette.visibleRows` results scroll, and
-  the list keeps the selection visible when the arrow keys move it.
-- Rows: `Height.paletteRow` (28), 13 pt single line, right-aligned glyph
-  shortcut, `›` for submenus. The selected row uses the table's system
-  selection in its `.inset` style with the standard rounded corners; no custom
-  fill is drawn. No category column, no subtitles, no 44 pt rows.
-- Footer: 11 pt keycap hints.
+  and no custom scrollbar. The panel's height is the field row and
+  `Palette.visibleRows` (8) rows; it never grows with the result count. More
+  results scroll, and the list keeps the selection visible when the arrow keys
+  move it.
+- Rows: the title with matched runs in the headline weight, the glyph
+  shortcut right-aligned, `›` for submenus. No category column, no subtitles,
+  no footer hints.
 - Menu name: "Command Palette…" (not "Finder").
 
 ### Settings
@@ -1008,16 +1030,18 @@ or the empty pane paper while the first frame arrives.
 - `NSViewController` in a sheet; standard `NSGridView` form; no colon labels;
   `Cancel` left of the default button, right-aligned; Enter default, Escape
   cancel.
-- One rename sheet serves session rename, tab rename and the other rename
-  prompts. It has a title (for example `Rename Session`), one form row with a
-  label and an `NSTextField` of `Size.dialogFieldWidth` (240) filled with the
-  current name and selected, then the buttons. It uses `Space.xxl` (20)
-  content insets and `Space.m` between the label columns and the rows.
-- Rename is the default button (Return). Cancel takes Escape. An empty or
-  whitespace-only name is refused: the sheet stays open, shows a short reason
-  in `Font.caption1` and `secondaryLabelColor` under the field, and selects
-  the field text again. A validator's refusal does the same. The sheet closes
-  only after the name is accepted.
+- One rename prompt serves session rename, tab rename and the other rename
+  prompts. It is the glass modal, `Modal.promptWidth` (340) wide and centred
+  on its window: a centred `Font.headline` title (for example
+  `Rename Session`), the modal's field capsule holding a borderless
+  `NSTextField` filled with the current name and selected (the field label is
+  its placeholder and accessibility label), then the native push buttons. It
+  uses `Space.xl` (16) content insets and `Space.l` between rows.
+- Rename is the default button (Return). Cancel and Escape close it, as does
+  clicking away. An empty or whitespace-only name is refused: the prompt stays
+  open, shows a short reason in `Font.caption1` and `secondaryLabelColor`
+  under the field, and selects the field text again. A validator's refusal
+  does the same. It closes only after the name is accepted.
 
 ### About
 

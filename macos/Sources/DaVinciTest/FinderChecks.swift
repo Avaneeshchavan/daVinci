@@ -373,7 +373,7 @@ enum FinderChecks {
         check("finder: reload restores every row", panel.model.results.count == 3)
         check("finder: rejected action reports failure", !panel.activateSelected())
 
-        // Palette chrome: borderless, no traffic lights, 28 pt rows.
+        // Palette chrome: borderless, no traffic lights, modal rows.
         let window = panel.window
         check(
             "palette: borderless with no titlebar",
@@ -396,11 +396,11 @@ enum FinderChecks {
         check("palette: panel can take key focus", window?.canBecomeKey == true)
         if let content = window?.contentView {
             check(
-                "palette: content uses the system glass with the palette radius",
+                "palette: content uses the shared glass modal radius",
                 DesignRenderChecks.glassProblems(
                     in: content,
                     content: panel.glassContent,
-                    radius: DesignTokens.Radius.palette
+                    radius: GlassModal.outerCornerRadius
                 ).isEmpty
             )
             check(
@@ -408,12 +408,12 @@ enum FinderChecks {
                 DesignRenderChecks.borderProblems(in: content).isEmpty
             )
         } else {
-            check("palette: content uses the system glass with the palette radius", false)
+            check("palette: content uses the shared glass modal radius", false)
         }
         let table = window?.contentView.flatMap { firstTable(in: $0) }
         check(
-            "palette: rows are 28 pt",
-            table.map { abs($0.rowHeight - 28) <= 1 } == true
+            "palette: rows use the shared modal row height",
+            table.map { abs($0.rowHeight - DesignTokens.Height.modalRow) <= 0.5 } == true
         )
         check("palette: one column, no category column", table?.numberOfColumns == 1)
     }
@@ -452,12 +452,23 @@ enum FinderChecks {
             table.numberOfRows == items.count
         )
         check(
-            "palette: the selection uses the system inset row style",
-            table.style == .inset && table.selectionHighlightStyle == .regular
+            "palette: the selection is the shared modal fill, not the table's",
+            table.style == .plain && table.selectionHighlightStyle == .none
+        )
+        let expectedHeight = 2 * GlassModal.contentInset + GlassModal.fieldHeight
+            + DesignTokens.Space.m + viewport
+        check(
+            "palette: the panel sizes to the field and eight rows, with no footer",
+            abs(panel.contentSize.height - expectedHeight) <= 0.5
         )
         check(
-            "palette: the panel sizes to the field, eight rows and footer",
-            panel.contentSize.height > viewport && panel.contentSize.height < 360
+            "palette: the panel shares the quick-connect width",
+            abs(panel.contentSize.width - DesignTokens.QuickConnect.width) <= 0.5
+        )
+        check(
+            "palette: the search field draws no bezel or background",
+            !panel.searchFieldForChecks.isBordered
+                && !panel.searchFieldForChecks.drawsBackground
         )
 
         panel.moveSelection(by: 12)

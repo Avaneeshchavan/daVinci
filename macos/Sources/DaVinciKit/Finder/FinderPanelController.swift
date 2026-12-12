@@ -28,48 +28,30 @@ public final class FinderPanelController: NSWindowController {
 
     public private(set) var model = FinderModel(items: FinderCommandCatalog.items)
 
-    private let searchField = NSSearchField()
+    private let fieldRow = GlassModalField(
+        field: BorderlessSearchField(frame: .zero),
+        identifier: "palette.field"
+    )
+    private var searchField: BorderlessSearchField { fieldRow.field }
     private let tableView = NSTableView()
     private let scrollView = NSScrollView()
+    private let listSlot = NSView()
 
-    private let surface: NSView
-    private let paletteContent: NSView
+    private var surface = NSView()
+    private let paletteContent = GlassModal.makeStack(width: DesignTokens.Palette.width)
     private let emptyState = NSStackView()
-    private let footer = NSTextField(labelWithString: "")
 
-    /// The panel's fixed content size: search row, the visible result rows and
-    /// the footer at their own heights. `configureContent` measures it once.
+    /// The panel's fixed content size: the search row and the visible result
+    /// rows at their own heights. `configureContent` measures it once.
     private(set) var contentSize = NSSize(
         width: DesignTokens.Palette.width,
         height: 0
     )
 
     public init() {
-        let panel = PalettePanel(
-            contentRect: NSRect(
-                x: 0, y: 0,
-                width: DesignTokens.Palette.width,
-                height: 0
-            ),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
-        )
-        panel.title = "Command Palette"
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.hidesOnDeactivate = true
-        panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        let content = NSView()
-        self.paletteContent = content
-        self.surface = GlassSurface.makePanel(
-            content: content,
-            cornerRadius: DesignTokens.Radius.palette,
-            interactive: true
+        let panel = GlassModal.makePanel(
+            title: "Command Palette",
+            size: NSSize(width: DesignTokens.Palette.width, height: 0)
         )
         super.init(window: panel)
         panel.delegate = self
@@ -94,16 +76,12 @@ public final class FinderPanelController: NSWindowController {
         showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(searchField)
+        fieldRow.updateFillGeometry()
     }
 
     /// Top centre of the anchor, a fixed gap below its titlebar and toolbar.
     static func origin(for size: NSSize, below anchor: NSWindow) -> NSPoint {
-        let frame = anchor.frame
-        let contentTop = frame.minY + anchor.contentLayoutRect.maxY
-        return NSPoint(
-            x: (frame.midX - size.width / 2).rounded(),
-            y: (contentTop - DesignTokens.Palette.topOffset - size.height).rounded()
-        )
+        GlassModal.origin(for: size, below: anchor, topOffset: DesignTokens.Palette.topOffset)
     }
 
     public func dismiss() {
@@ -164,13 +142,35 @@ public final class FinderPanelController: NSWindowController {
         syncSelection()
     }
 
+    /// The selection is the shared modal's capsule, painted by the row views,
+    /// so every visible row is reconfigured when it moves.
     private func syncSelection() {
         guard !model.results.isEmpty else {
             tableView.deselectAll(nil)
             return
         }
         tableView.selectRowIndexes(IndexSet(integer: model.selection), byExtendingSelection: false)
+        let visible = tableView.rows(in: tableView.visibleRect)
+        if visible.length > 0 {
+            for row in visible.location..<(visible.location + visible.length) {
+                (tableView.view(atColumn: 0, row: row, makeIfNecessary: false) as? FinderRowView)?
+                    .setSelected(row == model.selection)
+            }
+        }
         tableView.scrollRowToVisible(model.selection)
+        (tableView.view(atColumn: 0, row: model.selection, makeIfNecessary: true) as? FinderRowView)?
+            .setSelected(true)
+    }
+
+    /// Pointer hover selects a row, as a macOS menu does.
+    public func hover(row: Int) {
+        guard model.results.indices.contains(row), model.selection != row else { return }
+        select(row: row)
+    }
+
+    /// The selected row's corner radius, concentric with the panel's corner.
+    var rowCornerRadius: CGFloat {
+        GlassModal.rowCornerRadius(rowHeight: DesignTokens.Height.paletteRow)
     }
 
     // MARK: Content
@@ -186,81 +186,64 @@ public final class FinderPanelController: NSWindowController {
     private func configureContent() {
         guard let panel = window else { return }
 
-        panel.contentView = surface
-        let content = paletteContent
-
+        searchField.controlSize = .large
         searchField.placeholderString = "Search commands, panes, tabs and directories"
         searchField.delegate = self
-        searchField.translatesAutoresizingMaskIntoConstraints = false
-        // The native bezel is the field's fill. The blue keyboard-focus ring
-        // is not wanted around a field that opens focused.
-        searchField.focusRingType = .none
         searchField.setAccessibilityLabel("Command palette search")
+        searchField.setAccessibilityIdentifier("palette.field")
 
-        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("palette"))
-        column.resizingMask = .autoresizingMask
-        tableView.addTableColumn(column)
-        tableView.headerView = nil
-        tableView.style = .inset
-        tableView.rowHeight = DesignTokens.Height.paletteRow
-        tableView.intercellSpacing = .zero
+        GlassModal.configureList(
+            tableView,
+            in: scrollView,
+            rowHeight: DesignTokens.Height.paletteRow,
+            identifier: "palette"
+        )
         tableView.dataSource = self
         tableView.delegate = self
-        tableView.backgroundColor = .clear
-        tableView.focusRingType = .none
         tableView.target = self
         tableView.action = #selector(activateClickedRow(_:))
         tableView.setAccessibilityLabel("Command palette results")
 
-        scrollView.documentView = tableView
+        // More rows scroll through the system scroller; the panel never shows
+        // more than the contract's fixed number at a time.
         scrollView.hasVerticalScroller = true
         scrollView.autohidesScrollers = true
-        scrollView.drawsBackground = false
-        scrollView.borderType = .noBorder
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
         configureEmptyState()
 
-        footer.attributedStringValue = Self.footerText()
-        footer.translatesAutoresizingMaskIntoConstraints = false
-        footer.setAccessibilityLabel("Up and Down to move, Return to open, Escape to close")
-
-        for view in [searchField, scrollView, emptyState, footer] as [NSView] {
-            content.addSubview(view)
-        }
-
-        let space = DesignTokens.Space.self
+        listSlot.translatesAutoresizingMaskIntoConstraints = false
+        listSlot.addSubview(scrollView)
+        listSlot.addSubview(emptyState)
         NSLayoutConstraint.activate([
-            searchField.topAnchor.constraint(equalTo: content.topAnchor, constant: space.l),
-            searchField.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: space.l),
-            searchField.trailingAnchor.constraint(equalTo: content.trailingAnchor, constant: -space.l),
-
-            scrollView.topAnchor.constraint(equalTo: searchField.bottomAnchor, constant: space.m),
-            scrollView.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            scrollView.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            scrollView.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -space.m),
-            // More rows scroll; the panel never shows more than the contract's
-            // fixed number at a time.
-            scrollView.heightAnchor.constraint(
+            scrollView.leadingAnchor.constraint(equalTo: listSlot.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: listSlot.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: listSlot.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: listSlot.bottomAnchor),
+            listSlot.heightAnchor.constraint(
                 equalToConstant: CGFloat(DesignTokens.Palette.visibleRows)
                     * DesignTokens.Height.paletteRow
             ),
-
-            footer.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: space.l),
-            footer.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -space.l),
-            footer.bottomAnchor.constraint(equalTo: content.bottomAnchor, constant: -space.m),
-
-            emptyState.centerXAnchor.constraint(equalTo: scrollView.centerXAnchor),
-            emptyState.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
-            emptyState.widthAnchor.constraint(lessThanOrEqualTo: scrollView.widthAnchor, constant: -space.huge),
+            emptyState.centerXAnchor.constraint(equalTo: listSlot.centerXAnchor),
+            emptyState.centerYAnchor.constraint(equalTo: listSlot.centerYAnchor),
+            emptyState.widthAnchor.constraint(
+                lessThanOrEqualTo: listSlot.widthAnchor,
+                constant: -DesignTokens.Space.huge
+            ),
         ])
 
-        content.layoutSubtreeIfNeeded()
+        paletteContent.setAccessibilityIdentifier("palette.panel")
+        paletteContent.addArrangedSubview(fieldRow.container)
+        paletteContent.addArrangedSubview(listSlot)
+        surface = GlassModal.install(paletteContent, in: panel)
+
+        paletteContent.layoutSubtreeIfNeeded()
         contentSize = NSSize(
             width: DesignTokens.Palette.width,
-            height: content.fittingSize.height
+            height: paletteContent.fittingSize.height
         )
         panel.setContentSize(contentSize)
+        fieldRow.updateFillGeometry()
         reload()
     }
 
@@ -286,27 +269,6 @@ public final class FinderPanelController: NSWindowController {
         for view in [symbol, title, caption] { emptyState.addArrangedSubview(view) }
         emptyState.translatesAutoresizingMaskIntoConstraints = false
         emptyState.isHidden = true
-    }
-
-    private static func footerText() -> NSAttributedString {
-        let hints: [(String, String)] = [
-            ("\u{2191}\u{2193}", "Move"),
-            ("\u{21A9}", "Open"),
-            ("\u{238B}", "Close"),
-        ]
-        let text = NSMutableAttributedString()
-        for (index, hint) in hints.enumerated() {
-            if index > 0 { text.append(NSAttributedString(string: "    ")) }
-            text.append(NSAttributedString(string: hint.0, attributes: [
-                .font: DesignTokens.Font.caption1,
-                .foregroundColor: DesignTokens.Text.secondary,
-            ]))
-            text.append(NSAttributedString(string: " " + hint.1, attributes: [
-                .font: DesignTokens.Font.caption1,
-                .foregroundColor: DesignTokens.Text.tertiary,
-            ]))
-        }
-        return text
     }
 
     @objc private func activateClickedRow(_ sender: Any?) {
@@ -361,7 +323,12 @@ extension FinderPanelController: NSTableViewDataSource, NSTableViewDelegate {
         let view = tableView.makeView(withIdentifier: identifier, owner: nil)
             as? FinderRowView ?? FinderRowView()
         view.identifier = identifier
-        view.configure(with: model.results[row])
+        view.configure(
+            with: model.results[row],
+            isSelected: row == model.selection,
+            highlightRadius: rowCornerRadius
+        )
+        view.onHover = { [weak self] in self?.hover(row: row) }
         return view
     }
 
@@ -379,19 +346,16 @@ extension FinderPanelController: NSWindowDelegate {
     }
 }
 
-/// Borderless panels refuse key status by default; the palette needs it for
-/// its search field.
-private final class PalettePanel: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-}
-
-/// One 28 pt row: the title with matched runs emphasised, and the shortcut
-/// glyphs right-aligned. No kind column and no subtitle.
+/// One modal row: the title with matched runs emphasised, and the shortcut
+/// glyphs (or a submenu chevron) right-aligned. No kind column and no
+/// subtitle. The selection is the shared modal capsule.
 @MainActor
 private final class FinderRowView: NSTableCellView {
     private let titleLabel = NSTextField(labelWithString: "")
     private let shortcutLabel = NSTextField(labelWithString: "")
+    private var isSelectedRow = false
+    private var highlightRadius: CGFloat = 0
+    var onHover: (() -> Void)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -414,22 +378,39 @@ private final class FinderRowView: NSTableCellView {
 
         let space = DesignTokens.Space.self
         NSLayoutConstraint.activate([
-            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: space.m),
+            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: space.l),
             titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
             titleLabel.trailingAnchor.constraint(
                 lessThanOrEqualTo: shortcutLabel.leadingAnchor,
                 constant: -space.m
             ),
-            shortcutLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -space.m),
+            shortcutLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -space.l),
             shortcutLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
+        GlassModal.trackHover(in: self)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        onHover?()
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        setSelected(isSelectedRow)
+    }
+
+    func setSelected(_ isSelected: Bool) {
+        isSelectedRow = isSelected
+        GlassModal.applySelection(to: self, isSelected: isSelected, radius: highlightRadius)
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func configure(with result: FinderResult) {
+    func configure(with result: FinderResult, isSelected: Bool, highlightRadius: CGFloat) {
+        self.highlightRadius = highlightRadius
+        setSelected(isSelected)
         titleLabel.attributedStringValue = Self.highlighted(
             result.item.title,
             ranges: result.titleRanges

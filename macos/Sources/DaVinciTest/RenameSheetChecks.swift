@@ -143,21 +143,50 @@ enum RenameSheetChecks {
         let sheet = RenameSheetViewController(initialName: "andromeda") { _ in nil }
         sheet.present(in: parent, title: "Rename Session")
         sheet.view.layoutSubtreeIfNeeded()
+        let prompt = sheet.view.window
 
         check(
-            "rename: presenting attaches one sheet",
-            parent.sheets.count == 1
+            "rename: presenting attaches one glass prompt to the window",
+            parent.childWindows?.count == 1 && parent.childWindows?.first === prompt
         )
         check(
-            "rename: the sheet carries the prompt title",
-            parent.sheets.first?.title == "Rename Session"
+            "rename: the prompt is a borderless clear panel",
+            prompt.map {
+                !$0.styleMask.contains(.titled) && !$0.isOpaque && $0.backgroundColor == .clear
+            } == true
+        )
+        check(
+            "rename: the prompt shows its title",
+            sheet.titleForChecks == "Rename Session" && prompt?.title == "Rename Session"
+        )
+        check(
+            "rename: the prompt is narrower than the list modal",
+            abs(sheet.view.frame.width - DesignTokens.Modal.promptWidth) <= 0.5
+                && DesignTokens.Modal.promptWidth < DesignTokens.Modal.width
+        )
+        if let prompt {
+            let centre = NSPoint(x: prompt.frame.midX, y: prompt.frame.midY)
+            let content = parent.contentLayoutRect
+            check(
+                "rename: the prompt is centred on its window",
+                abs(centre.x - parent.frame.midX) <= 1
+                    && abs(centre.y - (parent.frame.minY + content.midY)) <= 1
+            )
+        }
+        let field = sheet.nameFieldForChecks
+        check(
+            "rename: the field draws no bezel or background of its own",
+            !field.isBordered && !field.drawsBackground
+                && sheet.fieldFillForChecks.fillColor == DesignTokens.Fill.field
         )
         check(
             "rename: presentation selects the current name",
             sheet.selectedNameForChecks == "andromeda"
         )
-        if let presented = parent.sheets.first {
-            parent.endSheet(presented)
-        }
+        sheet.cancelPressed(nil)
+        check(
+            "rename: Cancel closes the prompt",
+            parent.childWindows?.isEmpty != false && prompt?.isVisible != true
+        )
     }
 }

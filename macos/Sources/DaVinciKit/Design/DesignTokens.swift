@@ -234,8 +234,6 @@ public enum DesignTokens {
         public static let settingsCard: CGFloat = pane
         /// A floating overlay: find bar, toast, failure and status.
         public static let overlay: CGFloat = 12
-        /// The command palette.
-        public static let palette: CGFloat = 14
         /// Pills only.
         public static func capsule(height: CGFloat) -> CGFloat { height / 2 }
     }
@@ -253,13 +251,16 @@ public enum DesignTokens {
         public static let row: CGFloat = 28
         /// A Settings sidebar row.
         public static let settingsRow: CGFloat = 32
-        public static let paletteRow: CGFloat = 28
-        /// A quick-connect result row: one line of title text. About 8%
-        /// taller than a standard row, rounded to whole points.
-        public static let quickConnectRow: CGFloat = 30
-        /// The quick-connect search field's row. Its fill spans the whole
-        /// row; the borderless field's own fitting height is only its text.
-        public static let quickConnectField: CGFloat = 32
+        /// A glass modal's result row (quick connect and the palette): one
+        /// line of title text. About 8% taller than a standard row, rounded to
+        /// whole points.
+        public static let modalRow: CGFloat = 30
+        /// A glass modal's field row. Its fill spans the whole row; the
+        /// borderless field's own fitting height is only its text.
+        public static let modalField: CGFloat = 32
+        public static let paletteRow: CGFloat = modalRow
+        public static let quickConnectRow: CGFloat = modalRow
+        public static let quickConnectField: CGFloat = modalField
         public static let toast: CGFloat = 32
         /// A pane's layout slot must keep this height: header, content gap,
         /// padding and about six terminal rows. The width minimum lives in
@@ -289,8 +290,6 @@ public enum DesignTokens {
         /// The default window content size and the smallest it can be dragged.
         public static let windowDefault = NSSize(width: 1440, height: 860)
         public static let windowMinimum = NSSize(width: 640, height: 420)
-        /// A one-line text field in a rename sheet.
-        public static let dialogFieldWidth: CGFloat = 240
     }
 
     /// The first-run empty state. Its empty-state recipe is larger than the
@@ -421,26 +420,38 @@ public enum DesignTokens {
         public static let textLines = 3
     }
 
+    // MARK: Glass modal
+
+    /// The floating glass modal shared by quick connect, the command palette
+    /// and the rename prompt.
+    public enum Modal {
+        /// The list modal's width, on the 4 pt grid. The quick-connect hint,
+        /// a typical destination and a command with its shortcut fit on one
+        /// line.
+        public static let width: CGFloat = 476
+        /// A text prompt is narrower than the list modal: a title, one field
+        /// and two buttons.
+        public static let promptWidth: CGFloat = 340
+        /// Gap between the key window's titlebar and an anchored list modal.
+        public static let topOffset: CGFloat = 60
+    }
+
     // MARK: Command palette
 
     public enum Palette {
-        public static let width: CGFloat = 560
+        public static let width: CGFloat = Modal.width
         /// The most result rows the panel shows at once. The list scrolls
         /// with the system scroller after this; the panel height follows this
-        /// count and the search and footer rows.
+        /// count and the search row.
         public static let visibleRows = 8
-        /// Gap between the bottom of the key window's titlebar and the panel.
-        public static let topOffset: CGFloat = 60
+        public static let topOffset: CGFloat = Modal.topOffset
     }
 
     // MARK: Quick connect
 
     public enum QuickConnect {
-        /// The panel's width: 85% of the palette's 560, rounded to the
-        /// 4 pt grid. The hint and a typical destination still fit on one line.
-        public static let width: CGFloat = 476
-        /// Gap between the key window's top and the anchored panel.
-        public static let topOffset: CGFloat = 60
+        public static let width: CGFloat = Modal.width
+        public static let topOffset: CGFloat = Modal.topOffset
     }
 
     // MARK: Find

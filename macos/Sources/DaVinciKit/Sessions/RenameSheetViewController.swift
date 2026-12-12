@@ -1,12 +1,13 @@
 import AppKit
 import Foundation
 
-/// One native rename sheet for sessions, tabs and the other name prompts.
+/// One rename prompt for sessions, tabs and the other name prompts.
 ///
-/// The sheet is a modal `NSViewController` with a standard `NSGridView` form:
-/// a label, a field filled with the current name, then Cancel and a default
-/// Rename button. A refused name keeps the sheet open, shows the reason and
-/// returns focus to the field with the text selected.
+/// The prompt is the shared glass modal, centred on its window: a title, a
+/// field filled with the current name on the modal's capsule fill, then
+/// Cancel and a default Rename button. A refused name keeps it open, shows the
+/// reason and returns focus to the field with the text selected. Escape,
+/// Cancel and clicking away close it without renaming.
 @MainActor
 final class RenameSheetViewController: NSViewController, NSTextFieldDelegate {
     /// Returns nil when the name is accepted, or the message to show when it
@@ -18,18 +19,25 @@ final class RenameSheetViewController: NSViewController, NSTextFieldDelegate {
     private let confirmTitle: String
     private let validate: Validator
 
-    private let nameField = NSTextField(string: "")
+    /// The open prompt. The panel does not retain its controller.
+    private static var active: RenameSheetViewController?
+
+    private let promptTitle = NSTextField(labelWithString: "")
+    private let fieldRow = GlassModalField(field: NSTextField(string: ""), identifier: "rename.field")
+    private var nameField: NSTextField { fieldRow.field }
     private let errorLabel = NSTextField(labelWithString: "")
     private let cancelButton = NSButton(title: "Cancel", target: nil, action: nil)
     private let confirmButton = NSButton(title: "", target: nil, action: nil)
 
     init(
+        title: String = "Rename",
         fieldLabel: String = "Name",
         initialName: String,
         confirmTitle: String = "Rename",
         validate: @escaping Validator
     ) {
         self.fieldLabel = fieldLabel
+        promptTitle.stringValue = title
         self.initialName = initialName
         self.confirmTitle = confirmTitle
         self.validate = validate
@@ -48,25 +56,28 @@ final class RenameSheetViewController: NSViewController, NSTextFieldDelegate {
         return view.fittingSize
     }
 
-    /// Present the sheet on `parent`. The field is filled with the current
-    /// name and selected, so typing replaces it.
+    /// Present the prompt centred on `parent`. The field is filled with the
+    /// current name and selected, so typing replaces it.
     func present(in parent: NSWindow, title: String) {
+        Self.active?.dismissSheet()
+        promptTitle.stringValue = title
         let size = preferredContentSizeForSheet
-        let window = NSWindow(
-            contentRect: NSRect(origin: .zero, size: size),
-            styleMask: [.titled],
-            backing: .buffered,
-            defer: false
-        )
-        window.title = title
-        window.contentViewController = self
-        parent.beginSheet(window)
+        let panel = GlassModal.makePanel(title: title, size: size)
+        panel.delegate = self
+        GlassModal.install(view, in: panel)
+        panel.setContentSize(size)
+        panel.setFrameOrigin(GlassModal.centredOrigin(for: panel.frame.size, in: parent))
+        parent.addChildWindow(panel, ordered: .above)
+        Self.active = self
+        panel.makeKeyAndOrderFront(nil)
         focusName()
     }
 
     // MARK: Checks
 
     var nameFieldForChecks: NSTextField { nameField }
+    var titleForChecks: String { promptTitle.stringValue }
+    var fieldFillForChecks: NSBox { fieldRow.fill }
     var errorTextForChecks: String { errorLabel.isHidden ? "" : errorLabel.stringValue }
     var confirmTitleForChecks: String { confirmButton.title }
     var cancelTitleForChecks: String { cancelButton.title }
@@ -86,28 +97,22 @@ final class RenameSheetViewController: NSViewController, NSTextFieldDelegate {
     // MARK: View
 
     override func loadView() {
-        let content = NSView()
-
-        let label = NSTextField(labelWithString: fieldLabel)
-        label.font = DesignTokens.Font.body
-        label.textColor = DesignTokens.Text.primary
-        label.setContentHuggingPriority(.required, for: .horizontal)
-        label.setContentCompressionResistancePriority(.required, for: .horizontal)
+        promptTitle.font = DesignTokens.Font.headline
+        promptTitle.textColor = DesignTokens.Text.primary
+        promptTitle.alignment = .center
+        promptTitle.lineBreakMode = .byTruncatingTail
+        promptTitle.maximumNumberOfLines = 1
+        promptTitle.setAccessibilityIdentifier("rename.title")
 
         nameField.font = DesignTokens.Font.body
         nameField.stringValue = initialName
+        nameField.placeholderString = fieldLabel
         nameField.delegate = self
+        nameField.usesSingleLineMode = true
+        nameField.cell?.isScrollable = true
+        nameField.cell?.wraps = false
         nameField.setAccessibilityLabel(fieldLabel)
-        nameField.widthAnchor.constraint(
-            equalToConstant: DesignTokens.Size.dialogFieldWidth
-        ).isActive = true
-
-        let grid = NSGridView(views: [[label, nameField]])
-        grid.rowSpacing = DesignTokens.Space.m
-        grid.columnSpacing = DesignTokens.Space.m
-        grid.column(at: 0).xPlacement = .trailing
-        grid.row(at: 0).yPlacement = .center
-        grid.translatesAutoresizingMaskIntoConstraints = false
+        nameField.setAccessibilityIdentifier("rename.field")
 
         errorLabel.font = DesignTokens.Font.caption1
         errorLabel.textColor = DesignTokens.Text.secondary
@@ -145,26 +150,33 @@ final class RenameSheetViewController: NSViewController, NSTextFieldDelegate {
             cancelButton.centerYAnchor.constraint(equalTo: confirmButton.centerYAnchor),
         ])
 
-        let stack = NSStackView(views: [grid, errorLabel, buttonRow])
-        stack.orientation = .vertical
-        stack.alignment = .width
-        stack.spacing = DesignTokens.Space.m
-        stack.edgeInsets = NSEdgeInsets(
-            top: DesignTokens.Space.xxl,
-            left: DesignTokens.Space.xxl,
-            bottom: DesignTokens.Space.xxl,
-            right: DesignTokens.Space.xxl
+        // Narrower than the list modal, with a roomier inset so the title,
+        // field and buttons read as one centred prompt.
+        let stack = GlassModal.makeStack(
+            width: DesignTokens.Modal.promptWidth,
+            inset: DesignTokens.Space.xl
         )
-        stack.translatesAutoresizingMaskIntoConstraints = false
-        content.addSubview(stack)
-        NSLayoutConstraint.activate([
-            stack.leadingAnchor.constraint(equalTo: content.leadingAnchor),
-            stack.trailingAnchor.constraint(equalTo: content.trailingAnchor),
-            stack.topAnchor.constraint(equalTo: content.topAnchor),
-            stack.bottomAnchor.constraint(equalTo: content.bottomAnchor),
-        ])
+        stack.spacing = DesignTokens.Space.l
+        stack.setAccessibilityIdentifier("rename.panel")
+        for row in [promptTitle, fieldRow.container, errorLabel, buttonRow] as [NSView] {
+            stack.addArrangedSubview(row)
+        }
+        stack.setCustomSpacing(DesignTokens.Space.s, after: fieldRow.container)
+        for row in [promptTitle, errorLabel, buttonRow] as [NSView] {
+            row.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                row.leadingAnchor.constraint(
+                    equalTo: stack.leadingAnchor,
+                    constant: DesignTokens.Space.xl
+                ),
+                row.trailingAnchor.constraint(
+                    equalTo: stack.trailingAnchor,
+                    constant: -DesignTokens.Space.xl
+                ),
+            ])
+        }
 
-        view = content
+        view = stack
     }
 
     // MARK: Actions
@@ -221,16 +233,23 @@ final class RenameSheetViewController: NSViewController, NSTextFieldDelegate {
 
     private func focusName() {
         guard let window = view.window else { return }
+        fieldRow.updateFillGeometry()
         window.makeFirstResponder(nameField)
         nameField.selectText(nil)
     }
 
     private func dismissSheet() {
+        if Self.active === self { Self.active = nil }
         guard let window = view.window else { return }
-        if let parent = window.sheetParent {
-            parent.endSheet(window)
-        } else {
-            window.orderOut(nil)
-        }
+        window.delegate = nil
+        window.parent?.removeChildWindow(window)
+        window.orderOut(nil)
+    }
+}
+
+extension RenameSheetViewController: NSWindowDelegate {
+    /// Clicking away cancels, as it does for the other glass modals.
+    func windowDidResignKey(_ notification: Notification) {
+        dismissSheet()
     }
 }

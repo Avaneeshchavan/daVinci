@@ -1664,7 +1664,7 @@ enum DesignRenderChecks {
     }
 
     static func renderRenameSheet(appearance: Appearance) -> Shot {
-        let sheet = RenameSheetViewController(initialName: "orion") { _ in nil }
+        let sheet = RenameSheetViewController(title: "Rename Session", initialName: "orion") { _ in nil }
         let size = NSRect(origin: .zero, size: sheet.preferredContentSizeForSheet)
         let container = surface(size, appearance: appearance, fill: .windowBackgroundColor)
         let view = sheet.view

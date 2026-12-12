@@ -45,10 +45,12 @@ public final class QuickConnectPanel: NSWindowController {
         "Not an SSH destination. Use user@host or ssh://user@host:port"
     private static var active: QuickConnectPanel?
 
-    private let stack = NSStackView()
-    private let searchField = BorderlessSearchField(frame: .zero)
-    private let fieldContainer = NSView()
-    private let fieldFill = NSBox()
+    private let stack = GlassModal.makeStack(width: DesignTokens.QuickConnect.width)
+    private let fieldRow = GlassModalField(
+        field: BorderlessSearchField(frame: .zero),
+        identifier: "quick-connect.field"
+    )
+    private var searchField: BorderlessSearchField { fieldRow.field }
     private let hintLabel = NSTextField(labelWithString: "")
     private let slotView = NSView()
     private let tableView = NSTableView()
@@ -96,25 +98,10 @@ public final class QuickConnectPanel: NSWindowController {
 
     public init(savedMachines: [SavedMachine] = []) {
         self.savedMachines = savedMachines
-        let panel = QuickConnectWindow(
-            contentRect: NSRect(
-                x: 0, y: 0,
-                width: DesignTokens.QuickConnect.width,
-                height: DesignTokens.Height.row
-            ),
-            styleMask: [.borderless],
-            backing: .buffered,
-            defer: false
+        let panel = GlassModal.makePanel(
+            title: "Quick Connect",
+            size: NSSize(width: DesignTokens.QuickConnect.width, height: DesignTokens.Height.row)
         )
-        panel.title = "Quick Connect"
-        panel.isOpaque = false
-        panel.backgroundColor = .clear
-        panel.hasShadow = true
-        panel.isFloatingPanel = true
-        panel.level = .floating
-        panel.hidesOnDeactivate = true
-        panel.isReleasedWhenClosed = false
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
         super.init(window: panel)
         panel.delegate = self
         configureContent()
@@ -139,16 +126,11 @@ public final class QuickConnectPanel: NSWindowController {
         showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(searchField)
-        updateFieldFillGeometry()
+        fieldRow.updateFillGeometry()
     }
 
     static func origin(for size: NSSize, below anchor: NSWindow) -> NSPoint {
-        let frame = anchor.frame
-        let contentTop = frame.minY + anchor.contentLayoutRect.maxY
-        return NSPoint(
-            x: (frame.midX - size.width / 2).rounded(),
-            y: (contentTop - DesignTokens.QuickConnect.topOffset - size.height).rounded()
-        )
+        GlassModal.origin(for: size, below: anchor, topOffset: DesignTokens.QuickConnect.topOffset)
     }
 
     public func dismiss() {
@@ -178,29 +160,25 @@ public final class QuickConnectPanel: NSWindowController {
     /// The field row's height, which its fill spans. The panel's corner
     /// radius is derived from it so the outer and inner shapes stay
     /// concentric.
-    public var fieldHeight: CGFloat { DesignTokens.Height.quickConnectField }
+    public var fieldHeight: CGFloat { GlassModal.fieldHeight }
 
     /// The outer radius: the field's half-height plus the panel padding.
-    public var outerCornerRadius: CGFloat {
-        fieldHeight / 2 + contentInset
-    }
+    public var outerCornerRadius: CGFloat { GlassModal.outerCornerRadius }
 
     /// The panel padding: the inset of the field and of every row from the
     /// panel's edge. Field and rows share it, so their edges line up.
-    public var contentInset: CGFloat { DesignTokens.Space.m }
+    public var contentInset: CGFloat { GlassModal.contentInset }
 
-    /// The selected row's corner radius, concentric with the panel's corner:
-    /// the outer radius minus the row's inset. A row shorter than twice that
-    /// radius is capped at its half-height, so the fill stays a capsule.
+    /// The selected row's corner radius, concentric with the panel's corner.
     public var rowCornerRadius: CGFloat {
-        min(outerCornerRadius - contentInset, DesignTokens.Height.quickConnectRow / 2)
+        GlassModal.rowCornerRadius(rowHeight: DesignTokens.Height.quickConnectRow)
     }
 
     /// Exposed for tests: the field fill's and a row's frames in the panel
     /// content's coordinates.
     public var fieldFrameInPanel: NSRect {
         stack.layoutSubtreeIfNeeded()
-        return fieldFill.convert(fieldFill.bounds, to: stack)
+        return fieldRow.fill.convert(fieldRow.fill.bounds, to: stack)
     }
 
     public func rowFrameInPanel(_ index: Int) -> NSRect? {
@@ -314,54 +292,10 @@ public final class QuickConnectPanel: NSWindowController {
         guard let panel = window else { return }
 
         searchField.controlSize = .large
-        searchField.focusRingType = .none
         searchField.placeholderString = "user@host or a saved host"
         searchField.delegate = self
         searchField.setAccessibilityLabel("Quick connect destination")
         searchField.setAccessibilityIdentifier("quick-connect.field")
-
-        // The background is a system box instead of the search field's layer,
-        // so its dynamic token resolves in the appearance it is drawn in.
-        // A borderless search field draws no bezel and fits only its text
-        // line, so a fill sized to it read as a short second box inside the
-        // panel. The fill is the one field shape: it spans the whole field
-        // row, and the field sits centred on it.
-        fieldFill.boxType = .custom
-        fieldFill.titlePosition = .noTitle
-        fieldFill.borderWidth = 0
-        fieldFill.fillColor = DesignTokens.Fill.field
-        fieldFill.cornerRadius = DesignTokens.Height.quickConnectField / 2
-        fieldFill.translatesAutoresizingMaskIntoConstraints = false
-        fieldFill.setAccessibilityElement(false)
-        fieldFill.setAccessibilityIdentifier("quick-connect.field.fill")
-
-        // Auto Layout aligns a view's alignment rect, and a search field's is
-        // inside its visible frame. Offset the constraints by those insets so
-        // the field's visible frame spans the row's width and the fill keeps
-        // the same width as the panel's other content.
-        fieldContainer.translatesAutoresizingMaskIntoConstraints = false
-        fieldContainer.addSubview(fieldFill)
-        fieldContainer.addSubview(searchField)
-        searchField.translatesAutoresizingMaskIntoConstraints = false
-        let fieldInsets = searchField.alignmentRectInsets
-        NSLayoutConstraint.activate([
-            fieldFill.leadingAnchor.constraint(equalTo: fieldContainer.leadingAnchor),
-            fieldFill.trailingAnchor.constraint(equalTo: fieldContainer.trailingAnchor),
-            fieldFill.topAnchor.constraint(equalTo: fieldContainer.topAnchor),
-            fieldFill.bottomAnchor.constraint(equalTo: fieldContainer.bottomAnchor),
-            searchField.leadingAnchor.constraint(
-                equalTo: fieldContainer.leadingAnchor,
-                constant: fieldInsets.left
-            ),
-            searchField.trailingAnchor.constraint(
-                equalTo: fieldContainer.trailingAnchor,
-                constant: -fieldInsets.right
-            ),
-            searchField.centerYAnchor.constraint(equalTo: fieldContainer.centerYAnchor),
-            fieldContainer.heightAnchor.constraint(
-                equalToConstant: DesignTokens.Height.quickConnectField
-            ),
-        ])
 
         hintLabel.font = DesignTokens.Font.callout
         hintLabel.textColor = DesignTokens.Text.secondary
@@ -370,27 +304,19 @@ public final class QuickConnectPanel: NSWindowController {
         hintLabel.maximumNumberOfLines = 1
         hintLabel.setAccessibilityIdentifier("quick-connect.hint")
 
-        let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("quick-connect"))
-        column.resizingMask = .autoresizingMask
-        tableView.addTableColumn(column)
-        tableView.headerView = nil
-        tableView.style = .plain
-        tableView.rowHeight = DesignTokens.Height.quickConnectRow
-        tableView.intercellSpacing = .zero
+        GlassModal.configureList(
+            tableView,
+            in: scrollView,
+            rowHeight: DesignTokens.Height.quickConnectRow,
+            identifier: "quick-connect"
+        )
         tableView.dataSource = self
         tableView.delegate = self
-        tableView.backgroundColor = .clear
-        tableView.selectionHighlightStyle = .none
-        tableView.refusesFirstResponder = true
-        tableView.focusRingType = .none
         tableView.target = self
         tableView.action = #selector(activateClickedRow(_:))
         tableView.setAccessibilityLabel("Quick connect results")
 
-        scrollView.documentView = tableView
         scrollView.hasVerticalScroller = false
-        scrollView.drawsBackground = false
-        scrollView.borderType = .noBorder
         scrollView.setAccessibilityIdentifier("quick-connect.rows")
 
         // One row slot is always reserved. The hint and the results share it,
@@ -417,22 +343,9 @@ public final class QuickConnectPanel: NSWindowController {
             scrollView.bottomAnchor.constraint(equalTo: slotView.bottomAnchor),
         ])
 
-        stack.orientation = .vertical
-        stack.alignment = .width
-        stack.distribution = .fill
-        stack.spacing = DesignTokens.Space.m
-        stack.edgeInsets = NSEdgeInsets(
-            top: contentInset,
-            left: contentInset,
-            bottom: contentInset,
-            right: contentInset
-        )
         stack.setAccessibilityIdentifier("quick-connect.panel")
-        stack.addArrangedSubview(fieldContainer)
+        stack.addArrangedSubview(fieldRow.container)
         stack.addArrangedSubview(slotView)
-        stack.widthAnchor.constraint(
-            equalToConstant: DesignTokens.QuickConnect.width
-        ).isActive = true
 
         let slotHeight = slotView.heightAnchor.constraint(
             equalToConstant: DesignTokens.Height.quickConnectRow
@@ -440,12 +353,7 @@ public final class QuickConnectPanel: NSWindowController {
         slotHeight.isActive = true
         slotHeightConstraint = slotHeight
 
-        let surface = GlassSurface.makePanel(
-            content: stack,
-            cornerRadius: outerCornerRadius,
-            cornerCurve: .continuous
-        )
-        panel.contentView = surface
+        GlassModal.install(stack, in: panel)
     }
 
     /// Keep the panel's top edge fixed while typing grows or shrinks the list,
@@ -472,24 +380,12 @@ public final class QuickConnectPanel: NSWindowController {
         hintLabel.stringValue = hint ?? ""
         hintLabel.isHidden = hint == nil
         stack.layoutSubtreeIfNeeded()
-        updateFieldFillGeometry()
+        fieldRow.updateFillGeometry()
         scrollView.tile()
         tableView.tile()
         tableView.reloadData()
         syncSelection()
         updatePanelSize()
-    }
-
-    /// The fill spans the field row, so its ends stay a half-height capsule
-    /// of the row it fills.
-    private func updateFieldFillGeometry() {
-        let height = fieldContainer.bounds.height > 0
-            ? fieldContainer.bounds.height
-            : DesignTokens.Height.quickConnectField
-        let radius = height / 2
-        if abs(fieldFill.cornerRadius - radius) > 0.01 {
-            fieldFill.cornerRadius = radius
-        }
     }
 
     private func syncSelection() {
@@ -580,13 +476,6 @@ extension QuickConnectPanel: NSWindowDelegate {
     }
 }
 
-/// Borderless panels refuse key status by default; this one needs it for its
-/// search field.
-private final class QuickConnectWindow: NSPanel {
-    override var canBecomeKey: Bool { true }
-    override var canBecomeMain: Bool { false }
-}
-
 /// One single-line result: the title, a quiet "saved" label for a saved host,
 /// and the Return affordance on the selected row.
 private final class QuickConnectRowView: NSTableCellView {
@@ -656,14 +545,7 @@ private final class QuickConnectRowView: NSTableCellView {
             ),
         ])
 
-        addTrackingArea(
-            NSTrackingArea(
-                rect: .zero,
-                options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
-                owner: self,
-                userInfo: nil
-            )
-        )
+        GlassModal.trackHover(in: self)
         setAccessibilityElement(true)
     }
 
@@ -687,8 +569,6 @@ private final class QuickConnectRowView: NSTableCellView {
             setAccessibilityIdentifier("quick-connect.row.saved")
         }
         setAccessibilityLabel(row.isSaved ? "\(row.title), saved" : row.title)
-        layer?.cornerRadius = highlightRadius
-        layer?.cornerCurve = .continuous
         applySelectionFill(isSelected)
     }
 
@@ -698,10 +578,6 @@ private final class QuickConnectRowView: NSTableCellView {
     }
 
     private func applySelectionFill(_ isSelected: Bool) {
-        effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer?.backgroundColor = isSelected
-                ? DesignTokens.Fill.selected.cgColor
-                : NSColor.clear.cgColor
-        }
+        GlassModal.applySelection(to: self, isSelected: isSelected, radius: highlightRadius)
     }
 }
