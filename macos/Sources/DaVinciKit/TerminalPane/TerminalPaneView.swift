@@ -282,7 +282,8 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
                 dimAlpha: DesignTokens.Find.dimAlpha,
                 matchAlpha: DesignTokens.Find.matchAlpha,
                 currentMatchAlpha: DesignTokens.Find.currentMatchAlpha,
-                cornerRadius: DesignTokens.Find.matchRadius
+                cornerRadius: DesignTokens.Find.matchRadius,
+                borderWidth: DesignTokens.Find.matchBorderWidth
             )
             controller.onHighlightsChanged = { [weak self] session in
                 self?.applyFind(session)

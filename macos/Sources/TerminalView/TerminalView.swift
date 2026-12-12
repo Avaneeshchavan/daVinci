@@ -45,6 +45,8 @@ public struct TerminalFindStyle: Equatable, Sendable {
     public var matchAlpha: CGFloat
     /// Accent opacity behind the current match.
     public var currentMatchAlpha: CGFloat
+    /// The match border's thickness. Matches are stroked, not filled.
+    public var borderWidth: CGFloat
     /// Corner radius of a match's highlight, clamped to half its height.
     public var cornerRadius: CGFloat
 
@@ -52,12 +54,14 @@ public struct TerminalFindStyle: Equatable, Sendable {
         dimAlpha: CGFloat,
         matchAlpha: CGFloat,
         currentMatchAlpha: CGFloat,
-        cornerRadius: CGFloat
+        cornerRadius: CGFloat,
+        borderWidth: CGFloat = 1
     ) {
         self.dimAlpha = max(0, min(1, dimAlpha))
         self.matchAlpha = max(0, min(1, matchAlpha))
         self.currentMatchAlpha = max(0, min(1, currentMatchAlpha))
         self.cornerRadius = max(0, cornerRadius)
+        self.borderWidth = max(0.5, borderWidth)
     }
 
     public static let plain = TerminalFindStyle(
@@ -557,10 +561,13 @@ public final class TerminalView: NSView {
             context.setFillColor(dim.cgColor)
             context.fillPath(using: .evenOdd)
         }
+        // A stroked rounded path: the border's corners are round and the
+        // glyphs inside keep their own colour.
+        context.setLineWidth(findStyle.borderWidth)
         for match in painted {
             context.addPath(findHighlightPath(match.rect))
-            context.setFillColor(match.color.cgColor)
-            context.fillPath()
+            context.setStrokeColor(match.color.cgColor)
+            context.strokePath()
         }
     }
 
@@ -580,11 +587,21 @@ public final class TerminalView: NSView {
     /// Find matches tint the accent so the highlight follows the system
     /// accent like every other selection colour.
     private var findHighlightColor: RGBAColor {
-        tintedAccent(alpha: findStyle.matchAlpha)
+        labelTint(alpha: findStyle.matchAlpha)
     }
 
     private var currentFindHighlightColor: RGBAColor {
-        tintedAccent(alpha: findStyle.currentMatchAlpha)
+        labelTint(alpha: findStyle.currentMatchAlpha)
+    }
+
+    private func labelTint(alpha: CGFloat) -> RGBAColor {
+        let label = renderer.palette.foreground
+        return RGBAColor(
+            red: label.red,
+            green: label.green,
+            blue: label.blue,
+            alpha: alpha
+        )
     }
 
     private func tintedAccent(alpha: CGFloat) -> RGBAColor {

@@ -480,12 +480,14 @@ public enum DesignTokens {
         /// Opacity of the paper laid over the grid outside the matches while
         /// find is open.
         public static let dimAlpha: CGFloat = 0.35
-        /// Accent opacity behind every match.
-        public static let matchAlpha: CGFloat = 0.28
-        /// Accent opacity behind the current match.
-        public static let currentMatchAlpha: CGFloat = 0.7
+        /// Opacity of a match's border.
+        public static let matchAlpha: CGFloat = 0.55
+        /// Opacity of the current match's border.
+        public static let currentMatchAlpha: CGFloat = 0.9
         /// Corner radius of a match's highlight.
-        public static let matchRadius: CGFloat = 3
+        public static let matchRadius: CGFloat = 5
+        /// The match border's thickness: a hairline around the glyphs.
+        public static let matchBorderWidth: CGFloat = 1
     }
 
     // MARK: Toast
