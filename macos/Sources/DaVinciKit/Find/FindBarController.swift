@@ -22,7 +22,16 @@ final class FindSearchField: NSSearchField {
     }
 
     override func keyDown(with event: NSEvent) {
-        if event.keyCode == 36 || event.keyCode == 76 {
+        // Return commits marked text first; the field editor must keep the
+        // key while an input method still owns it.
+        let committedByInputMethod = (currentEditor() as? NSTextView)?.hasMarkedText() == true
+        // Caps Lock, Fn and the numeric-pad bit do not change the command;
+        // Command, Control and Option keep the key for AppKit.
+        let commandModifiers = event.modifierFlags.intersection([.command, .control, .option])
+        let isPlainOrShift = commandModifiers.isEmpty
+        if !committedByInputMethod,
+           isPlainOrShift,
+           event.keyCode == 36 || event.keyCode == 76 {
             onSubmit?(event.modifierFlags.contains(.shift))
             return
         }
@@ -46,11 +55,12 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
     private let host: NSView
     private let bar: NSView
     private let barContent: NSView
+    private let stack = NSStackView()
     private let searchField = FindSearchField(frame: .zero)
     private let countLabel = NSTextField(labelWithString: "")
     private let previousButton = FindBarController.symbolButton("chevron.up", label: "Previous match")
     private let nextButton = FindBarController.symbolButton("chevron.down", label: "Next match")
-    private let closeButton = FindBarController.symbolButton("xmark", label: "Close find")
+    private let doneButton = FindBarController.doneButton()
     private var loadedVersion: UInt64?
     nonisolated(unsafe) private var timer: Timer?
 
@@ -82,6 +92,14 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
 
     /// The content the glass wraps, for the hierarchy checks.
     var glassContent: NSView { barContent }
+
+    var searchFieldForChecks: NSSearchField { searchField }
+    var countLabelForChecks: NSTextField { countLabel }
+    var previousButtonForChecks: NSButton { previousButton }
+    var nextButtonForChecks: NSButton { nextButton }
+    var doneButtonForChecks: NSButton { doneButton }
+    /// The controls in their visible leading-to-trailing order.
+    var controlOrderForChecks: [NSView] { stack.arrangedSubviews }
 
     public var countText: String { countLabel.stringValue }
 
@@ -197,20 +215,17 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
 
         configure(button: previousButton, action: #selector(previousPressed(_:)))
         configure(button: nextButton, action: #selector(nextPressed(_:)))
-        configure(button: closeButton, action: #selector(closePressed(_:)))
+        configure(button: doneButton, action: #selector(donePressed(_:)))
 
-        let stack = NSStackView(views: [
-            searchField,
-            countLabel,
-            previousButton,
-            nextButton,
-            closeButton,
-        ])
+        for view in [searchField, countLabel, previousButton, nextButton, doneButton] {
+            stack.addArrangedSubview(view)
+        }
         stack.orientation = .horizontal
         stack.alignment = .centerY
-        stack.spacing = DesignTokens.Space.xs
+        stack.spacing = DesignTokens.Space.xxs
         stack.setCustomSpacing(DesignTokens.Space.m, after: searchField)
         stack.setCustomSpacing(DesignTokens.Space.s, after: countLabel)
+        stack.setCustomSpacing(DesignTokens.Space.m, after: nextButton)
         stack.translatesAutoresizingMaskIntoConstraints = false
         let inset = DesignTokens.Space.panePadding
         let vertical = DesignTokens.Space.xs
@@ -229,8 +244,13 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
     private static func symbolButton(_ symbol: String, label: String) -> NSButton {
         let image = NSImage(systemSymbolName: symbol, accessibilityDescription: label) ?? NSImage()
         let button = NSButton(image: image, target: nil, action: nil)
-        button.isBordered = false
+        button.title = ""
+        // The accessory-bar bezel is the system's hover and press feedback:
+        // it stays invisible until the pointer is inside the button.
+        button.isBordered = true
         button.bezelStyle = .accessoryBarAction
+        button.showsBorderOnlyWhileMouseInside = true
+        button.controlSize = .small
         button.symbolConfiguration = .init(
             pointSize: DesignTokens.Icon.findBarControl,
             weight: .semibold
@@ -238,6 +258,17 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
         button.contentTintColor = DesignTokens.Text.secondary
         button.toolTip = label
         button.setAccessibilityLabel(label)
+        return button
+    }
+
+    /// The bar's trailing Done button. It is a standard push button, so
+    /// Return stays with the field and Escape keeps its cancel behaviour.
+    private static func doneButton() -> NSButton {
+        let button = NSButton(title: "Done", target: nil, action: nil)
+        button.bezelStyle = .push
+        button.controlSize = .small
+        button.toolTip = "Close find"
+        button.setAccessibilityLabel("Done")
         return button
     }
 
@@ -332,17 +363,39 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
 
     @objc private func previousPressed(_ sender: Any?) {
         previousMatch()
+        focusField()
     }
 
     @objc private func nextPressed(_ sender: Any?) {
         nextMatch()
+        focusField()
     }
 
-    @objc private func closePressed(_ sender: Any?) {
+    @objc private func donePressed(_ sender: Any?) {
         hide()
+    }
+
+    /// A pointer click on a find control never takes typing away from the
+    /// field, so Return keeps meaning Next.
+    private func focusField() {
+        host.window?.makeFirstResponder(searchField)
     }
 
     public func controlTextDidChange(_ notification: Notification) {
         queryChanged()
+    }
+
+    public func control(
+        _ control: NSControl,
+        textView: NSTextView,
+        doCommandBy commandSelector: Selector
+    ) -> Bool {
+        // The field editor handles Escape's cancel command here when the
+        // search field itself never receives the key event.
+        if commandSelector == #selector(NSResponder.cancelOperation(_:)) {
+            hide()
+            return true
+        }
+        return false
     }
 }

@@ -157,6 +157,15 @@ enum FindChecks {
 
     private static func barChecks(_ check: (String, Bool) -> Void) {
         let host = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 320))
+        let window = NSWindow(
+            contentRect: host.frame,
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        window.contentView = host
+        window.makeKeyAndOrderFront(nil)
+        defer { window.orderOut(nil) }
         let source = FakeFindSource(
             version: 1,
             lines: [line(1, "alpha"), line(2, "beta alpha"), line(3, "gamma")]
@@ -168,6 +177,55 @@ enum FindChecks {
             controller.isVisible && controller.barView.superview === host
         )
         host.layoutSubtreeIfNeeded()
+
+        let order = controller.controlOrderForChecks
+        check("find: the bar is one row of five controls", order.count == 5)
+        check(
+            "find: the field leads the row",
+            order.first === controller.searchFieldForChecks
+        )
+        check(
+            "find: the match count follows the field",
+            order.count > 1 && order[1] === controller.countLabelForChecks
+        )
+        check(
+            "find: previous and next follow the count",
+            order.count > 3
+                && order[2] === controller.previousButtonForChecks
+                && order[3] === controller.nextButtonForChecks
+        )
+        check(
+            "find: Done ends the row",
+            order.last === controller.doneButtonForChecks
+        )
+
+        for (name, button) in [
+            ("previous", controller.previousButtonForChecks),
+            ("next", controller.nextButtonForChecks),
+        ] {
+            check(
+                "find: \(name) is a borderless symbol button with hover and press",
+                button.title.isEmpty
+                    && button.image != nil
+                    && button.isBordered
+                    && button.bezelStyle == .accessoryBarAction
+                    && button.showsBorderOnlyWhileMouseInside
+            )
+        }
+        check(
+            "find: Done is a standard push button",
+            controller.doneButtonForChecks.title == "Done"
+                && controller.doneButtonForChecks.bezelStyle == .push
+        )
+        check(
+            "find: Done never takes Return from the field",
+            controller.doneButtonForChecks.keyEquivalent != "\r"
+        )
+        check(
+            "find: opening puts the caret in the field",
+            window.firstResponder === controller.searchFieldForChecks.currentEditor()
+                && controller.searchFieldForChecks.currentEditor() != nil
+        )
         check(
             "find: the bar keeps its token width",
             controller.barView.frame.width > 0
@@ -213,6 +271,31 @@ enum FindChecks {
         check("find: bar next updates count", controller.countText == "2 of 2")
         controller.previousMatch()
         check("find: bar previous updates count", controller.countText == "1 of 2")
+
+        let beforeReturn = controller.session.currentIndex
+        if let event = returnEvent(shift: false) {
+            controller.searchFieldForChecks.keyDown(with: event)
+        }
+        check(
+            "find: Return moves to the next match",
+            controller.session.currentIndex == ((beforeReturn ?? 0) + 1) % 2
+        )
+        if let event = returnEvent(shift: true) {
+            controller.searchFieldForChecks.keyDown(with: event)
+        }
+        check(
+            "find: Shift-Return moves to the previous match",
+            controller.session.currentIndex == beforeReturn
+        )
+
+        controller.nextButtonForChecks.performClick(nil)
+        check(
+            "find: a control click keeps the field focused",
+            window.firstResponder === controller.searchFieldForChecks.currentEditor()
+        )
+
+        controller.searchFieldForChecks.cancelOperation(nil)
+        check("find: Escape closes the bar", !controller.isVisible)
 
         controller.hide()
         check(
@@ -269,6 +352,21 @@ enum FindChecks {
         check(
             "find: each 10 MiB slice stays near its budget",
             maxStep < 0.05
+        )
+    }
+
+    private static func returnEvent(shift: Bool) -> NSEvent? {
+        NSEvent.keyEvent(
+            with: .keyDown,
+            location: .zero,
+            modifierFlags: shift ? [.shift] : [],
+            timestamp: 0,
+            windowNumber: 0,
+            context: nil,
+            characters: "\r",
+            charactersIgnoringModifiers: "\r",
+            isARepeat: false,
+            keyCode: 36
         )
     }
 
