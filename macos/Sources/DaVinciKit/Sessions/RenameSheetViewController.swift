@@ -1,7 +1,8 @@
 import AppKit
 import Foundation
 
-/// One rename prompt for sessions, tabs and the other name prompts.
+/// The sheet for tab rename and the other name prompts. Session rename uses
+/// the anchored `RenameSessionPanel` instead.
 ///
 /// The prompt is the shared glass modal, centred on its window: a title, a
 /// field filled with the current name on the modal's capsule fill, then

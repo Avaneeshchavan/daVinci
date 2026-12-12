@@ -564,10 +564,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
               let window = window(hosting: session),
               let current = session.selectedSessionName
         else { return }
-        let sheet = RenameSheetViewController(
-            fieldLabel: "Name",
-            initialName: current
-        ) { [weak session] name in
+        let panel = RenameSessionPanel(currentName: current) { [weak session] name in
             guard let session else { return "That session is closed." }
             switch session.renameSelectedSession(to: name) {
             case .success:
@@ -576,7 +573,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
                 return error.message
             }
         }
-        sheet.present(in: window, title: "Rename Session")
+        panel.present(from: window)
     }
 
     /// The window that shows `session`, so a sheet attaches to it even when a
