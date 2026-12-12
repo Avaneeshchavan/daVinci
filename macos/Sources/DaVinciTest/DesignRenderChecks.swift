@@ -373,6 +373,9 @@ enum DesignRenderChecks {
                     accentProblems(shot, allowed: nil)
                 )
             }
+            if let shot = RenameSheetChecks.renderPanelBesideHost(appearance: appearance) {
+                save(shot, "rename-panel-beside-host-\(appearance.name)", in: out)
+            }
             save(
                 renderConnectionToast(appearance: appearance),
                 "connection-toast-\(appearance.name)",

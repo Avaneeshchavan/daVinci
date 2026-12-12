@@ -9,6 +9,8 @@ enum RenameSheetChecks {
         emptyChecks(check)
         validationChecks(check)
         sheetChecks(check)
+        panelChecks(check)
+        panelRefusalChecks(check)
     }
 
     /// A key window for the field editor without a sheet or a visible frame.
@@ -188,5 +190,210 @@ enum RenameSheetChecks {
             "rename: Cancel closes the prompt",
             parent.childWindows?.isEmpty != false && prompt?.isVisible != true
         )
+    }
+
+    private static func panelParent() -> NSWindow {
+        let window = NSWindow(
+            contentRect: NSRect(x: 120, y: 160, width: 900, height: 600),
+            styleMask: [.titled, .resizable],
+            backing: .buffered,
+            defer: false
+        )
+        window.makeKeyAndOrderFront(nil)
+        return window
+    }
+
+    private static func panelChecks(_ check: (String, Bool) -> Void) {
+        let parent = panelParent()
+        var confirmed: [String] = []
+        let panel = RenameSessionPanel(currentName: "orion") { name in
+            confirmed.append(name)
+            return nil
+        }
+        panel.present(from: parent)
+        let prompt = panel.window
+        defer {
+            panel.dismiss()
+            parent.orderOut(nil)
+        }
+
+        check(
+            "rename panel: it is the glass modal",
+            prompt.map {
+                $0.styleMask == [.borderless]
+                    && !$0.isOpaque
+                    && $0.backgroundColor == .clear
+                    && $0.hasShadow
+                    && $0.level == .floating
+                    && $0.hidesOnDeactivate
+            } == true
+                && panel.contentView != nil
+                && abs(panel.outerCornerRadius - (panel.fieldFillForChecks.bounds.height / 2
+                    + panel.contentInset)) < 0.5
+        )
+        check(
+            "rename panel: it opens as a floating panel, not a sheet",
+            parent.attachedSheet == nil && parent.childWindows?.isEmpty != false
+        )
+
+        let hostWidth = DesignTokens.QuickConnect.width
+        let size = prompt?.frame.size ?? .zero
+        check(
+            "rename panel: it is three quarters of the host panel's width",
+            abs(size.width - hostWidth * 0.75) <= 0.5
+        )
+        check(
+            "rename panel: its width stays between 70 and 80 percent of the host panel",
+            size.width >= hostWidth * 0.7 && size.width <= hostWidth * 0.8
+        )
+        check(
+            "rename panel: its height is the field, one row and the inset",
+            abs(
+                size.height
+                    - (DesignTokens.Height.modalField + DesignTokens.Height.modalRow
+                        + 3 * DesignTokens.Space.m)
+            ) <= 0.5
+        )
+        if let prompt {
+            let expected = QuickConnectPanel.origin(for: prompt.frame.size, below: parent)
+            check(
+                "rename panel: it opens at the host panel's origin",
+                abs(prompt.frame.minX - expected.x) <= 1
+                    && abs(prompt.frame.minY - expected.y) <= 1
+            )
+            check(
+                "rename panel: it is not centred on the window",
+                abs(prompt.frame.midY - (parent.frame.minY + parent.contentLayoutRect.midY)) > 1
+            )
+        }
+
+        check(
+            "rename panel: the field holds the current name",
+            panel.fieldForChecks.stringValue == "orion"
+        )
+        check(
+            "rename panel: the current name starts selected with focus in the field",
+            panel.selectedNameForChecks == "orion"
+                && prompt?.firstResponder === panel.fieldForChecks.currentEditor()
+        )
+        check(
+            "rename panel: the field shows a pencil where the host panel has its magnifier",
+            panel.fieldGlyphForChecks != nil
+                && RenameSessionPanel.fieldGlyphSymbolName == "pencil"
+        )
+        check(
+            "rename panel: an unchanged name leaves the row hidden",
+            panel.rowTitleForChecks == nil
+                && panel.hintForChecks == nil
+                && panel.activateSelected() == nil
+                && confirmed.isEmpty
+                && prompt?.isVisible == true
+        )
+
+        panel.enter("")
+        check(
+            "rename panel: an empty field shows the hint and no row",
+            panel.hintForChecks == RenameSessionPanel.emptyHint
+                && panel.rowTitleForChecks == nil
+                && panel.hintAlignmentForChecks == .center
+        )
+        check(
+            "rename panel: Return on an empty name does nothing",
+            panel.activateSelected() == nil && confirmed.isEmpty && prompt?.isVisible == true
+        )
+
+        panel.enter("lyra")
+        check(
+            "rename panel: typing a new name shows the recommendation row",
+            panel.rowTitleForChecks == "Rename to lyra" && panel.hintForChecks == nil
+        )
+        check(
+            "rename panel: activating the row renames once",
+            panel.activateSelected() == "lyra" && confirmed == ["lyra"]
+        )
+        check(
+            "rename panel: activating closes the panel",
+            prompt?.isVisible != true
+        )
+    }
+
+    private static func panelRefusalChecks(_ check: (String, Bool) -> Void) {
+        let parent = panelParent()
+        var confirmed: [String] = []
+        let panel = RenameSessionPanel(currentName: "orion") { name in
+            confirmed.append(name)
+            return name == "taken" ? "That name is already in use." : nil
+        }
+        panel.present(from: parent)
+        let prompt = panel.window
+        defer {
+            panel.dismiss()
+            parent.orderOut(nil)
+        }
+
+        panel.enter("taken")
+        check(
+            "rename panel: a typed name shows its recommendation before it is accepted",
+            panel.rowTitleForChecks == "Rename to taken"
+        )
+        check(
+            "rename panel: a refused name keeps the panel open with the reason",
+            panel.activateSelected() == nil
+                && confirmed == ["taken"]
+                && panel.rowTitleForChecks == nil
+                && panel.hintForChecks == "That name is already in use."
+                && prompt?.isVisible == true
+        )
+        panel.enter("vega")
+        check(
+            "rename panel: typing again clears the refusal and offers the new name",
+            panel.rowTitleForChecks == "Rename to vega" && panel.hintForChecks == nil
+        )
+        check(
+            "rename panel: the corrected name is accepted",
+            panel.activateSelected() == "vega" && confirmed == ["taken", "vega"]
+        )
+    }
+}
+
+// MARK: - Design evidence
+
+extension RenameSheetChecks {
+    /// The light/dark evidence for the rename panel: both glass modals side by
+    /// side at 2×, so the rename panel's width reads against the host panel's.
+    /// The offscreen material cannot show glass, so the two content stacks are
+    /// drawn on the window background exactly as `renderQuickConnect` does.
+    static func renderPanelBesideHost(appearance: DesignRenderChecks.Appearance) -> Shot? {
+        let host = QuickConnectPanel(savedMachines: [])
+        host.enter("andromeda")
+        let rename = RenameSessionPanel(currentName: "andromeda") { _ in nil }
+        rename.enter("lyra")
+        guard let hostContent = host.contentView, let renameContent = rename.contentView else {
+            return nil
+        }
+        let hostSize = hostContent.fittingSize
+        let renameSize = renameContent.fittingSize
+        let gap = DesignTokens.Space.m
+        let width = hostSize.width + gap + renameSize.width
+        let height = max(hostSize.height, renameSize.height)
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+        container.appearance = appearance.appearance
+        container.wantsLayer = true
+        appearance.appearance.performAsCurrentDrawingAppearance {
+            container.layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        }
+        let panels: [(content: NSView, size: NSSize, x: CGFloat)] = [
+            (hostContent, hostSize, 0),
+            (renameContent, renameSize, hostSize.width + gap),
+        ]
+        for panel in panels {
+            panel.content.removeFromSuperview()
+            panel.content.translatesAutoresizingMaskIntoConstraints = true
+            panel.content.frame = NSRect(origin: .zero, size: panel.size)
+            panel.content.frame.origin.x = panel.x
+            panel.content.frame.origin.y = height - panel.size.height
+            container.addSubview(panel.content)
+        }
+        return DesignRenderChecks.snapshot(container, appearance: appearance)
     }
 }
