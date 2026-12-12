@@ -56,9 +56,6 @@ public final class ConnectionToast: NSObject {
     /// The title plus one detail line at their measured heights, with the
     /// stack's vertical padding. Every state keeps this one height.
     private let reservedHeight: CGFloat
-    /// The single-row height used while connecting: the title line and the
-    /// stack's padding, with no reserved detail line.
-    private let connectingHeight: CGFloat
     private var widthConstraint: NSLayoutConstraint?
     private var textWidthConstraint: NSLayoutConstraint?
     private var heightConstraint: NSLayoutConstraint?
@@ -225,7 +222,6 @@ public final class ConnectionToast: NSObject {
             + titleHeight
             + DesignTokens.Space.xxs
             + reasonHeight
-        connectingHeight = DesignTokens.Space.m * 2 + titleHeight
         glass = GlassSurface.make(
             content: stack,
             cornerRadius: DesignTokens.Radius.capsule(height: reservedHeight),
@@ -255,9 +251,7 @@ public final class ConnectionToast: NSObject {
             equalToConstant: max(1, initialWidth - chromeWidth)
         )
         textWidthConstraint?.isActive = true
-        // Starts on the single-row height because every toast opens while
-        // connecting; a failure grows it to the two-line reserve.
-        heightConstraint = glass.heightAnchor.constraint(equalToConstant: connectingHeight)
+        heightConstraint = glass.heightAnchor.constraint(equalToConstant: reservedHeight)
         heightConstraint?.isActive = true
         NSLayoutConstraint.activate([
             closeButton.widthAnchor.constraint(equalToConstant: DesignTokens.Height.paneControl),
@@ -470,7 +464,7 @@ public final class ConnectionToast: NSObject {
     /// Keeps the capsule's radius at half the live height, so the one-row
     /// connecting state is a capsule and not an over-rounded pill.
     private func updateCapsuleRadius() {
-        let radius = (isConnecting ? connectingHeight : reservedHeight) / 2
+        let radius = reservedHeight / 2
         #if compiler(>=6.2)
         if #available(macOS 26.0, *), let glass = glass as? NSGlassEffectView {
             glass.cornerRadius = radius
@@ -499,7 +493,9 @@ public final class ConnectionToast: NSObject {
         // One row while connecting: the spinner sits on the title's centre
         // line and the capsule hugs the text.
         reasonLabel.isHidden = true
-        heightConstraint?.constant = connectingHeight
+        // The connecting toast keeps the failure toast's height; the single
+        // row is centred in it instead of hugging the text.
+        heightConstraint?.constant = reservedHeight
         updateCapsuleRadius()
         updateWidth()
         stack.setAccessibilityLabel(title)
