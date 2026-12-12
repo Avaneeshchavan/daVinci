@@ -57,7 +57,16 @@ public enum GlassModal {
             cornerRadius: outerCornerRadius,
             cornerCurve: .continuous
         )
+        // A borderless window computes its shadow from the content's alpha.
+        // The glass is rounded, but the window's frame is not, so a stale or
+        // rectangular shadow can show as a square ring around the modal. Keep
+        // the content clipped to the same radius and refresh the shadow.
+        surface.wantsLayer = true
+        surface.layer?.cornerRadius = outerCornerRadius
+        surface.layer?.cornerCurve = .continuous
+        surface.layer?.masksToBounds = true
         panel.contentView = surface
+        panel.invalidateShadow()
         return surface
     }
 
@@ -226,4 +235,21 @@ public final class GlassModalField<Field: NSTextField> {
 final class GlassModalWindow: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    // The shadow is derived from the rounded glass; recompute it once the
+    // frame and content are final so a rectangular ring never survives.
+    override func orderFront(_ sender: Any?) {
+        super.orderFront(sender)
+        invalidateShadow()
+    }
+
+    override func makeKeyAndOrderFront(_ sender: Any?) {
+        super.makeKeyAndOrderFront(sender)
+        invalidateShadow()
+    }
+
+    override func setFrame(_ frameRect: NSRect, display flag: Bool) {
+        super.setFrame(frameRect, display: flag)
+        invalidateShadow()
+    }
 }
