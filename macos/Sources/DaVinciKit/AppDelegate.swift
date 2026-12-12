@@ -561,28 +561,44 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
     private func renameSession() {
         guard let session = activeTerminalSession,
+              let window = window(hosting: session),
               let current = session.selectedSessionName
         else { return }
-        let alert = NSAlert()
-        alert.messageText = "Rename Session"
-        alert.informativeText = "Use one lowercase word with letters only."
-        alert.addButton(withTitle: "Rename")
-        alert.addButton(withTitle: "Cancel")
-        let field = NSTextField(frame: .zero)
-        field.stringValue = current
-        field.sizeToFit()
-        field.frame.size.width = DesignTokens.Size.dialogFieldWidth
-        field.setAccessibilityLabel("Session name")
-        alert.accessoryView = field
-        alert.window.initialFirstResponder = field
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        if case let .failure(error) = session.renameSelectedSession(to: field.stringValue) {
-            let warning = NSAlert()
-            warning.messageText = "That name cannot be used"
-            warning.informativeText = error.message
-            warning.addButton(withTitle: "OK")
-            warning.runModal()
+        let sheet = RenameSheetViewController(
+            fieldLabel: "Name",
+            initialName: current
+        ) { [weak session] name in
+            guard let session else { return "That session is closed." }
+            switch session.renameSelectedSession(to: name) {
+            case .success:
+                return nil
+            case let .failure(error):
+                return error.message
+            }
         }
+        sheet.present(in: window, title: "Rename Session")
+    }
+
+    /// The window that shows `session`, so a sheet attaches to it even when a
+    /// Settings window or the palette holds key status.
+    private func window(hosting session: TerminalWindowSession) -> NSWindow? {
+        if let key = NSApp.keyWindow, sessionShown(in: key) === session {
+            return key
+        }
+        if let mainWindow = window, sessionShown(in: mainWindow) === session {
+            return mainWindow
+        }
+        return extraWindows.first { sessionShown(in: $0) === session }
+    }
+
+    private func sessionShown(in window: NSWindow) -> TerminalWindowSession? {
+        if let remote = machines?.session(for: window) {
+            return remote
+        }
+        if let local = extraSessions[ObjectIdentifier(window)] {
+            return local
+        }
+        return window === self.window ? terminalSession : nil
     }
 
     private func goToDirectory() {
