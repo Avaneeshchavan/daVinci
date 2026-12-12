@@ -513,7 +513,10 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
     }
 
     private func applyFind(_ session: FindSession) {
+        // Dim the grid only while there is something to point at. An open bar
+        // with no query or no match leaves the terminal at full contrast.
         surface.isFindActive = findController?.isVisible == true
+            && findController?.hasMatches == true
         let highlights = content.findHighlights(for: session)
         if surface.findHighlights != highlights {
             surface.findHighlights = highlights

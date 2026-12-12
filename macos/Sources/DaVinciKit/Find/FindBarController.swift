@@ -96,7 +96,9 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
         self.session = session
         let content = NSView()
         self.barContent = content
-        self.bar = GlassSurface.make(
+        // A floating panel's glass, so the bar keeps the system's liquid
+        // sheen instead of frosting only the window's own content.
+        self.bar = GlassSurface.makePanel(
             content: content,
             cornerRadius: DesignTokens.Radius.capsule(height: DesignTokens.Find.barHeight),
             interactive: true
@@ -124,6 +126,9 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
     var controlOrderForChecks: [NSView] { stack.arrangedSubviews }
 
     public var countText: String { countLabel.stringValue }
+
+    /// True while the query has at least one match in the retained content.
+    public var hasMatches: Bool { !session.matches.isEmpty }
 
     public func show() {
         if isVisible {
