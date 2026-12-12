@@ -102,11 +102,16 @@ public enum Tone {
     /// takes this step; it is the system paper in both appearances.
     public static let darkModeScale: CGFloat = 0.9
 
-    /// How far the default text moves from the label colour toward the paper.
-    /// The full label colour reads too bright on the dark paper and too heavy
-    /// on the light one; this small step softens both and keeps the dark text
-    /// above 7:1.
-    public static let textSoftening: CGFloat = 0.08
+    /// How far the default text in the light appearance gives up the label
+    /// colour's ink, so it reads as a soft near-black rather than a heavy one.
+    /// It keeps 7:1 over the glass pane on a black backdrop.
+    public static let lightTextSoftening: CGFloat = 0.08
+
+    /// The same step in the dark appearance. The glass pane over a white
+    /// backdrop leaves the full label colour only just above 7:1, so any
+    /// dimming here would break that floor; it stays 0 until the pane tint
+    /// is retuned with it.
+    public static let darkTextSoftening: CGFloat = 0
 
     /// The WCAG AA floor for body text on the terminal paper.
     public static let minimumTextContrast: Double = 4.5
@@ -138,22 +143,15 @@ public enum Tone {
         color.blended(withFraction: 1 - darkModeScale, of: .black) ?? color
     }
 
-    /// The default text: the label colour composited over the paper, so the
-    /// glyphs stay opaque, then moved `textSoftening` toward the paper. Both
-    /// inputs are already resolved for one appearance.
-    public static func softenedText(
-        _ label: RGBAColor,
-        on paper: RGBAColor,
-        fraction: CGFloat = textSoftening
-    ) -> RGBAColor {
-        func channel(_ ink: CGFloat, _ base: CGFloat) -> CGFloat {
-            let flat = ink * label.alpha + base * (1 - label.alpha)
-            return flat + (base - flat) * fraction
-        }
-        return RGBAColor(
-            red: channel(label.red, paper.red),
-            green: channel(label.green, paper.green),
-            blue: channel(label.blue, paper.blue)
+    /// The default text: the label colour with `fraction` less of its ink.
+    /// The alpha carries the step, so the glyph still composites over the
+    /// live paper and backdrop exactly as the label colour does.
+    public static func softenedText(_ label: RGBAColor, fraction: CGFloat) -> RGBAColor {
+        RGBAColor(
+            red: label.red,
+            green: label.green,
+            blue: label.blue,
+            alpha: label.alpha * (1 - fraction)
         )
     }
 
@@ -204,8 +202,8 @@ public enum Tone {
 /// that stays readable on both surfaces, so they are original values checked
 /// for contrast by the theme tests. The dark palette takes the one `Tone` step
 /// on its selection and ANSI entries; the background is the system pane paper
-/// and the light ANSI palette does not move. The default text in both takes
-/// `Tone.textSoftening`.
+/// and the light ANSI palette does not move. The default text takes the
+/// appearance's `Tone` softening step.
 public enum TerminalTheme {
     public static var daylight: TerminalPalette { palette(for: .light) }
     public static var midnight: TerminalPalette { palette(for: .dark) }
@@ -243,10 +241,9 @@ public enum TerminalTheme {
             // Increase Contrast keeps the full label colour.
             foreground: Tone.softenedText(
                 resolve(.labelColor),
-                on: background,
                 fraction: NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
                     ? 0
-                    : Tone.textSoftening
+                    : (dark ? Tone.darkTextSoftening : Tone.lightTextSoftening)
             ),
             background: background,
             cursor: cursor,

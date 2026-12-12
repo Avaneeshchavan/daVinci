@@ -125,7 +125,8 @@ not move.
 | `Tone.darkModeScale` | 0.9 | the fraction the dark selection and ANSI palette keep after the step toward black |
 | `Tone.darkened` | dynamic | resolves a semantic colour at the scale in dark only, for overlays and the terminal hover preview |
 | `Tone.minimumTextContrast` | 4.5 | the AA floor the dark ANSI palette keeps against the paper |
-| `Tone.textSoftening` | 0.08 | how far the default terminal text moves from `labelColor` toward the paper, in both appearances; 0 under Increase Contrast |
+| `Tone.lightTextSoftening` | 0.08 | the share of `labelColor`'s ink the default light terminal text gives up (through its alpha), for a soft near-black; 0 under Increase Contrast |
+| `Tone.darkTextSoftening` | 0 | the same step in dark; the glass pane over a white backdrop leaves full `labelColor` at 7.1:1, so it moves only with `Surface.paneGlassTint` |
 
 `Tone` lives in `TerminalTheme.swift` because `TerminalView` cannot see the
 chrome tokens and both sides use the same value.
@@ -734,10 +735,10 @@ settles in about 0.4 s; the token is the pace people perceive.
   `TerminalView.surfaceColor`: nil keeps the theme, the colour's alpha lets
   the material show, and text, ANSI, cursor and selection colours never
   change.
-- Default text is `labelColor` composited over the paper and moved
-  `Tone.textSoftening` toward it, so it is opaque, a little less bright in
-  dark and a soft near-black in light; Increase Contrast keeps the full
-  `labelColor`. Each cell colour resolves for the current appearance. The
+- Default text is `labelColor` with the appearance's `Tone` softening taken
+  off its alpha: a soft near-black in light, and the full label in dark
+  while the 7:1 glass floor allows nothing more. Increase Contrast keeps the
+  full `labelColor`. Each cell colour resolves for the current appearance. The
   dark paper, selection and ANSI palette take the one `Tone` step and keep
   `Tone.minimumTextContrast`; the light ANSI palette is unchanged.
 - Glyphs rasterize with antialiasing and font smoothing off, so strokes are
