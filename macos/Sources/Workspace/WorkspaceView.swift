@@ -171,8 +171,6 @@ public final class SplitWorkspaceView: NSView {
     /// window buttons. It is kept through full screen and before a first
     /// measurement the token height supplies it.
     private var measuredHeaderCentre: CGFloat?
-    /// The top inset AppKit's buttons imply for the top-row cards.
-    private var measuredTopInset: CGFloat?
 
     public init(
         frame: NSRect = .zero,
@@ -642,25 +640,18 @@ public final class SplitWorkspaceView: NSView {
         if let centre = measuredHeaderCentre {
             style.headerHeight = centre * 2
         }
-        if let top = measuredTopInset, !isFullScreen, windowButtonsFrame != nil {
-            style.topInset = top
-        }
         return style
     }
 
-    /// Read the buttons AppKit owns and derive the first card's top inset, the
-    /// shared header centre and the title offset from them. Nothing is moved;
-    /// the cards adapt. With no buttons, the last measurement stays or the
-    /// token header height supplies the centre until one exists.
+    /// Read the buttons AppKit owns and derive the shared header centre from
+    /// them. The card keeps the one window gap on every side, so the buttons
+    /// only shape the header row, never the outer inset. Nothing is moved.
     private func refreshHeaderMetrics() {
         guard !isFullScreen,
               let buttons = windowButtonsFrame,
               let style = cardStyle
         else { return }
-        let buttonInset = buttons.minX - style.outerInset
-        let top = max(0, buttons.minY - buttonInset)
-        measuredTopInset = top
-        measuredHeaderCentre = buttons.midY - top
+        measuredHeaderCentre = buttons.midY - style.topInset
     }
 
     /// The card for a pane, for offscreen chrome checks.
