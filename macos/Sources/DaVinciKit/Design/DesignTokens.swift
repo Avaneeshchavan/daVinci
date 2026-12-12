@@ -77,6 +77,10 @@ public enum DesignTokens {
         /// horizontal sides only, and it dims the paper when the window is not
         /// key.
         public static var paneFallbackMaterial: NSVisualEffectView.Material { .underWindowBackground }
+        /// Every sidebar column. It blends behind the window, so the desktop
+        /// shows through as it does in the system's own sidebars, in light and
+        /// dark.
+        public static var sidebarMaterial: NSVisualEffectView.Material { .sidebar }
     }
 
     /// The system fills for pointer states. They differ from the pane paper in

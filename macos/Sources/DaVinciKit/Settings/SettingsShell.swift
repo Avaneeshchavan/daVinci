@@ -31,6 +31,7 @@ struct SettingsSidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .sidebarMaterialBackground()
         .focusEffectDisabled()
         .focusable()
         .focused($focused)

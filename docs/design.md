@@ -125,6 +125,7 @@ not move.
 | `Tone.darkModeScale` | 0.9 | the fraction the dark selection and ANSI palette keep after the step toward black |
 | `Tone.darkened` | dynamic | resolves a semantic colour at the scale in dark only, for overlays and the terminal hover preview |
 | `Tone.minimumTextContrast` | 4.5 | the AA floor the dark ANSI palette keeps against the paper |
+| `Tone.textSoftening` | 0.08 | how far the default terminal text moves from `labelColor` toward the paper, in both appearances; 0 under Increase Contrast |
 
 `Tone` lives in `TerminalTheme.swift` because `TerminalView` cannot see the
 chrome tokens and both sides use the same value.
@@ -144,6 +145,7 @@ tokens rather than a colour of its own.
 |---|---|---|
 | `Glass.fallbackMaterial` | `NSVisualEffectView.Material.popover` | the pre-26 material behind floating overlays |
 | `Glass.paneFallbackMaterial` | `NSVisualEffectView.Material.underWindowBackground` | the pane material on every release; it samples behind the window like the window base |
+| `Glass.sidebarMaterial` | `NSVisualEffectView.Material.sidebar` | every sidebar column, blending `.behindWindow` so the desktop shows through in light and dark |
 
 Measured in the offscreen render (`davinci-app-test --design`): the window-base
 fill is 10 levels lighter than the focused card in dark (`#282828` against
@@ -732,9 +734,15 @@ settles in about 0.4 s; the token is the pace people perceive.
   `TerminalView.surfaceColor`: nil keeps the theme, the colour's alpha lets
   the material show, and text, ANSI, cursor and selection colours never
   change.
-- Text `labelColor`; each cell colour resolves for the current appearance.
-  The dark paper, selection and ANSI palette take the one `Tone` step and keep
-  `Tone.minimumTextContrast`; the light palette is unchanged.
+- Default text is `labelColor` composited over the paper and moved
+  `Tone.textSoftening` toward it, so it is opaque, a little less bright in
+  dark and a soft near-black in light; Increase Contrast keeps the full
+  `labelColor`. Each cell colour resolves for the current appearance. The
+  dark paper, selection and ANSI palette take the one `Tone` step and keep
+  `Tone.minimumTextContrast`; the light ANSI palette is unchanged.
+- Glyphs rasterize with antialiasing and font smoothing off, so strokes are
+  never thickened; bold uses the family's real Bold face, never a synthetic
+  stroke.
 - 12 pt horizontal padding, 2 pt below the header, no card inset.
 - Selection is drawn **behind** the glyphs, with
   `selectedTextBackgroundColor` when the window is key and
@@ -974,7 +982,8 @@ or the empty pane paper while the first frame arrives.
   `.controlGroupStyle(.navigation)` and ⌘[ / ⌘]. macOS 26 draws the pair in one
   glass capsule; earlier systems draw the same native group. Back and Forward
   keep the pane history.
-- `NavigationSplitView` with `List(.sidebar)`, `.toolbar(removing: .sidebarToggle)`,
+- `NavigationSplitView` with `List(.sidebar)` over `Glass.sidebarMaterial`
+  (behind-window, no opaque list fill), `.toolbar(removing: .sidebarToggle)`,
   `Size.settingsSidebar` (220) as the fixed width, and
   `.searchable(placement: .sidebar, prompt: "Find a setting")`. The search
   filters the sidebar rows and the pane controls as the user types.

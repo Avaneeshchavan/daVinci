@@ -69,7 +69,7 @@ public struct AppConfig: Equatable, Sendable {
     public static let `default` = AppConfig(
         appearance: .system,
         restoreWindowFrames: true,
-        terminalFontFamily: "Menlo",
+        terminalFontFamily: TerminalFont.defaultFamily,
         terminalFontSize: Double(DesignTokens.Font.monoSize),
         terminalFontWeight: .regular,
         historySave: true,
@@ -88,7 +88,7 @@ public struct AppConfig: Equatable, Sendable {
     public init(
         appearance: AppearanceMode = .system,
         restoreWindowFrames: Bool = true,
-        terminalFontFamily: String = "Menlo",
+        terminalFontFamily: String = TerminalFont.defaultFamily,
         terminalFontSize: Double = Double(DesignTokens.Font.monoSize),
         terminalFontWeight: TerminalFontWeight = .regular,
         historySave: Bool = true,
