@@ -420,6 +420,7 @@ enum DesignRenderChecks {
 
             let surfaces: [(String, Shot)] = [
                 ("find-bar", renderFindBar(appearance: appearance)),
+                ("rename-sheet", renderRenameSheet(appearance: appearance)),
                 ("first-run", renderFirstRun(appearance: appearance)),
                 ("failure-banner", renderFailure(.exited(.exited(code: 0)), appearance: appearance)),
                 ("failure-full", renderFailure(.daemonLost, appearance: appearance)),
@@ -1617,12 +1618,18 @@ enum DesignRenderChecks {
 
     static func renderPalette(appearance: Appearance) -> Shot? {
         let controller = FinderPanelController()
-        guard let content = controller.window?.contentView else { return nil }
+        guard controller.contentSize.height > 0 else { return nil }
+        // WindowServer composites the panel's glass. The evidence shows the
+        // content over an opaque overlay tone, as the quick-connect render
+        // does, so the rows stay readable in dark and light.
+        let content = controller.glassContent
         content.removeFromSuperview()
-        let size = NSRect(x: 0, y: 0, width: DesignTokens.Palette.width, height: DesignTokens.Palette.height)
-        let container = backdrop(size, appearance: appearance)
+        content.translatesAutoresizingMaskIntoConstraints = true
+        let size = NSRect(origin: .zero, size: controller.contentSize)
+        let container = surface(size, appearance: appearance, fill: .windowBackgroundColor)
         content.frame = size
         container.addSubview(content)
+        content.layoutSubtreeIfNeeded()
         return snapshot(container, appearance: appearance)
     }
 
@@ -1639,11 +1646,53 @@ enum DesignRenderChecks {
     static func renderFindBar(appearance: Appearance) -> Shot {
         let size = NSRect(x: 0, y: 0, width: 640, height: 160)
         let container = surface(size, appearance: appearance, fill: .textBackgroundColor)
-        let controller = FindBarController(host: container, source: nil)
+        let source = DesignFindSource()
+        let controller = FindBarController(host: container, source: source)
         controller.show()
         controller.setQuery("alpha")
+        _ = controller.searchStep(budgetSeconds: 60)
         container.layoutSubtreeIfNeeded()
+
+        // WindowServer composites the bar's glass, and the offscreen material
+        // renders white in dark. Show the row's content at the bar's frame
+        // over the paper, so the controls stay readable at 2×.
+        let bar = controller.barView
+        let content = controller.glassContent
+        let frame = bar.frame
+        bar.removeFromSuperview()
+        content.removeFromSuperview()
+        content.translatesAutoresizingMaskIntoConstraints = true
+        content.frame = frame
+        container.addSubview(content)
+        content.layoutSubtreeIfNeeded()
         return snapshot(container, appearance: appearance)
+    }
+
+    static func renderRenameSheet(appearance: Appearance) -> Shot {
+        let sheet = RenameSheetViewController(initialName: "orion") { _ in nil }
+        let size = NSRect(origin: .zero, size: sheet.preferredContentSizeForSheet)
+        let container = surface(size, appearance: appearance, fill: .windowBackgroundColor)
+        let view = sheet.view
+        view.frame = container.bounds
+        view.autoresizingMask = [.width, .height]
+        container.addSubview(view)
+        view.layoutSubtreeIfNeeded()
+        return snapshot(container, appearance: appearance)
+    }
+
+    /// A small content fixture for the find-bar render, so its count and
+    /// controls are captured in a real state instead of "No results".
+    @MainActor
+    private final class DesignFindSource: FindContentSource {
+        let findContentVersion: UInt64 = 1
+
+        func findContentLines() -> [FindLine] {
+            [
+                FindLine(id: LineID(1), text: "alpha beta"),
+                FindLine(id: LineID(2), text: "gamma alpha"),
+                FindLine(id: LineID(3), text: "alpha"),
+            ]
+        }
     }
 
     static func renderFailure(_ state: PaneFailureState, appearance: Appearance) -> Shot {

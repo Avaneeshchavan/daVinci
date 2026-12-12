@@ -373,7 +373,7 @@ Increase Contrast uses the one separator hairline above, without an accent.
 | Token | Value | Use |
 |---|---|---|
 | `Palette.width` | 560 | panel width |
-| `Palette.height` | 360 | panel height |
+| `Palette.visibleRows` | 8 | the most result rows shown at once; the rest scroll |
 | `Palette.topOffset` | 60 | gap below the key window's titlebar |
 
 ### Quick connect
@@ -786,6 +786,33 @@ settles in about 0.4 s; the token is the pace people perceive.
   from; no window opens. A changed host key or a rejected login stops there.
 - There is no listener, account, relay, pairing, Tailscale or web client.
 
+### Find bar
+
+- Edit › Find… opens one compact bar in the top-trailing corner of the pane
+  area, over the content and below the pane header. It is a `GlassSurface` at
+  `Radius.overlay` with `Space.panePadding` content padding. It is not a sheet
+  or a panel.
+- One horizontal row, leading to trailing:
+  - one native `NSSearchField` with its magnifier and clear button.
+    `Find.fieldMinWidth` (180) is its minimum width and `Find.barWidth` (380)
+    the bar's widest allowed width;
+  - the match count in `Font.findCount` (11 pt tabular digits) and
+    `secondaryLabelColor`: `1 of 12`, `Searching…` while a scan is running,
+    or `No results` when it finishes empty;
+  - Previous (`chevron.up`) and Next (`chevron.down`) as `NSButton` symbol
+    buttons at `Icon.findBarControl` (11), in the accessory-bar style with
+    `showsBorderOnlyWhileMouseInside`, so AppKit draws the hover and press
+    bezel and the rest state has no fill. They are `Space.xxs` apart;
+  - a standard small push button titled Done.
+  The gaps are `Space.m` after the field, `Space.s` after the count, and
+  `Space.m` before Done.
+- Return is Next and Shift-Return is Previous, handled before the field editor
+  so the terminal never receives the key. Escape closes the bar. A pointer
+  click on Previous or Next returns focus to the field, so typing continues.
+  The bar takes no terminal input and never writes to the pane.
+- The search scans retained rows in short main-run-loop slices, so a large
+  history never blocks a frame.
+
 ### Overlays (find, pane failure, undo, status)
 
 - `GlassSurface`, which uses `NSGlassEffectView` on macOS 26+ and
@@ -859,12 +886,24 @@ or the empty pane paper while the first frame arrives.
 ### Command palette
 
 - Borderless `NSPanel`: `isOpaque = false`, `backgroundColor = .clear`,
-  `hasShadow = true`, `level = .floating`, `hidesOnDeactivate = true`.
-- Content is a `GlassSurface`, radius `Radius.palette`.
-- Anchored to the window's top centre, 60 pt below the titlebar.
-- Search: `NSSearchField`, default size, capsule.
-- Rows: 28 pt, 13 pt single line, right-aligned glyph shortcut, `›` for
-  submenus. No category column, no subtitles, no 44 pt rows.
+  `hasShadow = true`, `level = .floating`, `hidesOnDeactivate = true`, and a
+  clear focus ring. It can take key status for its search field.
+- Content is a `GlassSurface`, radius `Radius.palette`. The panel's height is
+  measured from the search row, `Palette.visibleRows` (8) result rows at
+  `Height.paletteRow` (28), the footer and the `Space` gaps; it never grows
+  with the result count.
+- Anchored to the window's top centre, `Palette.topOffset` (60) below the
+  titlebar.
+- Search: `NSSearchField`, default size, capsule. Its native bezel is the
+  field's fill, and `focusRingType = .none` keeps the blue keyboard-focus ring
+  from drawing around a field that opens focused.
+- The result list is a native `NSScrollView` with a vertical system scroller
+  and no custom scrollbar. More than `Palette.visibleRows` results scroll, and
+  the list keeps the selection visible when the arrow keys move it.
+- Rows: `Height.paletteRow` (28), 13 pt single line, right-aligned glyph
+  shortcut, `›` for submenus. The selected row uses the table's system
+  selection in its `.inset` style with the standard rounded corners; no custom
+  fill is drawn. No category column, no subtitles, no 44 pt rows.
 - Footer: 11 pt keycap hints.
 - Menu name: "Command Palette…" (not "Finder").
 
@@ -955,6 +994,16 @@ or the empty pane paper while the first frame arrives.
 - `NSViewController` in a sheet; standard `NSGridView` form; no colon labels;
   `Cancel` left of the default button, right-aligned; Enter default, Escape
   cancel.
+- One rename sheet serves session rename, tab rename and the other rename
+  prompts. It has a title (for example `Rename Session`), one form row with a
+  label and an `NSTextField` of `Size.dialogFieldWidth` (240) filled with the
+  current name and selected, then the buttons. It uses `Space.xxl` (20)
+  content insets and `Space.m` between the label columns and the rows.
+- Rename is the default button (Return). Cancel takes Escape. An empty or
+  whitespace-only name is refused: the sheet stays open, shows a short reason
+  in `Font.caption1` and `secondaryLabelColor` under the field, and selects
+  the field text again. A validator's refusal does the same. The sheet closes
+  only after the name is accepted.
 
 ### About
 
@@ -1096,8 +1145,8 @@ Every UI change is checked in:
   mode and sorts the PNGs for a UI PR into
   `.context/design-shots/<branch>/light`, `/dark` and `/fullscreen`.
 - `davinci-app-test --design` — renders the window, the focused and unfocused
-  pane card (with its header), the palette and the Settings shell offscreen at
-  2× and asserts:
+  pane card (with its header), the find bar, the palette, the rename sheet and
+  the Settings shell offscreen at 2× and asserts:
   - the gap and the pane differ by at least 6 luminance levels in light and
     dark, with the gap lighter in dark and darker in light;
   - the focused card draws `Surface.paneFocused` and the unfocused card draws
