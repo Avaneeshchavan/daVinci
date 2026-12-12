@@ -462,7 +462,7 @@ public enum DesignTokens {
 
     public enum Find {
         /// The find bar's widest allowed width.
-        public static let barWidth: CGFloat = 380
+        public static let barWidth: CGFloat = 304
         /// The search field's minimum width before the bar grows.
         public static let fieldMinWidth: CGFloat = 180
         /// The bar's height. The bar is one capsule, so its corner radius is

@@ -230,6 +230,14 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
             }
         }
 
+        // A fixed-width field scrolls with the caret: old text slides out on
+        // the left and the newest characters stay visible.
+        if let cell = searchField.cell as? NSSearchFieldCell {
+            cell.isScrollable = true
+            cell.wraps = false
+            cell.usesSingleLineMode = true
+            cell.lineBreakMode = .byClipping
+        }
         countLabel.translatesAutoresizingMaskIntoConstraints = false
         countLabel.font = DesignTokens.Font.findCount
         countLabel.textColor = DesignTokens.Text.secondary
@@ -253,7 +261,7 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
         // from the chevrons so it reads as part of the field.
         stack.spacing = DesignTokens.Space.xxs
         stack.setCustomSpacing(DesignTokens.Space.m, after: searchField)
-        stack.setCustomSpacing(DesignTokens.Space.m, after: countLabel)
+        stack.setCustomSpacing(DesignTokens.Space.xxs, after: countLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
         barContent.addSubview(stack)
         NSLayoutConstraint.activate([
