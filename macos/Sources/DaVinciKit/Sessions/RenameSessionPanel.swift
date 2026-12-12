@@ -17,7 +17,7 @@ public final class RenameSessionPanel: NSWindowController {
 
     /// The one line shown when the field has no text. It names the keys the
     /// panel accepts, as the host panel's hint does.
-    static let emptyHint = "Type a name, then press Return"
+    static let emptyHint = "Type a name, then press return"
     /// The native SF Symbol in the field's leading slot where the host panel
     /// shows its magnifier.
     static let fieldGlyphSymbolName = "pencil"
@@ -297,9 +297,14 @@ public final class RenameSessionPanel: NSWindowController {
             rowTitle = nil
             hintLabel.stringValue = refusal
             hintLabel.isHidden = false
+        } else if trimmed == currentName {
+            // Reopening the panel before a change shows the hint, not a row
+            // that renames the session to its own name.
+            rowTitle = nil
+            hintLabel.stringValue = Self.emptyHint
+            hintLabel.isHidden = false
         } else {
-            // Always give the slot something, even before a change, and quote
-            // the name the way the host panel quotes its destination.
+            // Quote the name the way the host panel quotes its destination.
             rowTitle = "Rename session to \"\(trimmed)\""
             hintLabel.isHidden = true
         }
