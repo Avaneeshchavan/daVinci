@@ -28,6 +28,17 @@ struct DaVinciTestMain {
             exit(stressFailures == 0 ? 0 : 1)
         }
 
+        // `DAVINCI_ONLY_POINTER=1` runs only the pointer checks.
+        if ProcessInfo.processInfo.environment["DAVINCI_ONLY_POINTER"] == "1" {
+            var pointerFailures = 0
+            PointerChecks.run { name, condition in
+                print(condition ? "ok: \(name)" : "FAIL: \(name)")
+                if !condition { pointerFailures += 1 }
+            }
+            print(pointerFailures == 0 ? "all pointer checks passed" : "\(pointerFailures) pointer check(s) failed")
+            exit(pointerFailures == 0 ? 0 : 1)
+        }
+
         // `--design` renders the chrome offscreen and checks its pixels only.
         if CommandLine.arguments.contains("--design") {
             let failures = DesignRenderChecks.run(arguments: CommandLine.arguments)
@@ -110,6 +121,7 @@ struct DaVinciTestMain {
         AboutChecks.run(check)
         RemoteChecks.run(check)
         ConnectionToastChecks.run(check)
+        PointerChecks.run(check)
         RemoteVersionBridgeChecks.run(check)
         RemoteFileChecks.run(check)
         UpdatesChecks.run(check)
