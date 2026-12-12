@@ -1,12 +1,10 @@
 macos/Sources/BrowserPane/BrowserPaneFailureOverlay.swift:nsview-subclass
 macos/Sources/BrowserPane/BrowserPaneView.swift:nsview-subclass
 macos/Sources/DaVinciKit/BrowserLoading/BrowserSecurityIndicator.swift:nsview-subclass
-macos/Sources/DaVinciKit/Chrome/FirstRunView.swift:nsview-subclass
-macos/Sources/DaVinciKit/Failure/PaneFailureOverlay.swift:nsview-subclass
 macos/Sources/DaVinciKit/TerminalPane/TerminalStatusOverlay.swift:nsview-subclass
 macos/Sources/DaVinciKit/TerminalPane/TerminalWindowSession.swift:nsview-subclass
-macos/Sources/DaVinciKit/Undo/UndoToastView.swift:nsview-subclass
 macos/Sources/Input/TerminalInputView.swift:nsview-subclass
+macos/Sources/TerminalView/TerminalCursorCover.swift:nsview-subclass
 macos/Sources/TerminalView/TerminalView.swift:nsview-subclass
 macos/Sources/Workspace/WorkspacePaneCardView.swift:nsview-subclass
 macos/Sources/Workspace/WorkspacePaneCardView.swift:nsview-subclass

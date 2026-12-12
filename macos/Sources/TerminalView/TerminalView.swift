@@ -876,6 +876,16 @@ public final class TerminalView: NSView {
         scrollLinesHandler(whole)
     }
 
+    public override func didAddSubview(_ subview: NSView) {
+        super.didAddSubview(subview)
+        window?.invalidateCursorRects(for: self)
+    }
+
+    public override func willRemoveSubview(_ subview: NSView) {
+        super.willRemoveSubview(subview)
+        window?.invalidateCursorRects(for: self)
+    }
+
     public override func resetCursorRects() {
         super.resetCursorRects()
         for region in installedCursorRegions() {
@@ -883,10 +893,14 @@ public final class TerminalView: NSView {
         }
     }
 
-    /// `cursorRegions()` with every `TerminalCursorCover` frame cut out, so a
-    /// toast over the grid keeps its own pointer.
+    /// `cursorRegions()` with every `TerminalCursorCover` frame and every
+    /// visible subview cut out, so a toast or the find bar over the grid keeps
+    /// its own pointer. AppKit does not clip a view's cursor rects to the
+    /// views drawn above it, and the grid draws no subviews of its own: each
+    /// one is chrome floating over the text.
     public func installedCursorRegions() -> [TerminalCursorRegion] {
         let covers = TerminalCursorCovers.frames(over: self)
+            + subviews.filter { !$0.isHidden }.map(\.frame)
         return cursorRegions().flatMap { region in
             TerminalCursorCovers.subtract(covers, from: region.rect).map {
                 TerminalCursorRegion(rect: $0, cursor: region.cursor)

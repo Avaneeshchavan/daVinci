@@ -1,4 +1,5 @@
 import AppKit
+import TerminalView
 
 /// AppKit view that reports a terminal pane failure without discarding what
 /// the pane already drew.
@@ -7,7 +8,7 @@ import AppKit
 /// above the banner. A lost daemon has no live screen at all, so the view
 /// fills the pane with the explanation and the restore action.
 @MainActor
-public final class PaneFailureOverlay: NSView {
+public final class PaneFailureOverlay: TerminalCursorCoverView {
     public static let bannerHeight: CGFloat = 56
 
     public private(set) var state: PaneFailureState = .running

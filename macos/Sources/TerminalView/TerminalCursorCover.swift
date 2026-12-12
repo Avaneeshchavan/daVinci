@@ -8,6 +8,64 @@ import AppKit
 @MainActor
 public protocol TerminalCursorCover: NSView {}
 
+/// A chrome overlay with no editable text that floats over terminals, such as
+/// the first-run welcome or a failure banner. It takes the arrow over its whole
+/// frame, and tells the terminals underneath to rebuild their cursor rects
+/// whenever it appears, moves, resizes or goes, so no overlay has to remember.
+///
+/// All access is main-actor isolated; `Sendable` lets a cover that plays its
+/// own animation pass itself through AppKit's completion closure.
+@MainActor
+open class TerminalCursorCoverView: NSView, TerminalCursorCover, @unchecked Sendable {
+    /// The rectangles this cover installs, in its own coordinates. AppKit has
+    /// no public way to read a window's cursor rectangles, so a check reads
+    /// this record instead of moving the real pointer.
+    public private(set) var installedCursorRects: [TerminalCursorRegion] = []
+
+    open override func resetCursorRects() {
+        super.resetCursorRects()
+        installedCursorRects = [TerminalCursorRegion(rect: bounds, cursor: .arrow)]
+        addCursorRect(bounds, cursor: .arrow)
+    }
+
+    open override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if let window, newWindow !== window {
+            TerminalCursorCovers.invalidate(in: window)
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    open override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        invalidateTerminals()
+    }
+
+    open override func viewDidHide() {
+        super.viewDidHide()
+        invalidateTerminals()
+    }
+
+    open override func viewDidUnhide() {
+        super.viewDidUnhide()
+        invalidateTerminals()
+    }
+
+    open override func setFrameOrigin(_ newOrigin: NSPoint) {
+        super.setFrameOrigin(newOrigin)
+        invalidateTerminals()
+    }
+
+    open override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        invalidateTerminals()
+    }
+
+    private func invalidateTerminals() {
+        guard let window else { return }
+        TerminalCursorCovers.invalidate(in: window)
+    }
+}
+
 @MainActor
 public enum TerminalCursorCovers {
     /// Ask every terminal in `window` to rebuild its cursor rectangles, after

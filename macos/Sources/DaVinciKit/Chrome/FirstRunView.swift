@@ -1,4 +1,5 @@
 import AppKit
+import TerminalView
 
 /// Remembers whether the first-run explanation has been shown. A small value
 /// type over `UserDefaults`; tests pass a disposable suite so a run never
@@ -32,7 +33,7 @@ public struct FirstRunGate {
 /// While it is showing it takes keyboard focus, so Return starts the shell
 /// instead of reaching a terminal that is not connected yet.
 @MainActor
-public final class FirstRunView: NSView {
+public final class FirstRunView: TerminalCursorCoverView {
     public let iconView = NSImageView()
     public let titleLabel = NSTextField(labelWithString: "Welcome to daVinci")
     public let detailLabel = NSTextField(wrappingLabelWithString: "")
@@ -179,17 +180,18 @@ public final class FirstRunView: NSView {
             isHidden = true
             return
         }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = DesignTokens.Motion.overlay.duration
-            context.timingFunction = DesignTokens.Motion.overlay.timingFunction
-            animator().alphaValue = 0
-        } completionHandler: { [weak self] in
+        let completion: @Sendable () -> Void = { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, self.isDismissing else { return }
                 self.isHidden = true
                 self.alphaValue = 1
             }
         }
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = DesignTokens.Motion.overlay.duration
+            context.timingFunction = DesignTokens.Motion.overlay.timingFunction
+            animator().alphaValue = 0
+        }, completionHandler: completion)
     }
 
     /// Start the shell as if the button were pressed. Command-N and Command-T

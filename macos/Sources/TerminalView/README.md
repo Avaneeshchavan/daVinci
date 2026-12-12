@@ -33,6 +33,8 @@ scrollback change must update the fixtures in the same change.
   the visible phase. Only the cursor cell is repainted for a blink.
 - `resetCursorRects` gives the grid an I-beam, an arrow while the program
   receives mouse reports, and a pointing hand over a Command-hovered link.
+  It leaves out every `TerminalCursorCover` in the window and every visible
+  subview (the find bar), so chrome over the grid keeps the arrow.
 - The hover preview uses the caption text style and a semantic panel
   background, so it follows the appearance and carries no literal font size.
 

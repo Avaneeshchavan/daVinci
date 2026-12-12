@@ -1,4 +1,5 @@
 import AppKit
+import TerminalView
 
 /// The quiet toast that shows a close and its remaining undo time.
 ///
@@ -6,7 +7,7 @@ import AppKit
 /// Command-Z is handled by `UndoCloseCoordinator`. The view only renders the
 /// model this layer already tested.
 @MainActor
-public final class UndoToastView: NSView {
+public final class UndoToastView: TerminalCursorCoverView {
     public static let height: CGFloat = DesignTokens.Height.toast
     public static let horizontalInset: CGFloat = 24
 
