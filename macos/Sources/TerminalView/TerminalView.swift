@@ -45,6 +45,9 @@ public struct TerminalFindStyle: Equatable, Sendable {
     public var matchAlpha: CGFloat
     /// Accent opacity behind the current match.
     public var currentMatchAlpha: CGFloat
+    /// The match border's thickness. Matches are outlined, not filled, so the
+    /// glyphs keep their own colour.
+    public var borderWidth: CGFloat
     /// Corner radius of a match's highlight, clamped to half its height.
     public var cornerRadius: CGFloat
 
@@ -52,12 +55,14 @@ public struct TerminalFindStyle: Equatable, Sendable {
         dimAlpha: CGFloat,
         matchAlpha: CGFloat,
         currentMatchAlpha: CGFloat,
-        cornerRadius: CGFloat
+        cornerRadius: CGFloat,
+        borderWidth: CGFloat = 1.5
     ) {
         self.dimAlpha = max(0, min(1, dimAlpha))
         self.matchAlpha = max(0, min(1, matchAlpha))
         self.currentMatchAlpha = max(0, min(1, currentMatchAlpha))
         self.cornerRadius = max(0, cornerRadius)
+        self.borderWidth = max(1, borderWidth)
     }
 
     public static let plain = TerminalFindStyle(
@@ -465,6 +470,7 @@ public final class TerminalView: NSView {
         guard frame.columns > 0, frame.rows > 0, !findHighlights.isEmpty else { return [] }
         let resolved = frame.resolve()
         var rects: [PaintedRect] = []
+        findBorderRects = []
         for highlight in findHighlights {
             let visibleRow = highlight.row - resolved.firstSourceRow
             guard visibleRow >= 0, visibleRow < frame.rows else { continue }
@@ -478,16 +484,25 @@ public final class TerminalView: NSView {
                 width: length,
                 in: area
             )
-            rects.append(
-                PaintedRect(
-                    rect: rect,
-                    color: highlight.isCurrent
-                        ? currentFindHighlightColor
-                        : findHighlightColor
+            // A border, not a fill: four thin rects around the match leave the
+            // glyphs at their own colour, the way a native find looks.
+            let colour = highlight.isCurrent
+                ? currentFindHighlightColor
+                : findHighlightColor
+            let width = max(1, findStyle.borderWidth)
+            let rects = [
+                CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: width),
+                CGRect(x: rect.minX, y: rect.maxY - width, width: rect.width, height: width),
+                CGRect(x: rect.minX, y: rect.minY, width: width, height: rect.height),
+                CGRect(x: rect.maxX - width, y: rect.minY, width: width, height: rect.height),
+            ]
+            for edge in rects {
+                self.findBorderRects.append(
+                    PaintedRect(rect: edge, color: colour)
                 )
-            )
+            }
         }
-        return rects
+        return findBorderRects
     }
 
     /// Rectangles for the current selection, clipped to the viewport. Rows are
@@ -579,6 +594,8 @@ public final class TerminalView: NSView {
 
     /// Find matches tint the accent so the highlight follows the system
     /// accent like every other selection colour.
+    private var findBorderRects: [PaintedRect] = []
+
     private var findHighlightColor: RGBAColor {
         tintedAccent(alpha: findStyle.matchAlpha)
     }

@@ -477,13 +477,13 @@ public enum DesignTokens {
         public static let countWidth: CGFloat = 44
         /// One symbol button's square, which keeps its circular hover round.
         public static let controlSize: CGFloat = 22
-        /// Opacity of the paper laid over the grid outside the matches while
-        /// find is open.
-        public static let dimAlpha: CGFloat = 0.35
-        /// Accent opacity behind every match.
-        public static let matchAlpha: CGFloat = 0.28
-        /// Accent opacity behind the current match.
-        public static let currentMatchAlpha: CGFloat = 0.7
+        /// No dimming while find is open: only the matches are marked, so the
+        /// rest of the terminal keeps its own contrast.
+        public static let dimAlpha: CGFloat = 0
+        /// Accent opacity of a match's border.
+        public static let matchAlpha: CGFloat = 0.55
+        /// Accent opacity of the current match's border.
+        public static let currentMatchAlpha: CGFloat = 0.95
         /// Corner radius of a match's highlight.
         public static let matchRadius: CGFloat = 3
     }
