@@ -425,7 +425,10 @@ public enum DesignTokens {
 
     public enum Palette {
         public static let width: CGFloat = 560
-        public static let height: CGFloat = 360
+        /// The most result rows the panel shows at once. The list scrolls
+        /// with the system scroller after this; the panel height follows this
+        /// count and the search and footer rows.
+        public static let visibleRows = 8
         /// Gap between the bottom of the key window's titlebar and the panel.
         public static let topOffset: CGFloat = 60
     }

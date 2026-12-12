@@ -37,12 +37,19 @@ public final class FinderPanelController: NSWindowController {
     private let emptyState = NSStackView()
     private let footer = NSTextField(labelWithString: "")
 
+    /// The panel's fixed content size: search row, the visible result rows and
+    /// the footer at their own heights. `configureContent` measures it once.
+    private(set) var contentSize = NSSize(
+        width: DesignTokens.Palette.width,
+        height: 0
+    )
+
     public init() {
         let panel = PalettePanel(
             contentRect: NSRect(
                 x: 0, y: 0,
                 width: DesignTokens.Palette.width,
-                height: DesignTokens.Palette.height
+                height: 0
             ),
             styleMask: [.borderless],
             backing: .buffered,
@@ -172,6 +179,9 @@ public final class FinderPanelController: NSWindowController {
     var glassContent: NSView { paletteContent }
     /// The panel's glass surface, for the hierarchy checks.
     var glassSurface: NSView { surface }
+    var searchFieldForChecks: NSSearchField { searchField }
+    var scrollViewForChecks: NSScrollView { scrollView }
+    var tableViewForChecks: NSTableView { tableView }
 
     private func configureContent() {
         guard let panel = window else { return }
@@ -182,6 +192,9 @@ public final class FinderPanelController: NSWindowController {
         searchField.placeholderString = "Search commands, panes, tabs and directories"
         searchField.delegate = self
         searchField.translatesAutoresizingMaskIntoConstraints = false
+        // The native bezel is the field's fill. The blue keyboard-focus ring
+        // is not wanted around a field that opens focused.
+        searchField.focusRingType = .none
         searchField.setAccessibilityLabel("Command palette search")
 
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("palette"))
@@ -201,7 +214,9 @@ public final class FinderPanelController: NSWindowController {
 
         scrollView.documentView = tableView
         scrollView.hasVerticalScroller = true
+        scrollView.autohidesScrollers = true
         scrollView.drawsBackground = false
+        scrollView.borderType = .noBorder
         scrollView.translatesAutoresizingMaskIntoConstraints = false
 
         configureEmptyState()
@@ -224,6 +239,12 @@ public final class FinderPanelController: NSWindowController {
             scrollView.leadingAnchor.constraint(equalTo: content.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: content.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: footer.topAnchor, constant: -space.m),
+            // More rows scroll; the panel never shows more than the contract's
+            // fixed number at a time.
+            scrollView.heightAnchor.constraint(
+                equalToConstant: CGFloat(DesignTokens.Palette.visibleRows)
+                    * DesignTokens.Height.paletteRow
+            ),
 
             footer.leadingAnchor.constraint(equalTo: content.leadingAnchor, constant: space.l),
             footer.trailingAnchor.constraint(lessThanOrEqualTo: content.trailingAnchor, constant: -space.l),
@@ -234,6 +255,12 @@ public final class FinderPanelController: NSWindowController {
             emptyState.widthAnchor.constraint(lessThanOrEqualTo: scrollView.widthAnchor, constant: -space.huge),
         ])
 
+        content.layoutSubtreeIfNeeded()
+        contentSize = NSSize(
+            width: DesignTokens.Palette.width,
+            height: content.fittingSize.height
+        )
+        panel.setContentSize(contentSize)
         reload()
     }
 

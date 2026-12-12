@@ -43,8 +43,8 @@ The pane/tab/window owner conforms to `FinderSource`:
 2. In `performFinderAction`, focus the pane, select the tab, show the window,
    send `cd` for a directory (through the pane paste path so the daemon quotes
    and brackets it) or run a command ID.
-3. Assign the host to `FinderPanelController.shared.source`; the edit menu's
-   **Finder…** item opens it with ⌘K.
+3. Assign the host to `FinderPanelController.shared.source`; View's
+   **Command Palette…** item opens it with ⌘K.
 
 The panel never logs or stores query text or terminal content. It keeps only
 the current in-memory snapshot.

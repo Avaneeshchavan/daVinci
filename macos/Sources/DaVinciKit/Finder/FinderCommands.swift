@@ -27,7 +27,7 @@ public enum FinderCommand: String, CaseIterable, Sendable {
         case .nextTab: "Next Tab"
         case .previousTab: "Previous Tab"
         case .find: "Find in Terminal"
-        case .finder: "Finder"
+        case .finder: "Command Palette"
         case .toggleFullScreen: "Toggle Full Screen"
         }
     }

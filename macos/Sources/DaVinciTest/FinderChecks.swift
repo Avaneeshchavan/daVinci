@@ -15,6 +15,7 @@ enum FinderChecks {
         workspaceChecks(check)
         performanceChecks(check)
         panelChecks(check)
+        listChecks(check)
     }
 
     // MARK: Fuzzy matching
@@ -122,6 +123,10 @@ enum FinderChecks {
         check(
             "finder: finder command is Command-K",
             FinderCommand.finder.item.shortcut?.display == "⌘K"
+        )
+        check(
+            "finder: the palette row is named Command Palette",
+            FinderCommand.finder.item.title == "Command Palette"
         )
         check("finder: new tab is Command-N", FinderCommand.newTab.item.shortcut?.display == "⌘N")
         check(
@@ -411,6 +416,65 @@ enum FinderChecks {
             table.map { abs($0.rowHeight - 28) <= 1 } == true
         )
         check("palette: one column, no category column", table?.numberOfColumns == 1)
+    }
+
+    // MARK: List viewport
+
+    /// The issue's list requirements: no more than eight visible rows, the
+    /// rest through the native scroller, and the selection kept in view.
+    private static func listChecks(_ check: (String, Bool) -> Void) {
+        let items = (0..<20).map {
+            item("cmd-\($0)", .command, title: "Command \($0)")
+        }
+        let panel = FinderPanelController()
+        panel.source = FakeFinderSource(items: items)
+        panel.window?.contentView?.layoutSubtreeIfNeeded()
+
+        let scroll = panel.scrollViewForChecks
+        let table = panel.tableViewForChecks
+        let viewport = CGFloat(DesignTokens.Palette.visibleRows)
+            * DesignTokens.Height.paletteRow
+
+        check(
+            "palette: the list has a native vertical scroller",
+            scroll.hasVerticalScroller && scroll.verticalScroller != nil
+        )
+        check(
+            "palette: the search field draws no focus ring",
+            panel.searchFieldForChecks.focusRingType == .none
+        )
+        check(
+            "palette: the visible list is the eight-row viewport",
+            abs(scroll.contentView.bounds.height - viewport) <= 0.5
+        )
+        check(
+            "palette: more results scroll instead of growing the panel",
+            table.numberOfRows == items.count
+        )
+        check(
+            "palette: the selection uses the system inset row style",
+            table.style == .inset && table.selectionHighlightStyle == .regular
+        )
+        check(
+            "palette: the panel sizes to the field, eight rows and footer",
+            panel.contentSize.height > viewport && panel.contentSize.height < 360
+        )
+
+        panel.moveSelection(by: 12)
+        panel.window?.contentView?.layoutSubtreeIfNeeded()
+        scroll.layoutSubtreeIfNeeded()
+        check(
+            "palette: moving down scrolls the selection into view",
+            table.rows(in: table.visibleRect).contains(panel.model.selection)
+        )
+
+        panel.moveSelection(by: 20)
+        scroll.layoutSubtreeIfNeeded()
+        check(
+            "palette: the last row scrolls into view",
+            panel.model.selection == items.count - 1
+                && table.rows(in: table.visibleRect).contains(panel.model.selection)
+        )
     }
 
     private static func firstTable(in view: NSView) -> NSTableView? {
