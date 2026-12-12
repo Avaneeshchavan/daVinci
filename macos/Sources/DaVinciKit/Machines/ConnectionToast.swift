@@ -59,6 +59,10 @@ public final class ConnectionToast: NSObject {
     private var widthConstraint: NSLayoutConstraint?
     private var textWidthConstraint: NSLayoutConstraint?
     private var heightConstraint: NSLayoutConstraint?
+    /// The text block's two-line and one-line bottoms. While connecting it is
+    /// one line tall, so its title centres against the spinner.
+    private var reasonBottom: NSLayoutConstraint?
+    private var titleBottom: NSLayoutConstraint?
     private var bottomConstraint: NSLayoutConstraint?
     private var retry: (() -> Void)?
     public private(set) var isConnecting = true
@@ -115,8 +119,11 @@ public final class ConnectionToast: NSObject {
                 equalTo: titleLabel.bottomAnchor,
                 constant: DesignTokens.Space.xxs
             ),
-            reasonLabel.bottomAnchor.constraint(equalTo: text.bottomAnchor),
         ])
+        reasonBottom = reasonLabel.bottomAnchor.constraint(equalTo: text.bottomAnchor)
+        titleBottom = titleLabel.bottomAnchor.constraint(equalTo: text.bottomAnchor)
+        reasonBottom?.isActive = true
+        titleBottom?.isActive = false
         text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         text.setContentHuggingPriority(.defaultLow, for: .horizontal)
 
@@ -493,8 +500,10 @@ public final class ConnectionToast: NSObject {
         // One row while connecting: the spinner sits on the title's centre
         // line and the capsule hugs the text.
         reasonLabel.isHidden = true
-        // The connecting toast keeps the failure toast's height; the single
-        // row is centred in it instead of hugging the text.
+        // Collapse the block to its title so the row centres; the toast keeps
+        // the failure toast's height.
+        reasonBottom?.isActive = false
+        titleBottom?.isActive = true
         heightConstraint?.constant = reservedHeight
         updateCapsuleRadius()
         updateWidth()
@@ -514,6 +523,8 @@ public final class ConnectionToast: NSObject {
             || reasonLabel.stringValue != reason
         isConnecting = false
         reasonLabel.isHidden = false
+        titleBottom?.isActive = false
+        reasonBottom?.isActive = true
         heightConstraint?.constant = reservedHeight
         updateCapsuleRadius()
         spinner.stopAnimation(nil)
