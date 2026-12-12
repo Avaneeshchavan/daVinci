@@ -317,6 +317,8 @@ public final class BrowserPaneView: NSView, NSTextFieldDelegate {
         limitsLabel.textColor = .secondaryLabelColor
         limitsLabel.maximumNumberOfLines = 2
         limitsLabel.lineBreakMode = .byWordWrapping
+        // Chrome prose takes the arrow; only editable text takes the I-beam.
+        limitsLabel.isSelectable = false
         limitsLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         limitsLabel.setAccessibilityLabel(BrowserLimitations.title)
         stack.addArrangedSubview(limitsLabel)

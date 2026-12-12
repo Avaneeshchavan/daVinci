@@ -201,6 +201,8 @@ public final class AboutWindowController: NSWindowController {
         paragraphLabel.alignment = .left
         paragraphLabel.lineBreakMode = .byWordWrapping
         paragraphLabel.maximumNumberOfLines = 0
+        // Chrome prose takes the arrow; only editable text takes the I-beam.
+        paragraphLabel.isSelectable = false
         paragraphLabel.preferredMaxLayoutWidth = DesignTokens.About.textWidth
         paragraphLabel.translatesAutoresizingMaskIntoConstraints = false
 
