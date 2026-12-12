@@ -713,7 +713,9 @@ public final class TerminalWindowSession: NSObject {
         }
         switch SessionNames.rename(raw, for: tabID, taken: taken) {
         case let .success(name):
-            tabs[selectedTabIndex].tab.title.rename(name)
+            // The session name belongs to the session switcher and the window
+            // title. It must not become the pane's title: the header shows the
+            // program's own title and working directory.
             updateWindowTitle()
             notifyUpdate()
             return .success(name)
