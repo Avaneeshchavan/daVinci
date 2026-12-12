@@ -440,8 +440,8 @@ settles in about 0.4 s; the token is the pace people perceive.
   `.fullSizeContentView`; transparent title bar, hidden title,
   `titlebarSeparatorStyle = .none`. Content runs under the title bar.
 - The standard window buttons stay in AppKit's title bar, where AppKit lays
-  them out, tracks hover and reveals them in full screen. Nothing moves,
-  hides, re-parents or frame-nudges them.
+  them out, tracks hover, and hides and reveals them in full screen. Nothing
+  moves, hides, re-parents or frame-nudges them.
 - An empty `NSToolbar` with `toolbarStyle = .unified` gives AppKit a toolbar
   row in the title bar. It carries no items and draws no toolbar content, so
   the buttons sit inside the first pane's paper. Measured in the isolated app,
@@ -478,8 +478,12 @@ settles in about 0.4 s; the token is the pace people perceive.
   buttons and title treatment dim. Card body tone stays within 2 levels active
   or inactive, dark and light; the gap stays within 8.
 - Full screen is the system full screen. The cards keep the pane inset, so the
-  gap remains part of the look; only the window-button logic switches off and
-  the system reveals the buttons with the menu bar.
+  gap remains part of the look; only the window-button logic switches off. The
+  window's empty toolbar is hidden while the window is full screen, which turns
+  on AppKit's own auto-hiding title bar: the standard buttons are gone at rest,
+  fade in when the pointer reaches the top edge, and fade out when it leaves.
+  The app never moves, hides or re-parents a button. Windowed sessions are
+  unchanged and get the toolbar back with its layout intact.
 - Default 1440 × 860, minimum 640 × 420. One window shows one session. The
   title is hidden but set to the session name, never the app name or version.
 
