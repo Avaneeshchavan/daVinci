@@ -747,17 +747,18 @@ settles in about 0.4 s; the token is the pace people perceive.
   and `Glass.fallbackMaterial` (`.popover`) below. It has continuous corners
   and no custom background colour or alpha, so it is neither more transparent
   nor darker than the system material.
-- One native `NSSearchField`, `controlSize = .large` and
-  `focusRingType = .none`, with the placeholder `user@host or a saved host`.
-  It is borderless, keeps the native magnifier and text inset, and sits on the
-  quiet `Fill.field` fill, so the near-black system bezel does not return. The
-  fill is the field's one visible shape: a half-height capsule
+- One `BorderlessSearchField`, an `NSSearchField` with no bezel of its own,
+  `controlSize = .large` and `focusRingType = .none`, with the placeholder
+  `user@host or a saved host`. It keeps the native magnifier and text inset,
+  and sits on the quiet `Fill.field` fill, so the near-black system bezel does
+  not return. The fill is the field's one visible shape: a half-height capsule
   `Height.quickConnectField` (32) tall across the panel's content width at the
   `Space.m` inset. A borderless search field fits only its text line, so the
   field is centred on the fill rather than sizing it; the magnifier and the
   placeholder sit on the fill's centre line. The cell's search
   text rect also places the field editor, so the placeholder and the typed
-  text start after the magnifier. It accepts `user@host`, `user@host:port`,
+  text start after the magnifier and stop before the clear button, which takes
+  the arrow. It accepts `user@host`, `user@host:port`,
   `ssh://user@host` (with an optional port) and a saved host name. The field is
   the first responder and the only text control.
 - Below the field one row slot of `Height.quickConnectRow` (30) is always
@@ -826,6 +827,15 @@ settles in about 0.4 s; the token is the pace people perceive.
 - A window-level failure or connection state is never a page or a full-window
   overlay. `PaneFailureOverlay` stays inside one pane when a single pane's
   program ends; the window shows a toast in the recipe below.
+- **Pointer.** Chrome takes the arrow; only editable text and the terminal
+  grid take the I-beam. AppKit does not clip a view's cursor rects to the
+  views drawn above it, so a terminal cuts two things out of its I-beam: every
+  `TerminalCursorCover` in its window and every visible subview of its own
+  (the find bar). The first-run welcome, `PaneFailureOverlay` and
+  `UndoToastView` derive from `TerminalCursorCoverView`, which draws nothing:
+  it installs the arrow over its frame and asks the terminals to rebuild
+  their cursor rects when it appears, moves, resizes or goes. Chrome prose is
+  never selectable.
 
 ### Toasts
 
