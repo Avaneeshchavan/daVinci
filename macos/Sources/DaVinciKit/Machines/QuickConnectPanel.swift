@@ -46,7 +46,7 @@ public final class QuickConnectPanel: NSWindowController {
     private static var active: QuickConnectPanel?
 
     private let stack = NSStackView()
-    private let searchField = NSSearchField()
+    private let searchField = BorderlessSearchField(frame: .zero)
     private let fieldContainer = NSView()
     private let fieldFill = NSBox()
     private let hintLabel = NSTextField(labelWithString: "")
@@ -125,10 +125,6 @@ public final class QuickConnectPanel: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    deinit {
-        NotificationCenter.default.removeObserver(self)
-    }
-
     // MARK: Presentation
 
     /// Anchor below the key window's top so the panel hangs over the pane, or
@@ -143,7 +139,6 @@ public final class QuickConnectPanel: NSWindowController {
         showWindow(nil)
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(searchField)
-        alignFieldEditorText()
         updateFieldFillGeometry()
     }
 
@@ -222,6 +217,9 @@ public final class QuickConnectPanel: NSWindowController {
     }
 
     public var fieldFocusRingType: NSFocusRingType { searchField.focusRingType }
+
+    /// Exposed for the pointer checks: the destination field.
+    public var fieldView: BorderlessSearchField { searchField }
 
     public var fieldControlSize: NSControl.ControlSize { searchField.controlSize }
     /// The hint is one centred line, never trailing-aligned.
@@ -317,18 +315,10 @@ public final class QuickConnectPanel: NSWindowController {
 
         searchField.controlSize = .large
         searchField.focusRingType = .none
-        searchField.isBordered = false
-        searchField.drawsBackground = false
         searchField.placeholderString = "user@host or a saved host"
         searchField.delegate = self
         searchField.setAccessibilityLabel("Quick connect destination")
         searchField.setAccessibilityIdentifier("quick-connect.field")
-        NotificationCenter.default.addObserver(
-            self,
-            selector: #selector(searchFieldDidBeginEditing(_:)),
-            name: NSControl.textDidBeginEditingNotification,
-            object: searchField
-        )
 
         // The background is a system box instead of the search field's layer,
         // so its dynamic token resolves in the appearance it is drawn in.
@@ -500,25 +490,6 @@ public final class QuickConnectPanel: NSWindowController {
         if abs(fieldFill.cornerRadius - radius) > 0.01 {
             fieldFill.cornerRadius = radius
         }
-    }
-
-    /// A borderless search field places its field editor on the whole frame,
-    /// so the editable text and the placeholder lose the cell's search-text
-    /// inset. Apply the text rect AppKit already computes for the cell, which
-    /// starts after the magnifier.
-    private func alignFieldEditorText() {
-        guard let cell = searchField.cell as? NSSearchFieldCell,
-              let editor = searchField.currentEditor() as? NSTextView
-        else { return }
-        let textRect = cell.searchTextRect(forBounds: searchField.bounds)
-        let inset = NSSize(width: textRect.minX, height: textRect.minY)
-        if editor.textContainerInset != inset {
-            editor.textContainerInset = inset
-        }
-    }
-
-    @objc private func searchFieldDidBeginEditing(_ notification: Notification) {
-        alignFieldEditorText()
     }
 
     private func syncSelection() {

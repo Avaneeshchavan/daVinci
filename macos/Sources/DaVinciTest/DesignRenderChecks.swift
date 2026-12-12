@@ -579,9 +579,9 @@ enum DesignRenderChecks {
 
     /// The quick-connect field row keeps the panel's standard inset, its one
     /// quiet fill spans the whole row with the field centred on it, and the
-    /// text and field editor start after the magnifier. A borderless search field loses the cell's
-    /// text inset for its field editor, so this reads the real editor's origin
-    /// rather than trusting the cell alone.
+    /// text and field editor start after the magnifier and stop before the
+    /// clear button. This reads the live editor's origin in the field rather
+    /// than trusting the cell alone.
     static func quickConnectFieldProblems(appearance: Appearance) -> [String] {
         let panel = QuickConnectPanel()
         defer { panel.close() }
@@ -598,13 +598,8 @@ enum DesignRenderChecks {
         }
         // The panel makes the field first responder when it opens. A hidden
         // window still creates the field editor, so the geometry is the same
-        // one the user sees; AppKit only posts the begin-editing notification
-        // once the app is active, so post it here as the live panel would.
+        // one the user sees.
         _ = window.makeFirstResponder(field)
-        NotificationCenter.default.post(
-            name: NSControl.textDidBeginEditingNotification,
-            object: field
-        )
         content.layoutSubtreeIfNeeded()
 
         var problems: [String] = []
@@ -645,7 +640,7 @@ enum DesignRenderChecks {
         }
         var editorOrigin = CGFloat.zero
         if let editor = field.currentEditor() as? NSTextView {
-            editorOrigin = editor.textContainerOrigin.x
+            editorOrigin = field.convert(editor.textContainerOrigin, from: editor).x
         } else {
             problems.append("the field has no editor to measure")
         }
