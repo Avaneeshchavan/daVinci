@@ -234,6 +234,10 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
         countLabel.font = DesignTokens.Font.findCount
         countLabel.textColor = DesignTokens.Text.secondary
         countLabel.setContentHuggingPriority(.required, for: .horizontal)
+        // The count keeps one width in every phase, so the centred bar does
+        // not shift as the number of digits changes.
+        countLabel.alignment = .left
+        countLabel.widthAnchor.constraint(equalToConstant: DesignTokens.Find.countWidth).isActive = true
         countLabel.setAccessibilityLabel("Find result count")
 
         configure(button: previousButton, action: #selector(previousPressed(_:)))
@@ -281,6 +285,13 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
         button.bezelStyle = .accessoryBarAction
         button.showsBorderOnlyWhileMouseInside = true
         button.controlSize = .small
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            button.borderShape = .circle
+        }
+        #endif
+        button.widthAnchor.constraint(equalToConstant: DesignTokens.Find.controlSize).isActive = true
+        button.heightAnchor.constraint(equalToConstant: DesignTokens.Find.controlSize).isActive = true
         button.symbolConfiguration = .init(
             pointSize: DesignTokens.Icon.findBarControl,
             weight: .semibold
@@ -310,7 +321,7 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
                 constant: -DesignTokens.Space.m
             ),
             bar.topAnchor.constraint(equalTo: host.topAnchor, constant: DesignTokens.Space.m),
-            bar.widthAnchor.constraint(lessThanOrEqualToConstant: DesignTokens.Find.barWidth),
+            bar.widthAnchor.constraint(equalToConstant: DesignTokens.Find.barWidth),
         ])
     }
 
@@ -356,24 +367,14 @@ public final class FindBarController: NSObject, NSSearchFieldDelegate {
     }
 
     private func updateUI() {
-        if session.query.isEmpty {
-            countLabel.stringValue = ""
+        let total = session.matchCount
+        let position = session.currentIndex.map { $0 + 1 } ?? 0
+        if session.query.isEmpty || total == 0 {
+            countLabel.stringValue = "0/0"
+        } else if case .searching = session.phase {
+            countLabel.stringValue = "\(position)/\(total)…"
         } else {
-            switch session.phase {
-            case .idle:
-                countLabel.stringValue = ""
-            case .searching:
-                countLabel.stringValue = session.matchCount == 0
-                    ? "Searching…"
-                    : "\(session.matchCount) found…"
-            case .finished:
-                if session.matchCount == 0 {
-                    countLabel.stringValue = "No results"
-                } else {
-                    let position = (session.currentIndex ?? 0) + 1
-                    countLabel.stringValue = "\(position) of \(session.matchCount)"
-                }
-            }
+            countLabel.stringValue = "\(max(1, position))/\(total)"
         }
         let hasMatches = !session.matches.isEmpty
         previousButton.isEnabled = hasMatches

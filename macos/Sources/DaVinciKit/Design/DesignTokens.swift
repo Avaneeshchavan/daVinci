@@ -468,6 +468,11 @@ public enum DesignTokens {
         /// The bar's height. The bar is one capsule, so its corner radius is
         /// half of this.
         public static let barHeight: CGFloat = 32
+        /// The count's fixed width, so a change from 0/0 to 12/48 never moves
+        /// the bar.
+        public static let countWidth: CGFloat = 44
+        /// One symbol button's square, which keeps its circular hover round.
+        public static let controlSize: CGFloat = 22
         /// Opacity of the paper laid over the grid outside the matches while
         /// find is open.
         public static let dimAlpha: CGFloat = 0.35
