@@ -42,6 +42,8 @@ public final class RenameSessionPanel: NSWindowController {
     private var rowTitle: String?
     /// The last refusal, cleared as soon as the field changes.
     private var refusal: String?
+    /// True once the untouched default name has been cleared by a Backspace.
+    private var defaultCleared = false
 
     public init(currentName: String, validate: @escaping Validator) {
         self.currentName = currentName
@@ -73,7 +75,8 @@ public final class RenameSessionPanel: NSWindowController {
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(nameField)
         fieldRow.updateFillGeometry()
-        nameField.selectText(nil)
+        defaultCleared = false
+        placeCaretAtEnd()
         Self.active = self
     }
 
@@ -268,7 +271,18 @@ public final class RenameSessionPanel: NSWindowController {
     private func focusName() {
         guard let window else { return }
         window.makeFirstResponder(nameField)
-        nameField.selectText(nil)
+        defaultCleared = false
+        placeCaretAtEnd()
+    }
+
+    /// The caret sits after the current name, so a stray keystroke edits it
+    /// instead of replacing the whole name.
+    private func placeCaretAtEnd() {
+        guard let editor = nameField.currentEditor() else { return }
+        editor.selectedRange = NSRange(
+            location: (nameField.stringValue as NSString).length,
+            length: 0
+        )
     }
 
     private func refresh() {
@@ -283,11 +297,10 @@ public final class RenameSessionPanel: NSWindowController {
             rowTitle = nil
             hintLabel.stringValue = refusal
             hintLabel.isHidden = false
-        } else if trimmed == currentName {
-            rowTitle = nil
-            hintLabel.isHidden = true
         } else {
-            rowTitle = "Rename to \(trimmed)"
+            // Always give the slot something, even before a change, and quote
+            // the name the way the host panel quotes its destination.
+            rowTitle = "Rename session to \"\(trimmed)\""
             hintLabel.isHidden = true
         }
 
@@ -343,6 +356,16 @@ extension RenameSessionPanel: NSSearchFieldDelegate {
         case #selector(NSResponder.cancelOperation(_:)):
             cancelPressed(nil)
             return true
+        case #selector(NSResponder.deleteBackward(_:)):
+            // The untouched default name clears in one stroke, like a
+            // placeholder. Once anything else is typed, Backspace is normal.
+            if !defaultCleared, nameField.stringValue == currentName {
+                defaultCleared = true
+                nameField.stringValue = ""
+                refresh()
+                return true
+            }
+            return false
         default:
             return false
         }

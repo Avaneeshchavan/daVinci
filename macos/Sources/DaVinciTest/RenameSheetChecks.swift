@@ -310,11 +310,11 @@ enum RenameSheetChecks {
         panel.enter("lyra")
         check(
             "rename panel: typing a new name shows the recommendation row",
-            panel.rowTitleForChecks == "Rename to lyra" && panel.hintForChecks == nil
+            panel.rowTitleForChecks == "Rename session to \"lyra\"" && panel.hintForChecks == nil
         )
         check(
             "rename panel: the row's VoiceOver label names the rename",
-            panel.rowLabelForChecks == "Rename to lyra"
+            panel.rowLabelForChecks == "Rename session to \"lyra\""
         )
         check(
             "rename panel: activating the row renames once",
@@ -343,7 +343,7 @@ enum RenameSheetChecks {
         panel.enter("taken")
         check(
             "rename panel: a typed name shows its recommendation before it is accepted",
-            panel.rowTitleForChecks == "Rename to taken"
+            panel.rowTitleForChecks == "Rename session to \"taken\""
         )
         check(
             "rename panel: a refused name keeps the panel open with the reason",
@@ -356,7 +356,7 @@ enum RenameSheetChecks {
         panel.enter("vega")
         check(
             "rename panel: typing again clears the refusal and offers the new name",
-            panel.rowTitleForChecks == "Rename to vega" && panel.hintForChecks == nil
+            panel.rowTitleForChecks == "Rename session to \"vega\"" && panel.hintForChecks == nil
         )
         check(
             "rename panel: the corrected name is accepted",
