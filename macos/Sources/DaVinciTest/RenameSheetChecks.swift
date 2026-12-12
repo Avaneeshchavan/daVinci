@@ -226,6 +226,7 @@ enum RenameSheetChecks {
                     && $0.hasShadow
                     && $0.level == .floating
                     && $0.hidesOnDeactivate
+                    && $0.collectionBehavior.contains(.fullScreenAuxiliary)
             } == true
                 && panel.contentView != nil
                 && abs(panel.outerCornerRadius - (panel.fieldFillForChecks.bounds.height / 2
@@ -282,6 +283,10 @@ enum RenameSheetChecks {
                 && RenameSessionPanel.fieldGlyphSymbolName == "pencil"
         )
         check(
+            "rename panel: the field and the row carry VoiceOver labels",
+            panel.fieldForChecks.accessibilityLabel() == "Session name"
+        )
+        check(
             "rename panel: an unchanged name leaves the row hidden",
             panel.rowTitleForChecks == nil
                 && panel.hintForChecks == nil
@@ -306,6 +311,10 @@ enum RenameSheetChecks {
         check(
             "rename panel: typing a new name shows the recommendation row",
             panel.rowTitleForChecks == "Rename to lyra" && panel.hintForChecks == nil
+        )
+        check(
+            "rename panel: the row's VoiceOver label names the rename",
+            panel.rowLabelForChecks == "Rename to lyra"
         )
         check(
             "rename panel: activating the row renames once",

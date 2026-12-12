@@ -115,6 +115,9 @@ public final class RenameSessionPanel: NSWindowController {
         (nameField.cell as? NSSearchFieldCell)?.searchButtonCell?.image
     }
     public var hintAlignmentForChecks: NSTextAlignment { hintLabel.alignment }
+    public var rowLabelForChecks: String? {
+        tableView.view(atColumn: 0, row: 0, makeIfNecessary: true)?.accessibilityLabel()
+    }
 
     public var selectedNameForChecks: String? {
         guard let editor = nameField.currentEditor() as? NSTextView else { return nil }
