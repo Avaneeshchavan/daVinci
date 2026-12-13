@@ -29,6 +29,7 @@ enum SettingsChecks {
         serverChecks(check)
         notificationPermissionChecks(check)
         developerChecks(check)
+        consistencyChecks(check)
     }
 
     private static func sidebarChecks(_ check: (String, Bool) -> Void) {
@@ -350,7 +351,7 @@ enum SettingsChecks {
                 && source("SettingsRemoteHostsPane.swift").contains("SettingsSection(")
                 && source("SettingsRemoteHostsPane.swift").contains("\"SSH\"")
                 && !source("SettingsDeveloperPane.swift").contains("Text(\"Developer\")")
-                && source("SettingsDeveloperPane.swift").contains("Text(\"Developer Mode\")")
+                && source("SettingsDeveloperPane.swift").contains("SettingsSection(\"Developer Mode\")")
         )
         check(
             "settings source: the native list selection is not drawn twice",
@@ -1563,6 +1564,73 @@ enum SettingsChecks {
         }
         return condition()
     }
+    /// The consistency pass: every pane reaches the one form, one section
+    /// header and one row chrome, so the same element measures the same on
+    /// every page. The measured row is the target's 38 pt one-line and 45 pt
+    /// two-line row; the system grouped row starts ten points taller.
+    private static func consistencyChecks(_ check: (String, Bool) -> Void) {
+        let settingsDirectory = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("DaVinciKit/Settings")
+        func source(_ name: String) -> String {
+            (try? String(contentsOf: settingsDirectory.appendingPathComponent(name), encoding: .utf8))
+                ?? ""
+        }
+        let modelPanes = [
+            "SettingsGeneralPane.swift",
+            "SettingsInterfacePane.swift",
+            "SettingsThemesPane.swift",
+            "SettingsTerminalPane.swift",
+            "SettingsShortcutsPane.swift",
+            "SettingsNotificationsPane.swift",
+            "SettingsDeveloperPane.swift",
+            "SettingsRemoteHostsPane.swift",
+        ]
+        check(
+            "settings consistency: every pane builds on the shared form",
+            modelPanes.allSatisfy { source($0).contains("SettingsForm(model: model)") }
+                && source("SettingsServerPane.swift").contains("SettingsStaticForm {")
+        )
+        check(
+            "settings consistency: every pane heading uses the kit section",
+            modelPanes.allSatisfy {
+                let text = source($0)
+                return text.contains("SettingsSection(") && !text.contains("} header: {")
+            } && !source("SettingsServerPane.swift").contains("} header: {")
+        )
+        check(
+            "settings consistency: one row inset and one card inset",
+            DesignTokens.Settings.rowInsetVertical == 7
+                && DesignTokens.Settings.systemRowInsetVertical == 10
+                && DesignTokens.Settings.cardRowInset == 10
+                && DesignTokens.Settings.filterFieldHeight == 24
+        )
+        let components = source("SettingsComponents.swift")
+        check(
+            "settings consistency: the kit row removes the system inset once",
+            components.contains("systemRowInsetVertical")
+                && components.contains("func settingsRowChrome(twoLine: Bool = false)")
+                && components.contains(".listRowBackground(surface.card)")
+        )
+        check(
+            "settings consistency: selection rings use the measured label tone",
+            source("SettingsKit.swift").contains(
+                "Color(nsColor: .secondaryLabelColor),\n                lineWidth: DesignTokens.Settings.pickerRingWidth"
+            ) && source("Themes/ThemeGallery.swift").contains(
+                "Color(nsColor: .secondaryLabelColor),\n                                lineWidth: DesignTokens.SettingsThemes.ringWidth"
+            )
+        )
+        check(
+            "settings consistency: the Shortcuts filter is the kit field",
+            source("SettingsShortcutsPane.swift").contains("SettingsFilterField(title:")
+        )
+        check(
+            "settings consistency: the Server and Developer paths share one row",
+            source("SettingsServerPane.swift").contains("SettingsPathRow(")
+                && source("SettingsDeveloperPane.swift").contains("SettingsPathRow(")
+        )
+    }
 }
 
 /// A machine controller stand-in for the pane wiring checks. It records the
@@ -1587,4 +1655,5 @@ private final class RecordingRemoteHostWorkspace: RemoteHostWorkspace {
     func disconnect(_ host: MachineHost) {
         disconnected.append(host)
     }
+
 }
