@@ -490,11 +490,8 @@ struct SettingsTilePicker<Value: Hashable>: View {
 
 /// A native segmented picker whose segments are an icon and a title, the
 /// Settings convention for a small set of exclusive choices. The control is
-/// AppKit's own `NSSegmentedControl` with the automatic segment style, so on
-/// macOS 26 it keeps its translucent glass track and selection. The Settings
-/// root tints every control graphite; a custom tint flattens the glass into an
-/// opaque slab, so this control is deliberately left with the system default
-/// selection appearance instead.
+/// AppKit's own `NSSegmentedControl` at the large size, and its selection uses
+/// the window's graphite control tint so it never reads as the accent blue.
 struct SettingsIconSegmented<Value: Hashable>: View {
     struct Option: Identifiable {
         let value: Value
@@ -519,42 +516,75 @@ struct SettingsIconSegmented<Value: Hashable>: View {
                 }
             )
         )
+        // SwiftUI passes its environment control size to a hosted AppKit
+        // control and would force `.regular` back after `makeNSView` set the
+        // large size, so both sides ask for large.
+        .controlSize(.large)
     }
 }
 
-private struct SettingsSegmentedControl: NSViewRepresentable {
+struct SettingsSegmentedControl: NSViewRepresentable {
     let titles: [String]
     let symbols: [String]
     @Binding var selectedIndex: Int
+
+    /// Builds the one control this picker uses: the automatic segment style at
+    /// the large size, a capsule track on macOS 26, the graphite selection and
+    /// symbols configured to the control's own text size. The checks call this
+    /// directly so they test the control the window really draws.
+    static func makeControl(
+        titles: [String],
+        symbols: [String],
+        selectedIndex: Int,
+        target: AnyObject?,
+        action: Selector?
+    ) -> NSSegmentedControl {
+        let control = NSSegmentedControl(
+            labels: titles,
+            trackingMode: .selectOne,
+            target: target,
+            action: action
+        )
+        control.segmentStyle = .automatic
+        control.controlSize = .large
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            control.borderShape = .capsule
+        }
+        #endif
+        control.selectedSegmentBezelColor = DesignTokens.Settings.controlTint
+        let configuration = NSImage.SymbolConfiguration(
+            pointSize: NSFont.systemFontSize(for: .large),
+            weight: .regular,
+            scale: .medium
+        )
+        for index in titles.indices {
+            control.setLabel(titles[index], forSegment: index)
+            if index < symbols.count {
+                let image = NSImage(
+                    systemSymbolName: symbols[index],
+                    accessibilityDescription: nil
+                )?.withSymbolConfiguration(configuration)
+                control.setImage(image, forSegment: index)
+                control.setImageScaling(.scaleNone, forSegment: index)
+            }
+        }
+        control.selectedSegment = selectedIndex
+        return control
+    }
 
     func makeCoordinator() -> Coordinator {
         Coordinator(selectedIndex: $selectedIndex)
     }
 
     func makeNSView(context: Context) -> NSSegmentedControl {
-        let control = NSSegmentedControl(
-            labels: titles,
-            trackingMode: .selectOne,
+        Self.makeControl(
+            titles: titles,
+            symbols: symbols,
+            selectedIndex: selectedIndex,
             target: context.coordinator,
             action: #selector(Coordinator.changed(_:))
         )
-        control.segmentStyle = .automatic
-        control.controlSize = .regular
-        for index in titles.indices {
-            control.setLabel(titles[index], forSegment: index)
-            if index < symbols.count {
-                control.setImage(
-                    NSImage(
-                        systemSymbolName: symbols[index],
-                        accessibilityDescription: nil
-                    ),
-                    forSegment: index
-                )
-                control.setImageScaling(.scaleProportionallyDown, forSegment: index)
-            }
-        }
-        control.selectedSegment = selectedIndex
-        return control
     }
 
     func updateNSView(_ control: NSSegmentedControl, context: Context) {

@@ -777,6 +777,14 @@ public enum DesignTokens {
         /// selections, sliders and keyboard focus are graphite, not the
         /// accent blue, as the measured window shows.
         public static var controlTint: NSColor { .systemGray }
+        /// The Pane spacing picker. AppKit's large segmented control is 28 pt
+        /// tall, and the one-line row's content is 25 pt, so without help the
+        /// row would grow to 42 pt and break the measured 39 pt rhythm around
+        /// it. The picker's row absorbs the 3 pt overflow, 1.5 pt at each edge,
+        /// out of the row's own padding.
+        public enum Segmented {
+            public static let rowCompensation: CGFloat = 1.5
+        }
         /// The trailing toolbar control's square, and the pane title's offset
         /// from the sidebar edge.
         public static let toolbarControl: CGFloat = 36

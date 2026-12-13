@@ -100,6 +100,10 @@ struct InterfacePane: View {
                                 ]
                             )
                             .fixedSize()
+                            // The large picker is 28 pt tall; the negative
+                            // inset keeps its row at the measured one-line
+                            // height and lets the track use the row padding.
+                            .padding(.vertical, -DesignTokens.Settings.Segmented.rowCompensation)
                         }
                     }
                     if showsDim {

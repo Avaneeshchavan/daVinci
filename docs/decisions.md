@@ -1141,6 +1141,44 @@ hover of its own.
   the Settings model, so a hand edit and the switch both apply without a
   relaunch, and the key still round-trips through the config writer.
 
+## D67 — The Pane spacing picker is the large control with the graphite selection
+
+**Accepted.** The Pane spacing picker matches the target's height, selection
+colour and icon treatment as closely as AppKit's own segmented control allows.
+It supersedes the Pane spacing bullet of D60.
+
+- **Measured.** Live before: a 24 pt track with 6 pt corners and a full-height
+  accent-blue selection. Target capture at 2×: a 28 pt track with fully round
+  ends, a 24 pt selection inset 2 pt, and white content on a neutral thumb.
+  After: AppKit's large automatic control is a 28 pt track. In the grouped
+  Settings window this macOS resolves its ends to the system's 7 pt rounded
+  corner and its selected bezel to the full 28 pt height. The capsule border
+  shape is requested on macOS 26 and later, so the round ends return wherever
+  the system honours it; the remaining gap is recorded, not drawn by hand.
+- **Size.** `.large` is the system's 28 pt segmented control and matches the
+  target's track height. The SwiftUI side also applies `.controlSize(.large)`
+  because SwiftUI propagates its environment size to a hosted AppKit control
+  and would force `.regular` back after `makeNSView`.
+- **Selection.** `selectedSegmentBezelColor` is `DesignTokens.Settings.controlTint`,
+  the same graphite the switches get, replacing D60's decision to keep the
+  system selection. D60 left the bezel unset because a custom tint flattened
+  the glass into an opaque slab; the owner now asks for the switches' colour,
+  and the graphite bezel is the intentional control colour. A SwiftUI `.tint`
+  never reaches a hosted AppKit control, so the colour is set on the control
+  itself. Offscreen renders draw the inactive window and show the system's
+  neutral bezel; the property check proves the graphite colour.
+- **Icons and spacing.** Each segment's SF Symbol is configured at
+  `NSFont.systemFontSize(for: .large)` (13 pt), regular weight and medium
+  scale, and drawn with `scaleNone`, so each glyph keeps the control's text
+  size instead of being scaled down. After → target at 2×: leading padding
+  20 → 24 px, icon width 23 → 28 px, icon-to-title 14 → 10 px,
+  title-to-trailing 17 → 21 px. Those gaps are AppKit's own segment layout;
+  no padded titles, drawn images or overlay views are used.
+- **Row.** The 28 pt control is 3 pt taller than the 25 pt one-line row
+  content, so the Pane spacing row absorbs 1.5 pt at each edge
+  (`Settings.Segmented.rowCompensation`) and stays at the measured 39 pt row
+  height, the same as its neighbours.
+
 ## D60 — Interface tiles, segmented control and notification controls match the native form
 
 **Accepted.** The last Interface, Terminal and Notifications controls follow

@@ -20,6 +20,7 @@ enum SettingsChecks {
         terminalCatalogChecks(check)
         terminalSettingsChecks(check)
         paneMaterialChecks(check)
+        segmentedControlChecks(check)
         shortcutDisplayChecks(check)
         roundTripChecks(check)
         migrationChecks(check)
@@ -1106,6 +1107,165 @@ enum SettingsChecks {
                 && parseError("pane.dimAmount = 0.9\n")?.line == 1
                 && parseError("pane.dimAmount = -0.1\n")?.line == 1
         )
+    }
+
+    private static func segmentedControlChecks(_ check: (String, Bool) -> Void) {
+        let titles = ["Comfortable", "Compact"]
+        let symbols = ["square.grid.2x2", "rectangle.split.2x2"]
+        var selectedIndex = 0
+        let coordinator = SettingsSegmentedControl.Coordinator(
+            selectedIndex: Binding(
+                get: { selectedIndex },
+                set: { selectedIndex = $0 }
+            )
+        )
+        let control = SettingsSegmentedControl.makeControl(
+            titles: titles,
+            symbols: symbols,
+            selectedIndex: 0,
+            target: coordinator,
+            action: #selector(SettingsSegmentedControl.Coordinator.changed(_:))
+        )
+        check(
+            "settings segmented: the control is the large automatic single-choice picker",
+            control.controlSize == .large
+                && control.segmentStyle == .automatic
+                && control.trackingMode == .selectOne
+        )
+        let tint = DesignTokens.Settings.controlTint.usingColorSpace(.sRGB)
+        let bezel = control.selectedSegmentBezelColor?.usingColorSpace(.sRGB)
+        let sameTint: Bool
+        if let tint, let bezel {
+            sameTint = abs(tint.redComponent - bezel.redComponent) < 0.001
+                && abs(tint.greenComponent - bezel.greenComponent) < 0.001
+                && abs(tint.blueComponent - bezel.blueComponent) < 0.001
+                && abs(tint.alphaComponent - bezel.alphaComponent) < 0.001
+        } else {
+            sameTint = false
+        }
+        check(
+            "settings segmented: the selection is the graphite control tint",
+            sameTint
+        )
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            check(
+                "settings segmented: the control asks for the capsule border shape",
+                control.borderShape == .capsule
+            )
+        }
+        #endif
+        check(
+            "settings segmented: every segment carries a fixed-size symbol",
+            titles.indices.allSatisfy { index in
+                control.image(forSegment: index) != nil
+                    && control.imageScaling(forSegment: index) == .scaleNone
+            }
+        )
+        control.selectedSegment = 1
+        coordinator.changed(control)
+        let wroteSecond = selectedIndex == 1
+        control.selectedSegment = 0
+        coordinator.changed(control)
+        check(
+            "settings segmented: a selection writes the binding",
+            wroteSecond && selectedIndex == 0
+        )
+        if let render = renderSpacingControl() {
+            let bounds = render.bounds
+            var minX = bounds.width
+            var maxX = -1
+            var minY = bounds.height
+            var maxY = -1
+            for y in 0..<render.bounds.height {
+                for x in 0..<bounds.width {
+                    guard let colour = render.bitmapImageRep.colorAt(x: x, y: y),
+                          colour.alphaComponent > 0.5 else { continue }
+                    minX = min(minX, x)
+                    maxX = max(maxX, x)
+                    minY = min(minY, y)
+                    maxY = max(maxY, y)
+                }
+            }
+            let height = CGFloat(maxY - minY + 1) / bounds.scale
+            check(
+                "settings segmented: the track is 28 pt tall",
+                abs(height - 28) <= 1
+            )
+            let inset = Int((bounds.scale * 1).rounded())
+            let column = minX + inset
+            var columnMin = render.bounds.height
+            var columnMax = -1
+            if column <= maxX {
+                for y in minY...maxY {
+                    guard let colour = render.bitmapImageRep.colorAt(x: column, y: y),
+                          colour.alphaComponent > 0.5 else { continue }
+                    columnMin = min(columnMin, y)
+                    columnMax = max(columnMax, y)
+                }
+            }
+            let columnHeight = CGFloat(max(0, columnMax - columnMin + 1))
+            let fullHeight = CGFloat(maxY - minY + 1)
+            // AppKit resolves the large automatic segmented control to the
+            // grouped form's rounded track on this macOS, so the ends carry
+            // the system's rounded corners rather than a full capsule. The
+            // check still rejects square ends: a straight edge keeps the full
+            // height one point in, while a rounded end loses at least a fifth.
+            check(
+                "settings segmented: both ends of the track are rounded",
+                columnMax >= columnMin && columnHeight <= fullHeight * 0.85
+            )
+        } else {
+            check("settings segmented: the track is 28 pt tall", false)
+            check("settings segmented: both ends of the track are rounded", false)
+        }
+    }
+
+    /// Draws the Pane spacing picker the way the Interface pane composes it,
+    /// so the render checks exercise the SwiftUI control size too.
+    private static func renderSpacingControl() -> (bitmapImageRep: NSBitmapImageRep, bounds: (width: Int, height: Int, scale: CGFloat))? {
+        let appearance = NSAppearance(named: .darkAqua)
+        let previous = NSApp.appearance
+        NSApp.appearance = appearance
+        defer { NSApp.appearance = previous }
+        let view = NSHostingView(
+            rootView: SettingsIconSegmented<PaneSpacing>(
+                selection: .constant(.comfortable),
+                options: [
+                    .init(value: .comfortable, title: "Comfortable", symbol: "square.grid.2x2"),
+                    .init(value: .compact, title: "Compact", symbol: "rectangle.split.2x2"),
+                ]
+            )
+            .fixedSize()
+            .padding(DesignTokens.Space.m)
+        )
+        view.frame = NSRect(x: 0, y: 0, width: 320, height: 80)
+        view.appearance = appearance
+        let window = NSWindow(
+            contentRect: view.bounds,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView = view
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        view.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        view.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            return nil
+        }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / view.bounds.width
+        return (rep, (rep.pixelsWide, rep.pixelsHigh, max(scale, 1)))
     }
 
     private static func shortcutDisplayChecks(_ check: (String, Bool) -> Void) {

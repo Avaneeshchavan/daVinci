@@ -338,6 +338,7 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.chevronTarget` × `chevronGlyph` | 24 × 12 | the circular chevron button and its glyph |
 | `Settings.chevronHover` / `chevronPressed` | `quaternarySystemFill` / `tertiarySystemFill` | the chevron's circular pointer states |
 | `Settings.controlTint` | `NSColor.systemGray` | the Settings window's neutral control tint: switches, segmented selection, sliders and focus are graphite, never accent blue |
+| `Settings.Segmented.rowCompensation` | 1.5 | half of the 3 pt by which the 28 pt large picker exceeds the 25 pt one-line row content; keeps the Pane spacing row at the measured 39 pt |
 | `Settings.cardTop` | 64 | first card top |
 | `Settings.cardLeading` / `cardTrailing` | 21 / 20 | card insets from the sidebar and the window |
 | `Settings.cardRowInset` | 10 | row text inset inside a card |
@@ -418,13 +419,22 @@ Every bordered button and every hover affordance in Settings is a capsule or
 a circle, set once by the root's capsule border shape. A navigation row is
 plain content; only its trailing 24 pt chevron is a button, and only that
 circle takes the pointer fill. The window's controls use `controlTint`: switch
-tracks, sliders and keyboard focus are graphite, not the accent blue. The one
-segmented control (Pane spacing) asks for the system's own selection look
-instead, because a custom tint makes the macOS 26 control paint an opaque
-slab and hide that it is a glass track; on macOS 14 and 15 it is the standard
-segmented control. Every menu pop-up sizes to its content after the row's
-spacer and sits on the row's trailing inset, so its chevron shares one x with
-the switches. On macOS 26 and later the detail view asks for the system soft
+tracks, sliders, the segmented selection and keyboard focus are graphite, not
+the accent blue. The one segmented control (Pane spacing) is AppKit's own
+`NSSegmentedControl` at the large size, where the system draws a 28 pt track;
+on macOS 26 and later it also requests the capsule border shape, and on macOS
+14 and 15 it uses the system's large control as is. Its selected segment sets
+the bezel colour to the same graphite `controlTint` the switches get, because
+a SwiftUI tint never reaches a hosted AppKit control. Each segment's SF Symbol
+is configured at the control's own 13 pt font size, regular weight and medium
+scale, and drawn with `scaleNone` so the system uses that size instead of
+shrinking it. The 28 pt picker is 3 pt taller than the 25 pt one-line row
+content, so its row absorbs 1.5 pt at each edge and stays on the measured
+39 pt rhythm. On this macOS the grouped form resolves the large track to a
+7 pt rounded corner with a full-height selection instead of the target's
+14 pt capsule and 2 pt inset thumb; D67 records those system values. Every
+menu pop-up sizes to its content after the row's spacer and sits on the row's
+trailing inset, so its chevron shares one x with the switches. On macOS 26 and later the detail view asks for the system soft
 scroll edge effect above the unified toolbar, so scrolled cards stay legible
 under the title and the Back/Forward capsule.
 
