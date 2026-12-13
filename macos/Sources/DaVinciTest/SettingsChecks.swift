@@ -302,16 +302,36 @@ enum SettingsChecks {
             .filter { $0.hasSuffix(".swift") }
             .compactMap { try? String(contentsOf: sources.appendingPathComponent($0), encoding: .utf8) }
             .joined(separator: "\n")
+        let shell = source("SettingsShell.swift")
+        let view = source("SettingsView.swift")
         check(
-            "settings source: the tiles use one gradient and no old labels",
-            text.contains(".gradient")
+            "settings source: the tiles use one vertical gradient and no old labels",
+            text.contains("LinearGradient(")
+                && shell.contains("tileGradientHighlight")
+                && shell.contains("interfaceWindow")
+                && shell.contains("terminalPrompt")
                 && !text.contains("Always Light")
                 && !text.contains("Always Dark")
                 && !text.contains("Use System")
                 && !text.contains("Translucent panes")
         )
-        let shell = source("SettingsShell.swift")
-        let view = source("SettingsView.swift")
+        let kit = source("SettingsKit.swift")
+        check(
+            "settings source: only the chevron is a navigation control",
+            kit.contains("SettingsChevronButton(")
+                && kit.contains("accessibilityLabel(\"Open \\(title)\")")
+                && !kit.contains("SettingsRowButtonStyle")
+                && !kit.contains("contentShape(Rectangle())")
+        )
+        let shortcuts = source("SettingsShortcutsPane.swift")
+        check(
+            "settings source: the Shortcuts recorder, message and conflict are native",
+            shortcuts.contains("recorderRadius")
+                && shortcuts.contains("invalidChordMessage")
+                && shortcuts.contains("NSAlert()")
+                && shortcuts.contains("beginSheetModal(for: window")
+                && shortcuts.contains("ShortcutConflictResolution.apply")
+        )
         check(
             "settings source: the shell removes the sidebar toggle",
             view.contains("toolbar(removing: .sidebarToggle)")
@@ -742,13 +762,16 @@ enum SettingsChecks {
             ShortcutRecorderDisplay.title(for: nil, isRecording: false) == "Record Shortcut"
         )
         check(
-            "settings shortcuts: clicking asks for a chord",
-            ShortcutRecorderDisplay.title(for: nil, isRecording: true) == "Type shortcut\u{2026}"
+            "settings shortcuts: a recording field shows the held modifiers instead",
+            ShortcutRecorderDisplay.title(for: nil, isRecording: true) == ""
+                && ShortcutRecorderDisplay.heldModifiers(for: [.shift, .command])
+                    == "\u{21E7}\u{2318}"
         )
         let chord = ShortcutBinding([.command, .shift], .d)
         check(
             "settings shortcuts: a bound action shows its glyphs",
-            ShortcutRecorderDisplay.title(for: chord, isRecording: false) == chord.display
+            ShortcutRecorderDisplay.title(for: chord, isRecording: false)
+                == "\u{21E7} \u{2318} D"
         )
 
         check(
@@ -1203,6 +1226,60 @@ enum SettingsChecks {
                 && ShortcutRecording.outcome(for: nil) == .reject
         )
         check("shortcut recorder: glyph display", cmdShiftD.display == "\u{21E7}\u{2318}D")
+        check(
+            "shortcut recorder: held modifiers read in menu order",
+            ShortcutRecorderDisplay.heldModifiers(for: [.command, .shift]) == "\u{21E7}\u{2318}"
+                && ShortcutRecorderDisplay.heldModifiers(for: []) == ""
+                && ShortcutRecorderDisplay.heldModifiers(for: [.control]) == "\u{2303}"
+        )
+        check(
+            "shortcut recorder: an invalid chord has our own message",
+            !ShortcutRecorderDisplay.invalidChordMessage.isEmpty
+                && ShortcutRecording.outcome(for: ShortcutBinding([.shift], .d)) == .reject
+        )
+
+        // The conflict sheet's decision, without a window: cancel keeps both
+        // actions, accept moves the chord and unbinds the other action.
+        withTemporaryConfig { url in
+            _ = ConfigWriter.write([], to: url)
+            let model = SettingsModel(url: url, config: .default)
+            guard let binding = model.defaultShortcut(for: .find) else {
+                check("shortcut conflict: a default Find chord exists", false)
+                return
+            }
+            let original = model.currentShortcut(for: .splitDown)
+            check(
+                "shortcut conflict: the chord starts on Find",
+                model.conflict(for: binding) == .action(.find)
+            )
+            ShortcutConflictResolution.apply(
+                accept: false,
+                target: .action(.splitDown),
+                binding: binding,
+                owner: .action(.find),
+                model: model,
+                store: nil
+            )
+            check(
+                "shortcut conflict: cancel keeps both actions",
+                model.currentShortcut(for: .splitDown) == original
+                    && model.currentShortcut(for: .find) == binding
+            )
+            ShortcutConflictResolution.apply(
+                accept: true,
+                target: .action(.splitDown),
+                binding: binding,
+                owner: .action(.find),
+                model: model,
+                store: nil
+            )
+            _ = waitUntil(2) { !model.isSaving }
+            check(
+                "shortcut conflict: accept moves the chord",
+                model.currentShortcut(for: .splitDown) == binding
+                    && model.currentShortcut(for: .find) == nil
+            )
+        }
 
         // A recorded chord is written in file form and survives a relaunch:
         // a fresh model built from the reparsed file shows the same binding.

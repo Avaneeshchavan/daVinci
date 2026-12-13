@@ -10,7 +10,6 @@ struct ShortcutsPane: View {
     let query: String
 
     @State private var filter: String
-    @State private var conflict: ConflictPrompt?
     @State private var rejection: Rejection?
     @State private var fileError: String?
 
@@ -26,9 +25,8 @@ struct ShortcutsPane: View {
 
     var body: some View {
         SettingsForm(model: model) {
-            Section {
+            SettingsFieldSection {
                 SettingsFilterField(title: Self.filterTitle, text: $filter)
-                    .listRowBackground(Color.clear)
             } footer: {
                 SettingsFooterNote(
                     "Shortcuts set here override the config file. "
@@ -88,12 +86,6 @@ struct ShortcutsPane: View {
                 SettingsSection("Global") {
                     ForEach(rows) { action in
                         globalRow(action)
-                        if let conflict, conflict.target == .global(action) {
-                            conflictRow(conflict)
-                        }
-                        if let rejection, rejection.target == .global(action) {
-                            messageRow(rejection.message)
-                        }
                     }
                 } footer: {
                     SettingsFooterNote(
@@ -117,12 +109,6 @@ struct ShortcutsPane: View {
                 SettingsSection(group.rawValue) {
                     ForEach(visible) { action in
                         actionRow(action)
-                        if let conflict, conflict.target == .action(action) {
-                            conflictRow(conflict)
-                        }
-                        if let rejection, rejection.target == .action(action) {
-                            messageRow(rejection.message)
-                        }
                     }
                 }
             }
@@ -137,8 +123,16 @@ struct ShortcutsPane: View {
             title: action.title,
             detail: action.detail,
             binding: binding,
+            message: rejection?.target == .action(action) ? rejection?.message : nil,
             accessibilityTitle: action.title,
-            onRecord: { record($0, for: action) }
+            onRecord: { record($0, for: action) },
+            onInvalid: {
+                rejection = Rejection(
+                    target: .action(action),
+                    message: ShortcutRecorderDisplay.invalidChordMessage
+                )
+            },
+            onCancel: { rejection = nil }
         )
         .contextMenu {
             Button("Reset to Default") { model.restoreDefaultShortcut(action) }
@@ -154,8 +148,16 @@ struct ShortcutsPane: View {
             title: action.title,
             detail: action.detail,
             binding: binding,
+            message: rejection?.target == .global(action) ? rejection?.message : nil,
             accessibilityTitle: action.title,
-            onRecord: { record($0, for: action) }
+            onRecord: { record($0, for: action) },
+            onInvalid: {
+                rejection = Rejection(
+                    target: .global(action),
+                    message: ShortcutRecorderDisplay.invalidChordMessage
+                )
+            },
+            onCancel: { rejection = nil }
         )
         .contextMenu {
             Button("Clear") { apply(nil, to: .global(action)) }
@@ -163,44 +165,16 @@ struct ShortcutsPane: View {
         }
     }
 
-    private func conflictRow(_ prompt: ConflictPrompt) -> some View {
-        VStack(alignment: .leading, spacing: DesignTokens.Space.xs) {
-            Text("Used by \(prompt.owner.title). Replace?")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            HStack(spacing: DesignTokens.Space.m) {
-                Button("Replace") { replace(prompt) }
-                    .buttonBorderShape(.capsule)
-                Button("Cancel") { conflict = nil }
-                    .buttonBorderShape(.capsule)
-            }
-        }
-        .padding(.leading, DesignTokens.Space.xxs)
-        .settingsRowChrome()
-    }
-
-    private func messageRow(_ message: String) -> some View {
-        Label(message, systemImage: "exclamationmark.circle")
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .settingsRowChrome()
-    }
-
     // MARK: - Recording
 
-    private enum Target: Equatable {
-        case action(ShortcutAction)
-        case global(GlobalShortcutAction)
-    }
-
-    private struct ConflictPrompt: Equatable {
-        let target: Target
+    private struct ConflictPrompt {
+        let target: ShortcutTarget
         let binding: ShortcutBinding
         let owner: ShortcutConflict
     }
 
     private struct Rejection: Equatable {
-        let target: Target
+        let target: ShortcutTarget
         let message: String
     }
 
@@ -212,8 +186,7 @@ struct ShortcutsPane: View {
         record(binding, target: .global(action))
     }
 
-    private func record(_ binding: ShortcutBinding?, target: Target) {
-        conflict = nil
+    private func record(_ binding: ShortcutBinding?, target: ShortcutTarget) {
         rejection = nil
         guard let binding else {
             apply(nil, to: target)
@@ -226,13 +199,15 @@ struct ShortcutsPane: View {
         let excluded: ShortcutAction?
         if case .action(let action) = target { excluded = action } else { excluded = nil }
         if let owner = model.conflict(for: binding, excluding: excluded) {
-            conflict = ConflictPrompt(target: target, binding: binding, owner: owner)
+            presentConflict(
+                ConflictPrompt(target: target, binding: binding, owner: owner)
+            )
             return
         }
         apply(binding, to: target)
     }
 
-    private func apply(_ binding: ShortcutBinding?, to target: Target) {
+    private func apply(_ binding: ShortcutBinding?, to target: ShortcutTarget) {
         switch target {
         case .action(let action):
             model.setShortcut(action, to: binding)
@@ -241,19 +216,51 @@ struct ShortcutsPane: View {
         }
     }
 
-    private func replace(_ prompt: ConflictPrompt) {
-        conflict = nil
-        switch prompt.target {
-        case .action(let action):
-            if case .action(let other) = prompt.owner {
-                model.replaceShortcut(action, with: prompt.binding, clearing: other)
-            } else {
-                model.clear(prompt.owner)
-                model.setShortcut(action, to: prompt.binding)
+    /// The native window-modal sheet for a chord that is already bound. The
+    /// accept button moves the chord; Cancel keeps both actions unchanged.
+    private func presentConflict(_ prompt: ConflictPrompt) {
+        let alert = NSAlert()
+        let targetTitle = prompt.target.title
+        alert.messageText = "\(prompt.binding.display) is assigned to \(prompt.owner.title)."
+        alert.informativeText = sourceSentence(prompt.owner)
+            + " Use it for \(targetTitle) instead?"
+        alert.addButton(withTitle: "Use for \(targetTitle)")
+        alert.addButton(withTitle: "Cancel")
+        alert.alertStyle = .warning
+        let model = self.model
+        let store = self.store
+        let complete: (NSApplication.ModalResponse) -> Void = { response in
+            MainActor.assumeIsolated {
+                ShortcutConflictResolution.apply(
+                    accept: response == .alertFirstButtonReturn,
+                    target: prompt.target,
+                    binding: prompt.binding,
+                    owner: prompt.owner,
+                    model: model,
+                    store: store
+                )
             }
-        case .global(let action):
-            model.clear(prompt.owner)
-            store?.setGlobal(action, to: prompt.binding)
+        }
+        guard let window = NSApp.keyWindow ?? NSApp.mainWindow else {
+            complete(alert.runModal())
+            return
+        }
+        alert.beginSheetModal(for: window, completionHandler: complete)
+    }
+
+    /// Where the owner's binding came from, in our own words. The model knows
+    /// the shipped defaults, so the sentence can say whether the other action
+    /// came from the app or from the user's settings.
+    private func sourceSentence(_ owner: ShortcutConflict) -> String {
+        switch owner {
+        case .action(let action):
+            return model.currentShortcut(for: action) == model.defaultShortcut(for: action)
+                ? "It is the shipped default for \(action.title)."
+                : "It is set in your shortcuts."
+        case .global:
+            return "It is a global shortcut."
+        case .custom:
+            return "It is one of your custom shortcuts."
         }
     }
 
@@ -308,23 +315,93 @@ struct ShortcutsPane: View {
     }
 }
 
+/// The row whose chord is being changed. Both the catalogue and the global
+/// keys record the same way.
+enum ShortcutTarget: Equatable {
+    case action(ShortcutAction)
+    case global(GlobalShortcutAction)
+
+    var title: String {
+        switch self {
+        case .action(let action): action.title
+        case .global(let global): global.title
+        }
+    }
+}
+
+/// The decision the conflict sheet applies. Kept apart from the alert so the
+/// accept and cancel paths are testable without a window: accepting moves the
+/// chord and unbinds the other action; cancel does nothing.
+@MainActor
+enum ShortcutConflictResolution {
+    static func apply(
+        accept: Bool,
+        target: ShortcutTarget,
+        binding: ShortcutBinding,
+        owner: ShortcutConflict,
+        model: SettingsModel,
+        store: ShortcutPreferencesStore?
+    ) {
+        guard accept else { return }
+        switch target {
+        case .action(let action):
+            if case .action(let other) = owner {
+                model.replaceShortcut(action, with: binding, clearing: other)
+            } else {
+                model.clear(owner)
+                model.setShortcut(action, to: binding)
+            }
+        case .global(let action):
+            model.clear(owner)
+            store?.setGlobal(action, to: binding)
+        }
+    }
+}
+
 /// One catalogue row: the command on the left and the same recorder on the
-/// right. The recorder draws its own pill; hover adds the clear control, and
-/// the context menu offers the same two actions as a right-click on the key.
+/// right. The recorder is a rounded rectangle, not the capsule a bordered
+/// button takes. While recording it is a quiet field with the live held
+/// modifiers at its leading edge and a clear button at its trailing edge.
+/// An invalid chord shows one inline sentence under the title in the same
+/// card row.
 private struct ShortcutRowView: View {
     let title: String
     let detail: String
     let binding: ShortcutBinding?
+    var message: String?
     let accessibilityTitle: String
     let onRecord: (ShortcutBinding?) -> Void
+    var onInvalid: () -> Void = {}
+    var onCancel: () -> Void = {}
 
     @State private var hovered = false
     @State private var recording = false
+    @State private var heldModifiers = ""
+    @State private var stopRequests = 0
+
+    private var shape: RoundedRectangle {
+        RoundedRectangle(
+            cornerRadius: DesignTokens.SettingsShortcuts.recorderRadius,
+            style: .continuous
+        )
+    }
 
     var body: some View {
         HStack(spacing: DesignTokens.Space.m) {
-            Text(title)
-                .lineLimit(1)
+            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                Text(title)
+                    .lineLimit(1)
+                if let message {
+                    HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Space.xs) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .accessibilityHidden(true)
+                        Text(message)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+            }
             Spacer(minLength: DesignTokens.Space.m)
             ZStack(alignment: .trailing) {
                 ShortcutRecorder(
@@ -333,14 +410,45 @@ private struct ShortcutRowView: View {
                     onChange: onRecord,
                     onRecordingChange: { state in
                         recording = state
-                        if state { hovered = false }
-                    }
+                        if state {
+                            hovered = false
+                        } else {
+                            heldModifiers = ""
+                        }
+                    },
+                    onDisplayChange: { heldModifiers = $0 },
+                    onInvalid: onInvalid,
+                    onCancel: onCancel,
+                    stopRequests: stopRequests
                 )
                 .frame(
                     width: DesignTokens.SettingsShortcuts.recorderWidth,
                     height: DesignTokens.SettingsShortcuts.recorderHeight
                 )
-                if hovered, binding != nil, !recording {
+                if recording {
+                    Text(heldModifiers)
+                        .font(Font(DesignTokens.SettingsShortcuts.recorderFont))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, DesignTokens.Space.m)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                    Button {
+                        stopRequests += 1
+                        onRecord(nil)
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.borderless)
+                    .frame(
+                        width: DesignTokens.SettingsShortcuts.recorderClearHit,
+                        height: DesignTokens.SettingsShortcuts.recorderClearHit
+                    )
+                    .help("Clear Shortcut")
+                    .accessibilityLabel("Clear \(accessibilityTitle) shortcut")
+                    .padding(.trailing, DesignTokens.Space.xs)
+                } else if hovered, binding != nil {
                     Button {
                         onRecord(nil)
                     } label: {
@@ -353,13 +461,21 @@ private struct ShortcutRowView: View {
                     .padding(.trailing, DesignTokens.Space.s)
                 }
             }
-            .background(Capsule().fill(capsuleFill))
+            .background(shape.fill(fieldFill))
             .overlay {
                 if recording {
-                    Capsule()
+                    shape
                         .strokeBorder(
                             Color(nsColor: .separatorColor),
                             lineWidth: DesignTokens.SettingsShortcuts.recorderRing
+                        )
+                    shape
+                        .inset(by: DesignTokens.SettingsShortcuts.recorderRing)
+                        .strokeBorder(
+                            Color(
+                                nsColor: DesignTokens.SettingsShortcuts.recorderRingInnerColor
+                            ),
+                            lineWidth: DesignTokens.SettingsShortcuts.recorderRingInner
                         )
                 }
             }
@@ -367,18 +483,21 @@ private struct ShortcutRowView: View {
             .accessibilityElement(children: .contain)
         }
         .help(detail)
-        .settingsRowChrome()
+        .settingsRowChrome(twoLine: message != nil)
     }
 
-    /// A bound chord uses the lighter quaternary fill; an unbound row stays a
-    /// step darker. Starting a recording lifts the fill so the row reads as
-    /// active without an accent ring.
-    private var capsuleFill: Color {
-        Color(
-            nsColor: binding == nil && !recording
-                ? DesignTokens.SettingsShortcuts.recorderUnboundFill
-                : DesignTokens.SettingsShortcuts.recorderFill
-        )
+    /// A bound chord uses the lighter fill; an unbound row stays a step
+    /// darker; recording settles between the two with the graphite ring.
+    private var fieldFill: Color {
+        let color: NSColor
+        if recording {
+            color = DesignTokens.SettingsShortcuts.recorderRecordingFill
+        } else if binding == nil {
+            color = DesignTokens.SettingsShortcuts.recorderUnboundFill
+        } else {
+            color = DesignTokens.SettingsShortcuts.recorderFill
+        }
+        return Color(nsColor: color)
     }
 }
 
