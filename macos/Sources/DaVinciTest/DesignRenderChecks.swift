@@ -423,6 +423,7 @@ enum DesignRenderChecks {
 
             let surfaces: [(String, Shot)] = [
                 ("find-bar", renderFindBar(appearance: appearance)),
+                ("find-match", renderFindMatch(appearance: appearance)),
                 ("rename-sheet", renderRenameSheet(appearance: appearance)),
                 ("first-run", renderFirstRun(appearance: appearance)),
                 ("failure-banner", renderFailure(.exited(.exited(code: 0)), appearance: appearance)),
@@ -1629,6 +1630,65 @@ enum DesignRenderChecks {
         container.addSubview(content)
         content.layoutSubtreeIfNeeded()
         return snapshot(container, appearance: appearance)
+    }
+
+    /// Find over a terminal: the dim over the whole viewport and one grey
+    /// outline per match, the current one stronger. The capture is the
+    /// light/dark evidence for the match outline and the dim.
+    static func renderFindMatch(appearance: Appearance) -> Shot {
+        let variant: TerminalThemeVariant = appearance == .dark ? .dark : .light
+        let renderer = CoreTextTerminalRenderer(
+            font: TerminalFont(family: "", size: DesignTokens.Font.monoSize),
+            palette: TerminalTheme.palette(for: variant),
+            displayScale: scale
+        )
+        let columns = 34
+        let rows = 4
+        let metrics = renderer.metrics
+        let size = NSRect(
+            x: 0,
+            y: 0,
+            width: CGFloat(columns) * metrics.cellWidth,
+            height: CGFloat(rows) * metrics.cellHeight
+        )
+        let lines = [
+            "the quick brown fox jumps over",
+            "a lazy dog and the lazy cat sleep",
+            "enough rows to show the dim",
+        ]
+        var screenRows: [TerminalRow] = lines.map { line in
+            var cells = Array(repeating: TerminalCell(text: " "), count: columns)
+            for (index, character) in line.prefix(columns).enumerated() {
+                cells[index].text = String(character)
+            }
+            return TerminalRow(cells: cells)
+        }
+        while screenRows.count < rows {
+            screenRows.append(.blank(columns: columns))
+        }
+        let frame = TerminalFrame(columns: columns, rows: rows, screenRows: screenRows)
+        let source = DesignTerminalFrameSource(frame: frame)
+        let view = TerminalView(frame: size, renderer: renderer)
+        view.frameSource = source
+        view.findStyle = TerminalFindStyle(
+            dimAlpha: DesignTokens.Find.dimAlpha,
+            matchAlpha: DesignTokens.Find.matchAlpha,
+            currentMatchAlpha: DesignTokens.Find.currentMatchAlpha,
+            cornerRadius: DesignTokens.Find.matchRadius,
+            borderWidth: DesignTokens.Find.matchBorderWidth
+        )
+        view.findHighlights = [
+            TerminalFindHighlight(row: 0, column: 16, length: 3, isCurrent: false),
+            TerminalFindHighlight(row: 1, column: 12, length: 4, isCurrent: true),
+        ]
+        view.isFindActive = true
+        return snapshot(view, appearance: appearance) { view in
+            guard let terminal = view as? TerminalView else { return }
+            terminal.isRenderVisible = true
+            terminal.invalidateFrame()
+            terminal.needsDisplay = true
+            terminal.displayIfNeeded()
+        }
     }
 
     static func renderFirstRun(appearance: Appearance) -> Shot {

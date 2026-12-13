@@ -591,17 +591,18 @@ public enum DesignTokens {
         public static let countWidth: CGFloat = 44
         /// One symbol button's square, which keeps its circular hover round.
         public static let controlSize: CGFloat = 22
-        /// Opacity of the paper laid over the grid outside the matches while
-        /// find is open.
+        /// Opacity of the paper laid over the whole terminal while find is
+        /// open.
         public static let dimAlpha: CGFloat = 0.35
-        /// Opacity of a match's border.
-        public static let matchAlpha: CGFloat = 0.55
-        /// Opacity of the current match's border.
-        public static let currentMatchAlpha: CGFloat = 0.9
+        /// Opacity of a match's outline in the pane controls' rest grey.
+        public static let matchAlpha: CGFloat = 0.25
+        /// Opacity of the current match's outline in the same grey.
+        public static let currentMatchAlpha: CGFloat = 0.4
         /// Corner radius of a match's highlight.
         public static let matchRadius: CGFloat = 5
-        /// The match border's thickness: a hairline around the glyphs.
-        public static let matchBorderWidth: CGFloat = 1
+        /// The match outline's thickness: half a point, so it stays a hairline
+        /// next to the 11 pt controls it matches.
+        public static let matchBorderWidth: CGFloat = 0.5
     }
 
     // MARK: Toast

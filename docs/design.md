@@ -762,10 +762,11 @@ panel, the field capsule and the selected row stay concentric.
 | `Find.barWidth` | 380 | the find bar's widest allowed width |
 | `Find.fieldMinWidth` | 180 | the search field's minimum width before the bar grows |
 | `Find.barHeight` | 32 | the bar's height; the capsule's radius is half of it |
-| `Find.dimAlpha` | 0.35 | the paper laid over the grid outside the matches while find is open |
-| `Find.matchAlpha` | 0.28 | the accent behind every match |
-| `Find.currentMatchAlpha` | 0.7 | the accent behind the current match |
-| `Find.matchRadius` | 3 | a match highlight's corner radius, clamped to half its height |
+| `Find.dimAlpha` | 0.35 | the paper laid over the whole grid while find is open |
+| `Find.matchAlpha` | 0.25 | a match outline's opacity, in the pane controls' rest grey |
+| `Find.currentMatchAlpha` | 0.4 | the current match outline's opacity, in the same grey |
+| `Find.matchRadius` | 5 | a match highlight's corner radius, clamped to half its height |
+| `Find.matchBorderWidth` | 0.5 | a match outline's thickness |
 
 ### First run
 
@@ -1252,11 +1253,14 @@ settles in about 0.4 s; the token is the pace people perceive.
   The bar's leading inset is `Space.l` and its trailing inset `Space.s`; the
   gaps are `Space.m` after the field and after the count.
 - While the bar is open the terminal dims: the grid draws its own paper at
-  `Find.dimAlpha` over everything except the matches, so the content recedes
-  and each match keeps full contrast. Every match gets a rounded rectangle
-  over its cells at `Find.matchRadius` in the accent at `Find.matchAlpha`;
-  the current match uses `Find.currentMatchAlpha`. This is client drawing
-  only: the mirror and the daemon never see it.
+  `Find.dimAlpha` over the whole viewport, matches included, so the content
+  recedes and no cell stays at full contrast. Every match is an outline: a
+  rounded rectangle over its cells at `Find.matchRadius`, stroked at
+  `Find.matchBorderWidth` in `tertiaryLabelColor`, the rest grey of the pane
+  header controls, at `Find.matchAlpha`; the current match uses
+  `Find.currentMatchAlpha` in the same grey. The outline is the one thing
+  left undimmed, so a match reads as a quiet border rather than a bright
+  patch. This is client drawing only: the mirror and the daemon never see it.
 - Return is Next and Shift-Return is Previous, handled before the field editor
   so the terminal never receives the key. Escape closes the bar. A pointer
   click on Previous or Next returns focus to the field, so typing continues.

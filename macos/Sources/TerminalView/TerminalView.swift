@@ -38,12 +38,12 @@ public struct TerminalFindHighlight: Equatable, Sendable {
 /// in; the defaults draw square highlights and no dimming, so a standalone
 /// view and the fixtures keep their plain output.
 public struct TerminalFindStyle: Equatable, Sendable {
-    /// Opacity of the paper laid over the grid outside the matches, so the
-    /// content recedes and the matches read at full contrast.
+    /// Opacity of the paper laid over the whole grid while find is open, so
+    /// the content recedes and each match's outline reads.
     public var dimAlpha: CGFloat
-    /// Accent opacity behind every match.
+    /// Opacity of a match's outline, drawn in the pane controls' rest grey.
     public var matchAlpha: CGFloat
-    /// Accent opacity behind the current match.
+    /// Opacity of the current match's outline, in the same grey.
     public var currentMatchAlpha: CGFloat
     /// The match border's thickness. Matches are stroked, not filled.
     public var borderWidth: CGFloat
@@ -612,8 +612,9 @@ public final class TerminalView: NSView {
         context.saveGState()
         defer { context.restoreGState() }
         if isFindActive, findStyle.dimAlpha > 0 {
-            // One even-odd fill dims the grid and leaves every match at full
-            // contrast, so the highlights read without a second pass.
+            // The paper covers the whole grid, matches included, so no cell
+            // stays at full contrast: a match reads as its outline instead of
+            // as a bright patch cut out of the dim.
             let surface = effectiveSurfaceColor
             let dim = RGBAColor(
                 red: surface.red,
@@ -621,17 +622,11 @@ public final class TerminalView: NSView {
                 blue: surface.blue,
                 alpha: findStyle.dimAlpha
             )
-            let path = CGMutablePath()
-            path.addRect(bounds)
-            for match in painted {
-                path.addPath(findHighlightPath(match.rect))
-            }
-            context.addPath(path)
             context.setFillColor(renderer.cgColor(dim))
-            context.fillPath(using: .evenOdd)
+            context.fill(bounds)
         }
         // A stroked rounded path: the border's corners are round and the
-        // glyphs inside keep their own colour.
+        // glyphs keep their own colour underneath the dim.
         context.setLineWidth(findStyle.borderWidth)
         for match in painted {
             context.addPath(findHighlightPath(match.rect))
@@ -653,22 +648,31 @@ public final class TerminalView: NSView {
         )
     }
 
-    /// Find matches tint the accent so the highlight follows the system
-    /// accent like every other selection colour.
+    /// A match is outlined in the pane header controls' rest grey, so find
+    /// chrome and pane chrome read as one. The current match is a touch
+    /// stronger so the arrows always have a visible target.
     private var findHighlightColor: RGBAColor {
-        labelTint(alpha: findStyle.matchAlpha)
+        controlTint(alpha: findStyle.matchAlpha)
     }
 
     private var currentFindHighlightColor: RGBAColor {
-        labelTint(alpha: findStyle.currentMatchAlpha)
+        controlTint(alpha: findStyle.currentMatchAlpha)
     }
 
-    private func labelTint(alpha: CGFloat) -> RGBAColor {
-        let label = renderer.palette.foreground
+    /// The tertiary label is the grey a pane header control uses at rest. It is
+    /// resolved for the view's appearance, so light, dark and Increase
+    /// Contrast all match the header, and the style's alpha replaces the
+    /// colour's own.
+    private func controlTint(alpha: CGFloat) -> RGBAColor {
+        var resolved = NSColor.tertiaryLabelColor
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            resolved = NSColor.tertiaryLabelColor.usingColorSpace(.sRGB)
+                ?? NSColor.tertiaryLabelColor
+        }
         return RGBAColor(
-            red: label.red,
-            green: label.green,
-            blue: label.blue,
+            red: resolved.redComponent,
+            green: resolved.greenComponent,
+            blue: resolved.blueComponent,
             alpha: alpha
         )
     }
