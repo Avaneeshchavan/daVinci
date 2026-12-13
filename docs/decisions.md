@@ -1030,15 +1030,17 @@ read the files (AGENTS.md rule 7).
 rest, as the owner asked; Increase Contrast still draws the separator edge so
 every field keeps a visible boundary when the system asks for it. The Font style
 pop-up keeps the native bezel-less button on a filled box, inset so its title
-sits 9 pt from the edge. Values use one 8 pt glyph gap and one 13 pt glyph size,
-measured from the 2× target, and the Weight column is exactly its 80 pt box.
+ink sits 9 pt from the leading edge and its chevron ink 8 pt from the trailing
+edge. Values use one 13 pt glyph size and two measured layout gaps, so the ink
+gap is 9 pt after the Font size glyph and 7.5 pt after the Weight and Line
+height glyphs; the Weight column is exactly its 80 pt box.
 
 The stepper was oversized because SwiftUI's environment control size overrides
 the `NSStepper.controlSize` set in `makeNSView`, and the field stretched it to
-the full height. The representable now sets `.mini` on the SwiftUI side,
-re-asserts it in `updateNSView` and answers with its own fitting size, so AppKit
-draws a 21 pt stepper flush inside the field's trailing edge. Nothing is scaled
-or hand-drawn.
+the full height. The representable now sets `.small` on the SwiftUI side,
+re-asserts it in `updateNSView` and gives it AppKit's own fitting frame, so
+AppKit draws the compact system stepper (15 × 22 pt in place) flush inside the
+field's trailing edge. Nothing is scaled or hand-drawn.
 
 The Choose… button and the system font panel are gone. The row is the same
 native menu picker as the cursor rows, fed by `TerminalFontCatalog`: eight

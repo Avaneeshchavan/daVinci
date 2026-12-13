@@ -1034,16 +1034,24 @@ public enum DesignTokens {
         /// `arrow.up.and.down.text.horizontal` 16.5 pt wide, as measured in
         /// the target's 2× crop.
         public static let fieldGlyph: CGFloat = 13
-        /// The field's leading inset, measured at 8.5 pt from the target.
-        public static let fieldLeadingInset: CGFloat = 8.5
-        /// The gap between a field's glyph and its value. The target measures
-        /// 9 pt for size and 7.5 pt for Weight and Line height; one 8 pt
-        /// token serves all three, as the brief permits.
-        public static let fieldGlyphGap: CGFloat = 8
+        /// The field's layout inset. SF Symbols' own side bearing is about
+        /// 1.5 pt, so this renders the glyph ink at the target's 8.5 pt.
+        public static let fieldLeadingInset: CGFloat = 7
+        /// The Font size glyph-to-value gap: the target measures 9 pt of ink,
+        /// and the glyph's trailing bearing adds 2.5 pt to this 6.5 pt layout
+        /// gap.
+        public static let fieldGlyphGap: CGFloat = 6.5
+        /// The Weight and Line height glyph-to-value gap: the target measures
+        /// 7.5 pt of ink, and the glyph's trailing bearing adds 2.5 pt.
+        public static let fieldGlyphGapCompact: CGFloat = 5
         /// The borderless Font style pop-up draws its title about 4 pt from
-        /// its own frame, so 5 pt of padding inside the field yields the
-        /// measured 9 pt title inset (9 − 4).
+        /// its own frame, so 5 pt of leading padding yields the measured 9 pt
+        /// title inset (9 − 4).
         public static let stylePopUpInset: CGFloat = 5
+        /// AppKit insets the pop-up's chevron about 6.5 pt from its own
+        /// trailing edge; 1.5 pt of padding puts its ink 8 pt from the box,
+        /// as measured in the target.
+        public static let stylePopUpTrailingInset: CGFloat = 1.5
         /// The field's edge, drawn only under Increase Contrast; the at-rest
         /// fill has no border.
         public static let fieldBorderWidth: CGFloat = 1

@@ -499,9 +499,11 @@ convention: a 13 pt secondary label above a native control, one shared centre
 line and the system divider between columns. Font style is the borderless
 native pop-up on a filled box; its title sits 9 pt inside the box. Font size,
 Weight and Line height are one 80 pt filled field each, with no border at rest:
-a secondary glyph, the value and, where it steps, a mini stepper flush inside
-the field's trailing edge; the unit sits outside in the secondary label colour.
-Weight is read-only and steps its fill toward the card. Every box is 23 pt tall.
+a secondary glyph, the value and, where it steps, AppKit's small stepper flush
+inside the field's trailing edge; the unit sits outside in the secondary label
+colour. AppKit draws the stepper in a 15 × 22 pt frame there, so its bezel is
+the target's compact 14 × 20 pt rather than the old full-height control. Weight
+is read-only and steps its fill toward the card. Every box is 23 pt tall.
 Increase Contrast draws the separator edge back on the Font style box and the
 three fields. The widths, insets, gaps and glyph sizes are measured from the 2×
 target at the default window size.
@@ -524,10 +526,12 @@ family outside the list as one last item after a divider. Choosing one writes
 | `SettingsTerminal.controlHeight` | 23 | every column box's height, measured at 46 px in the target |
 | `SettingsTerminal.valueFieldWidth` | 80 | one value field, stepper included |
 | `SettingsTerminal.fieldTextWidth` | 24 | the editable value inside the field |
-| `SettingsTerminal.fieldLeadingInset` | 8.5 | a field's leading inset, measured from the target |
-| `SettingsTerminal.fieldGlyphGap` | 8 | the glyph-to-value gap, one token for all three fields |
+| `SettingsTerminal.fieldLeadingInset` | 7 | the layout inset whose ink lands 8.5 pt in, as the target measures |
+| `SettingsTerminal.fieldGlyphGap` | 6.5 | the Font size glyph-to-value layout gap; its ink gap is 9 pt |
+| `SettingsTerminal.fieldGlyphGapCompact` | 5 | the Weight and Line height layout gap; its ink gap is 7.5 pt |
 | `SettingsTerminal.fieldGlyph` | 13 | the glyph size that renders 14 pt and 16.5 pt wide in the target |
-| `SettingsTerminal.stylePopUpInset` | 5 | the pop-up padding that puts its title at 9 pt (9 − 4) |
+| `SettingsTerminal.stylePopUpInset` | 5 | the pop-up leading padding that puts its title at 9 pt (9 − 4) |
+| `SettingsTerminal.stylePopUpTrailingInset` | 1.5 | the trailing padding that puts the chevron ink 8 pt from the box |
 | `SettingsTerminal.fieldBorderWidth` | 1 | the field's Increase Contrast edge; no border at rest |
 | `SettingsTerminal.disabledFieldOpacity` | 0.7 | the read-only Weight field's fill |
 | `SettingsTerminal.previewRadius` | 10 | the preview paper's grouped-card radius |

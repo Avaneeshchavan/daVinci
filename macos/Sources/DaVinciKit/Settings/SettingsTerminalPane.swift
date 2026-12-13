@@ -186,7 +186,7 @@ struct TerminalPane: View {
     /// The four typography columns: a 13 pt secondary label above a native
     /// control, each column on one shared centre line and separated by a
     /// hairline divider. Font style is the borderless pop-up on a filled box;
-    /// each value sits in one filled field with a mini stepper inside and its
+    /// each value sits in one filled field with a small stepper inside and its
     /// unit outside.
     private var terminalColumns: some View {
         HStack(alignment: .top, spacing: DesignTokens.SettingsTerminal.columnGap) {
@@ -197,7 +197,8 @@ struct TerminalPane: View {
                         values: [""] + faces.map(\.label),
                         selection: styleBinding
                     )
-                    .padding(.horizontal, DesignTokens.SettingsTerminal.stylePopUpInset)
+                    .padding(.leading, DesignTokens.SettingsTerminal.stylePopUpInset)
+                    .padding(.trailing, DesignTokens.SettingsTerminal.stylePopUpTrailingInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(
                         RoundedRectangle(
@@ -240,8 +241,11 @@ struct TerminalPane: View {
                                     range: 8...72,
                                     step: 1
                                 )
-                                .controlSize(.mini)
-                                .fixedSize()
+                                .controlSize(.small)
+                                .frame(
+                                    width: TerminalMiniStepper.fittedSize.width,
+                                    height: TerminalMiniStepper.fittedSize.height
+                                )
                             }
                         }
                         .frame(
@@ -257,7 +261,11 @@ struct TerminalPane: View {
                 columnDivider
             }
             column("Weight", width: DesignTokens.SettingsTerminal.weightWidth) {
-                TerminalValueField(glyph: "line.3.horizontal", dimmed: true) {
+                TerminalValueField(
+                    glyph: "line.3.horizontal",
+                    dimmed: true,
+                    glyphGap: DesignTokens.SettingsTerminal.fieldGlyphGapCompact
+                ) {
                     Text("\(currentWeight)")
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -276,7 +284,10 @@ struct TerminalPane: View {
             if showsLineHeight {
                 column("Line height", width: DesignTokens.SettingsTerminal.lineHeightWidth) {
                     HStack(spacing: DesignTokens.Space.s) {
-                        TerminalValueField(glyph: "arrow.up.and.down.text.horizontal") {
+                        TerminalValueField(
+                            glyph: "arrow.up.and.down.text.horizontal",
+                            glyphGap: DesignTokens.SettingsTerminal.fieldGlyphGapCompact
+                        ) {
                             HStack(spacing: 0) {
                                 TextField("", value: lineHeightBinding, format: .number)
                                     .labelsHidden()
@@ -290,8 +301,11 @@ struct TerminalPane: View {
                                     range: TerminalLineHeight.minimumPercent...TerminalLineHeight.maximumPercent,
                                     step: 1
                                 )
-                                .controlSize(.mini)
-                                .fixedSize()
+                                .controlSize(.small)
+                                .frame(
+                                    width: TerminalMiniStepper.fittedSize.width,
+                                    height: TerminalMiniStepper.fittedSize.height
+                                )
                             }
                         }
                         .frame(
@@ -684,19 +698,20 @@ private struct CursorPreview: View {
 }
 
 /// One filled value field: a leading glyph, the value content and, when the
-/// value steps, a mini stepper flush inside the field's trailing edge. The
+/// value steps, a small stepper flush inside the field's trailing edge. The
 /// system draws the stepper; only the field's fill is laid out here. There is
 /// no at-rest border, so the glyph and stepper share one 23 pt box on every
 /// column; Increase Contrast draws the separator edge back.
 private struct TerminalValueField<Content: View>: View {
     let glyph: String
     var dimmed = false
+    var glyphGap: CGFloat = DesignTokens.SettingsTerminal.fieldGlyphGap
     @ViewBuilder var content: Content
     @Environment(\.settingsSurface) private var surface
     @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(spacing: DesignTokens.SettingsTerminal.fieldGlyphGap) {
+        HStack(spacing: glyphGap) {
             Image(systemName: glyph)
                 .font(.system(size: DesignTokens.SettingsTerminal.fieldGlyph))
                 .foregroundStyle(.secondary)
@@ -730,15 +745,27 @@ private struct TerminalValueField<Content: View>: View {
     }
 }
 
-/// The small stepper inside a value field: AppKit's mini `NSStepper`, so the
-/// arrows are the system's own and the control fits the 23 pt field. SwiftUI
-/// propagates its environment control size to a hosted AppKit control, so the
-/// representable sets `.mini` on the SwiftUI side too and re-asserts it; the
-/// view keeps its own fitting size, never the field's height.
+/// The small stepper inside a value field: AppKit's small `NSStepper`, so the
+/// arrows are the system's own and the bezel stays inside the 23 pt field.
+/// SwiftUI propagates its environment control size to a hosted AppKit control,
+/// so the representable sets `.small` on the SwiftUI side too and re-asserts
+/// it; the caller gives it AppKit's own fitting frame, never the field's
+/// height.
 private struct TerminalMiniStepper: NSViewRepresentable {
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
+
+    /// AppKit's own fitting frame for a small `NSStepper`. The view reports no
+    /// intrinsic size and SwiftUI ignores the representable's ideal size in
+    /// this row, so the caller frames it with this measured size; AppKit stays
+    /// in charge of both the bezel and its size.
+    @MainActor static let fittedSize: CGSize = {
+        let probe = NSStepper()
+        probe.controlSize = .small
+        probe.sizeToFit()
+        return probe.frame.size
+    }()
 
     func makeCoordinator() -> Coordinator {
         Coordinator(value: $value)
@@ -751,7 +778,8 @@ private struct TerminalMiniStepper: NSViewRepresentable {
         stepper.increment = step
         stepper.valueWraps = false
         stepper.autorepeat = true
-        stepper.controlSize = .mini
+        stepper.controlSize = .small
+        stepper.sizeToFit()
         stepper.target = context.coordinator
         stepper.action = #selector(Coordinator.changed(_:))
         stepper.setContentHuggingPriority(.required, for: .horizontal)
@@ -759,8 +787,8 @@ private struct TerminalMiniStepper: NSViewRepresentable {
     }
 
     func updateNSView(_ stepper: NSStepper, context: Context) {
-        if stepper.controlSize != .mini {
-            stepper.controlSize = .mini
+        if stepper.controlSize != .small {
+            stepper.controlSize = .small
         }
         if stepper.doubleValue != value {
             stepper.doubleValue = value
@@ -768,8 +796,12 @@ private struct TerminalMiniStepper: NSViewRepresentable {
         context.coordinator.value = $value
     }
 
-    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSStepper, context: Context) -> CGSize? {
-        nsView.fittingSize
+    func sizeThatFits(
+        _ proposal: ProposedViewSize,
+        nsView: NSStepper,
+        context: Context
+    ) -> CGSize? {
+        Self.fittedSize
     }
 
     @MainActor

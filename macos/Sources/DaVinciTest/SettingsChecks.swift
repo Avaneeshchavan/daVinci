@@ -741,14 +741,23 @@ enum SettingsChecks {
             encoding: .utf8
         )) ?? ""
         let contrastEdges = pane.components(separatedBy: "if contrast == .increased").count - 1
-        let miniSizes = pane.components(separatedBy: ".controlSize(.mini)").count - 1
+        let smallSizes = pane.components(separatedBy: ".controlSize(.small)").count - 1
         check(
             "settings terminal: fields draw their edge only under Increase Contrast",
             contrastEdges == 2
         )
         check(
-            "settings terminal: the steppers set a mini control size on the SwiftUI side",
-            miniSizes >= 2 && pane.contains("stepper.controlSize = .mini")
+            "settings terminal: the steppers set a compact control size on the SwiftUI side",
+            smallSizes >= 2 && pane.contains("stepper.controlSize = .small")
+        )
+        let fittedFrames = pane
+            .components(separatedBy: "TerminalMiniStepper.fittedSize.width").count - 1
+        let compactGaps = pane
+            .components(separatedBy: "DesignTokens.SettingsTerminal.fieldGlyphGapCompact")
+            .count - 1
+        check(
+            "settings terminal: each stepper takes AppKit's fitting frame and the tight gaps stay measured",
+            fittedFrames >= 2 && compactGaps >= 2
         )
         check(
             "settings terminal: the font panel and Choose button are gone",
