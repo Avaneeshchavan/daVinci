@@ -764,6 +764,44 @@ public enum DesignTokens {
         }
     }
 
+    // MARK: Settings — Terminal
+
+    /// The Terminal pane's measured layout. The four typography columns are
+    /// the macOS System Settings grouped-form convention: a label above a
+    /// native control, each column separated by the system divider. The widths
+    /// are measured from the 2× target at the default window size.
+    public enum SettingsTerminal {
+        /// The space either side of a column divider, and between the label
+        /// and its control.
+        public static let columnGap: CGFloat = 12
+        public static let columnLabelGap: CGFloat = 6
+        public static let styleWidth: CGFloat = 180
+        public static let sizeWidth: CGFloat = 118
+        public static let weightWidth: CGFloat = 104
+        public static let lineHeightWidth: CGFloat = 132
+        /// The stepper field's text width, before its trailing unit.
+        public static let valueFieldWidth: CGFloat = 42
+        /// The preview paper inside the typography card: the native grouped
+        /// card radius, a separator border and the card's own inset.
+        public static let previewRadius: CGFloat = 10
+        public static let previewBorder: CGFloat = 1
+        public static let previewInset: CGFloat = 10
+        public static let previewPadding: CGFloat = 12
+        /// The extra leading a positive line-height setting adds between the
+        /// preview's three lines, as a share of the font size.
+        public static let previewLineHeightShare: CGFloat = 0.2
+        /// The cursor preview's one line, and its drawing sizes.
+        public static let cursorBarWidth: CGFloat = 2
+        public static let cursorUnderlineHeight: CGFloat = 2
+        public static let cursorPreviewPadding: CGFloat = 12
+        /// How long the preview's cursor holds one phase, in seconds. The
+        /// speeds match `TerminalCursorBlinkTiming`; the preview is chrome, so
+        /// it reads the terminal's own tokens instead of inventing new ones.
+        public static func blinkPeriod(_ speed: TerminalCursorBlinkSpeed) -> TimeInterval {
+            speed.periods.on
+        }
+    }
+
     // MARK: Helpers
 
     /// One hairline around a pane card, in the system separator colour. It

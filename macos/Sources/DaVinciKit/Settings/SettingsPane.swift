@@ -111,8 +111,10 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         ]
         case .themes: [.appearance]
         case .terminal: [
-            .fontFamily, .fontSize, .copyOnSelect, .saveHistory,
-            .cursorColor, .cursorBlink, .hidePointerWhileTyping,
+            .fontFamily, .fontStyle, .fontSize, .fontLineHeight,
+            .copyOnSelect, .saveHistory, .cursorColor, .cursorStyle,
+            .cursorBlink, .cursorForceStyle, .minimumContrast, .displayP3,
+            .hidePointerWhileTyping,
         ]
         case .shortcuts, .notifications, .machines: []
         case .developer: [.developerMode]
@@ -138,7 +140,10 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .general: ["version", "update", "check", "launch", "window", "start"]
         case .interface: ["window", "restore", "position", "size"]
         case .themes: ["theme", "palette", "colors", "colours", "light", "dark"]
-        case .terminal: ["family", "size", "monospaced", "text", "selection", "history", "scrollback"]
+        case .terminal: [
+            "family", "size", "line", "height", "monospaced", "weight", "text",
+            "cursor", "selection", "history", "scrollback", "contrast", "display", "p3",
+        ]
         case .shortcuts:
             ["keyboard", "keys", "binding", "chord", "record"]
                 + ShortcutAction.allCases.map(\.title)
@@ -168,11 +173,17 @@ enum SettingsControl: String, CaseIterable, Sendable {
     case paneMaterial
     case paneHeaderControls
     case fontFamily
+    case fontStyle
     case fontSize
+    case fontLineHeight
     case copyOnSelect
     case saveHistory
     case cursorColor
+    case cursorStyle
     case cursorBlink
+    case cursorForceStyle
+    case minimumContrast
+    case displayP3
     case hidePointerWhileTyping
     case showWindowOnLaunch
     case developerMode
@@ -184,12 +195,18 @@ enum SettingsControl: String, CaseIterable, Sendable {
         case .dimInactivePanes: ["dim", "inactive", "focus", "unfocused", "panes"]
         case .paneMaterial: ["material", "glass", "paper", "translucent", "transparent", "panes"]
         case .paneHeaderControls: ["header", "controls", "hover", "focused", "always", "panes"]
-        case .fontFamily: ["font", "family", "face", "monospaced"]
+        case .fontFamily: ["font", "family", "choose", "monospaced"]
+        case .fontStyle: ["font", "style", "face", "weight", "regular", "bold"]
         case .fontSize: ["font", "size", "points", "text"]
+        case .fontLineHeight: ["line", "height", "spacing", "leading", "rows"]
         case .copyOnSelect: ["copy", "selection", "clipboard"]
         case .saveHistory: ["save", "history", "scrollback", "restore"]
         case .cursorColor: ["cursor", "colour", "color", "accent", "text"]
-        case .cursorBlink: ["cursor", "blink", "animation"]
+        case .cursorStyle: ["cursor", "style", "shape", "block", "bar", "underline"]
+        case .cursorBlink: ["cursor", "blink", "animation", "speed", "slow", "fast"]
+        case .cursorForceStyle: ["cursor", "force", "style", "shape", "program"]
+        case .minimumContrast: ["contrast", "readability", "text", "colours", "colors"]
+        case .displayP3: ["display", "p3", "colour", "color", "gamut", "wide"]
         case .hidePointerWhileTyping: ["pointer", "mouse", "cursor", "typing", "hide"]
         case .showWindowOnLaunch: ["launch", "startup", "window", "show"]
         case .developerMode: ["developer", "debug", "diagnostics"]

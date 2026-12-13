@@ -16,6 +16,7 @@ enum SettingsChecks {
         selectionColorChecks(check)
         sourceChecks(check)
         terminalCatalogChecks(check)
+        terminalSettingsChecks(check)
         paneMaterialChecks(check)
         shortcutDisplayChecks(check)
         roundTripChecks(check)
@@ -561,6 +562,100 @@ enum SettingsChecks {
             "settings terminal: the installed picker starts with SF Mono and lists a family",
             installed.first == TerminalFontCatalog.system && installed.count > 1
         )
+    }
+
+    /// The Terminal pane's new settings: every key parses, the old blink
+    /// boolean still loads, and each control writes the key it shows.
+    private static func terminalSettingsChecks(_ check: (String, Bool) -> Void) {
+        let text = """
+        terminal.font.style = "Menlo-Regular"
+        terminal.font.lineHeight = 25
+        terminal.cursor.style = "bar"
+        terminal.cursor.blink = "slow"
+        terminal.cursor.forceStyle = true
+        terminal.colors.minimumContrast = true
+        terminal.colors.displayP3 = true
+
+        """
+        let parsed = try? ConfigLoader.parse(Data(text.utf8))
+        check(
+            "settings terminal: every new key parses",
+            parsed?.terminalFontStyle == "Menlo-Regular"
+                && parsed?.terminalFontLineHeight == 25
+                && parsed?.cursorStyle == .bar
+                && parsed?.cursorBlinkSpeed == .slow
+                && parsed?.cursorForceStyle == true
+                && parsed?.minimumTextContrast == true
+                && parsed?.displayP3 == true
+        )
+
+        let oldBlink = try? ConfigLoader.parse(Data("terminal.cursor.blink = false\n".utf8))
+        let oldTrue = try? ConfigLoader.parse(Data("terminal.cursor.blink = true\n".utf8))
+        check(
+            "settings terminal: the old blink boolean still loads",
+            oldBlink?.cursorBlinkSpeed == .off
+                && oldTrue?.cursorBlinkSpeed == .normal
+                && AppConfig.default.cursorBlinkSpeed == .normal
+                && AppConfig.default.cursorStyle == .block
+                && AppConfig.default.terminalFontLineHeight == 0
+                && AppConfig.default.terminalFontStyle.isEmpty
+        )
+
+        check(
+            "settings terminal: invalid values are rejected",
+            (try? ConfigLoader.parse(Data("terminal.cursor.style = \"wave\"\n".utf8))) == nil
+                && (try? ConfigLoader.parse(Data("terminal.cursor.blink = \"medium\"\n".utf8))) == nil
+                && (try? ConfigLoader.parse(Data("terminal.font.lineHeight = 101\n".utf8))) == nil
+        )
+
+        withTemporaryConfig { url in
+            _ = ConfigWriter.write([], to: url)
+            let model = SettingsModel(url: url, config: .default)
+            model.fontStyle = "Menlo-Regular"
+            model.commitFontStyle()
+            _ = waitUntil(2) { !model.isSaving }
+            model.fontLineHeight = 20
+            model.commitFontLineHeight()
+            _ = waitUntil(2) { !model.isSaving }
+            model.cursorStyle = .underline
+            model.commitCursorStyle()
+            _ = waitUntil(2) { !model.isSaving }
+            model.cursorBlinkSpeed = .fast
+            model.commitCursorBlinkSpeed()
+            _ = waitUntil(2) { !model.isSaving }
+            model.cursorForceStyle = true
+            model.commit(.forceCursorStyle)
+            _ = waitUntil(2) { !model.isSaving }
+            model.minimumContrast = true
+            model.commit(.minimumContrast)
+            _ = waitUntil(2) { !model.isSaving }
+            model.displayP3 = true
+            model.commit(.displayP3)
+            _ = waitUntil(2) { !model.isSaving }
+
+            if let data = try? Data(contentsOf: url),
+               let final = try? ConfigLoader.parse(data) {
+                check(
+                    "settings terminal: the controls write their keys",
+                    final.terminalFontStyle == "Menlo-Regular"
+                        && final.terminalFontLineHeight == 20
+                        && final.cursorStyle == .underline
+                        && final.cursorBlinkSpeed == .fast
+                        && final.cursorForceStyle
+                        && final.minimumTextContrast
+                        && final.displayP3
+                )
+            } else {
+                check("settings terminal: the controls write their keys", false)
+            }
+
+            model.fontLineHeight = 400
+            model.commitFontLineHeight()
+            check(
+                "settings terminal: an out-of-range line height is reverted",
+                model.saveError != nil && model.fontLineHeight == 20
+            )
+        }
     }
 
     private static func paneMaterialChecks(_ check: (String, Bool) -> Void) {

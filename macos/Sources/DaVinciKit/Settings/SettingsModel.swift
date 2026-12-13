@@ -31,6 +31,8 @@ public final class SettingsModel: ObservableObject {
     @Published public var fontFamily: String
     @Published public var fontSize: Double
     @Published public var fontWeight: TerminalFontWeight
+    @Published public var fontStyle: String
+    @Published public var fontLineHeight: Double
     @Published public var appearance: AppearanceMode
     @Published public var restoreWindowFrames: Bool
     @Published public var historySave: Bool
@@ -40,7 +42,11 @@ public final class SettingsModel: ObservableObject {
     @Published public var paneMaterial: PaneMaterial
     @Published public var paneHeaderControls: PaneHeaderControls
     @Published public var cursorColor: CursorColorMode
-    @Published public var cursorBlink: Bool
+    @Published public var cursorStyle: TerminalCursorStyle
+    @Published public var cursorBlinkSpeed: TerminalCursorBlinkSpeed
+    @Published public var cursorForceStyle: Bool
+    @Published public var minimumContrast: Bool
+    @Published public var displayP3: Bool
     @Published public var hideMouseWhileTyping: Bool
     @Published public var developerMode: Bool
     @Published public var shortcutText: [ShortcutAction: String]
@@ -55,6 +61,12 @@ public final class SettingsModel: ObservableObject {
     /// stay in `config.shortcuts`; this file holds only what `config.toml`
     /// cannot express.
     public let shortcutPreferences: ShortcutPreferencesStore?
+
+    /// The old boolean spelling; the form edits the speed.
+    public var cursorBlink: Bool {
+        get { cursorBlinkSpeed != .off }
+        set { cursorBlinkSpeed = newValue ? .normal : .off }
+    }
 
     public var fileURL: URL { url }
 
@@ -77,6 +89,8 @@ public final class SettingsModel: ObservableObject {
         self.fontFamily = config.terminalFontFamily
         self.fontSize = config.terminalFontSize
         self.fontWeight = config.terminalFontWeight
+        self.fontStyle = config.terminalFontStyle
+        self.fontLineHeight = config.terminalFontLineHeight
         self.appearance = config.appearance
         self.restoreWindowFrames = config.restoreWindowFrames
         self.historySave = config.historySave
@@ -86,7 +100,11 @@ public final class SettingsModel: ObservableObject {
         self.paneMaterial = config.paneMaterial
         self.paneHeaderControls = config.paneHeaderControls
         self.cursorColor = config.cursorColor
-        self.cursorBlink = config.cursorBlink
+        self.cursorStyle = config.cursorStyle
+        self.cursorBlinkSpeed = config.cursorBlinkSpeed
+        self.cursorForceStyle = config.cursorForceStyle
+        self.minimumContrast = config.minimumTextContrast
+        self.displayP3 = config.displayP3
         self.hideMouseWhileTyping = config.hideMouseWhileTyping
         self.developerMode = config.developerMode
         self.shortcutText = Self.texts(for: config.shortcuts)
@@ -103,18 +121,27 @@ public final class SettingsModel: ObservableObject {
         if fontFamily == previous.terminalFontFamily { fontFamily = next.terminalFontFamily }
         if fontSize == previous.terminalFontSize { fontSize = next.terminalFontSize }
         if fontWeight == previous.terminalFontWeight { fontWeight = next.terminalFontWeight }
+        if fontStyle == previous.terminalFontStyle { fontStyle = next.terminalFontStyle }
+        if fontLineHeight == previous.terminalFontLineHeight {
+            fontLineHeight = next.terminalFontLineHeight
+        }
         if appearance == previous.appearance { appearance = next.appearance }
         if restoreWindowFrames == previous.restoreWindowFrames {
             restoreWindowFrames = next.restoreWindowFrames
         }
         if historySave == previous.historySave { historySave = next.historySave }
         if cursorColor == previous.cursorColor { cursorColor = next.cursorColor }
+        if cursorStyle == previous.cursorStyle { cursorStyle = next.cursorStyle }
         if paneMaterial == previous.paneMaterial { paneMaterial = next.paneMaterial }
         if paneHeaderControls == previous.paneHeaderControls {
             paneHeaderControls = next.paneHeaderControls
         }
-        for flag in BoolSetting.allCases where self[keyPath: flag.model] == previous[keyPath: flag.config] {
+        for flag in BoolSetting.allCases
+        where flag != .cursorBlink && self[keyPath: flag.model] == previous[keyPath: flag.config] {
             self[keyPath: flag.model] = next[keyPath: flag.config]
+        }
+        if cursorBlinkSpeed == previous.cursorBlinkSpeed {
+            cursorBlinkSpeed = next.cursorBlinkSpeed
         }
 
         let oldTexts = Self.texts(for: previous.shortcuts)
@@ -170,6 +197,38 @@ public final class SettingsModel: ObservableObject {
         save([.string("terminal.font.weight", weight.rawValue)], updated: updated)
     }
 
+    public func commitFontStyle() {
+        let style = fontStyle
+        guard style.utf8.count <= ConfigLoader.maxFontFamilyBytes,
+              !style.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F })
+        else {
+            saveError =
+                "terminal.font.style must be at most "
+                + "\(ConfigLoader.maxFontFamilyBytes) bytes with no control characters"
+            fontStyle = lastSaved.terminalFontStyle
+            return
+        }
+        guard style != lastSaved.terminalFontStyle else { return }
+        var updated = lastSaved
+        updated.terminalFontStyle = style
+        save([.string("terminal.font.style", style)], updated: updated)
+    }
+
+    public func commitFontLineHeight() {
+        let percent = fontLineHeight
+        guard percent.isFinite,
+              (Double(TerminalLineHeight.minimumPercent)...Double(TerminalLineHeight.maximumPercent)).contains(percent)
+        else {
+            saveError = "terminal.font.lineHeight must be a number from -20 through 100"
+            fontLineHeight = lastSaved.terminalFontLineHeight
+            return
+        }
+        guard percent != lastSaved.terminalFontLineHeight else { return }
+        var updated = lastSaved
+        updated.terminalFontLineHeight = percent
+        save([.number("terminal.font.lineHeight", percent)], updated: updated)
+    }
+
     public func commitAppearance() {
         let mode = appearance
         guard mode != lastSaved.appearance else { return }
@@ -216,6 +275,22 @@ public final class SettingsModel: ObservableObject {
         var updated = lastSaved
         updated.cursorColor = mode
         save([.string("terminal.cursor.color", mode.rawValue)], updated: updated)
+    }
+
+    public func commitCursorStyle() {
+        let style = cursorStyle
+        guard style != lastSaved.cursorStyle else { return }
+        var updated = lastSaved
+        updated.cursorStyle = style
+        save([.string("terminal.cursor.style", style.rawValue)], updated: updated)
+    }
+
+    public func commitCursorBlinkSpeed() {
+        let speed = cursorBlinkSpeed
+        guard speed != lastSaved.cursorBlinkSpeed else { return }
+        var updated = lastSaved
+        updated.cursorBlinkSpeed = speed
+        save([.string("terminal.cursor.blink", speed.rawValue)], updated: updated)
     }
 
     /// Saves one of the plain on/off settings that need no validation.
@@ -385,15 +460,19 @@ public final class SettingsModel: ObservableObject {
                     self.fontFamily = previous.terminalFontFamily
                     self.fontSize = previous.terminalFontSize
                     self.fontWeight = previous.terminalFontWeight
+                    self.fontStyle = previous.terminalFontStyle
+                    self.fontLineHeight = previous.terminalFontLineHeight
                     self.appearance = previous.appearance
                     self.restoreWindowFrames = previous.restoreWindowFrames
                     self.historySave = previous.historySave
                     self.cursorColor = previous.cursorColor
+                    self.cursorStyle = previous.cursorStyle
                     self.paneMaterial = previous.paneMaterial
                     self.paneHeaderControls = previous.paneHeaderControls
                     for flag in BoolSetting.allCases {
                         self[keyPath: flag.model] = previous[keyPath: flag.config]
                     }
+                    self.cursorBlinkSpeed = previous.cursorBlinkSpeed
                     self.shortcutText = Self.texts(for: previous.shortcuts)
                 }
             }
@@ -429,6 +508,9 @@ public enum BoolSetting: CaseIterable, Sendable {
     case copyOnSelect
     case paneDimInactive
     case cursorBlink
+    case forceCursorStyle
+    case minimumContrast
+    case displayP3
     case hideMouseWhileTyping
     case developerMode
 
@@ -438,6 +520,9 @@ public enum BoolSetting: CaseIterable, Sendable {
         case .copyOnSelect: "terminal.copyOnSelect"
         case .paneDimInactive: "pane.dimInactive"
         case .cursorBlink: "terminal.cursor.blink"
+        case .forceCursorStyle: "terminal.cursor.forceStyle"
+        case .minimumContrast: "terminal.colors.minimumContrast"
+        case .displayP3: "terminal.colors.displayP3"
         case .hideMouseWhileTyping: "terminal.mouse.hideWhileTyping"
         case .developerMode: "developer.mode"
         }
@@ -450,6 +535,9 @@ public enum BoolSetting: CaseIterable, Sendable {
         case .copyOnSelect: \.copyOnSelect
         case .paneDimInactive: \.paneDimInactive
         case .cursorBlink: \.cursorBlink
+        case .forceCursorStyle: \.cursorForceStyle
+        case .minimumContrast: \.minimumContrast
+        case .displayP3: \.displayP3
         case .hideMouseWhileTyping: \.hideMouseWhileTyping
         case .developerMode: \.developerMode
         }
@@ -461,6 +549,9 @@ public enum BoolSetting: CaseIterable, Sendable {
         case .copyOnSelect: \.copyOnSelect
         case .paneDimInactive: \.paneDimInactive
         case .cursorBlink: \.cursorBlink
+        case .forceCursorStyle: \.cursorForceStyle
+        case .minimumContrast: \.minimumTextContrast
+        case .displayP3: \.displayP3
         case .hideMouseWhileTyping: \.hideMouseWhileTyping
         case .developerMode: \.developerMode
         }
