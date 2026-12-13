@@ -139,6 +139,26 @@ extension SettingsSection where Accessory == EmptyView {
     }
 }
 
+/// A section that carries a field above the first card and a note below it.
+/// It is a `Section` with an empty body, so the grouped form draws no card
+/// around the field: the native search field sits on the content background
+/// as the measured page shows, while the footer keeps the section's note style.
+struct SettingsFieldSection<Field: View, Footer: View>: View {
+    @ViewBuilder var field: Field
+    @ViewBuilder var footer: Footer
+
+    var body: some View {
+        Section {
+            EmptyView()
+        } header: {
+            field
+                .textCase(nil)
+        } footer: {
+            footer
+        }
+    }
+}
+
 /// The `info.circle` help button. It opens one native popover with a
 /// sentence, the same control the native Settings uses for an explanation
 /// that would crowd the row.
@@ -185,27 +205,60 @@ struct SettingsInfoButton<Content: View>: View {
     }
 }
 
-/// The native grouped-form pressed highlight: only while the row is pressed,
-/// in the quiet selection tone and a continuous rounded shape. A grouped form
-/// has no hover fill, so the row draws nothing at rest.
-private struct SettingsRowButtonStyle: ButtonStyle {
-    @Environment(\.settingsSurface) private var surface
-
+/// The pressed fill for the chevron button. Hover is drawn by the button's
+/// own label; press adds one stronger step, both circular.
+private struct SettingsChevronPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .background {
-                RoundedRectangle(
-                    cornerRadius: DesignTokens.Radius.control,
-                    style: .continuous
-                )
-                .fill(configuration.isPressed ? surface.selection : Color.clear)
+                Circle()
+                    .fill(
+                        configuration.isPressed
+                            ? Color(nsColor: DesignTokens.Settings.chevronPressed)
+                            : Color.clear
+                    )
             }
-            .contentShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.control))
     }
 }
 
-/// A row that pushes a sub-page inside the detail column. Back and Forward
-/// include the sub-page, and the toolbar title follows it.
+/// The only interactive part of a navigation row: a circular chevron button.
+/// The title, detail and leading icon are plain content, so neither the row
+/// nor its label reacts to the pointer. The button is focusable, Space and
+/// Return activate it, and VoiceOver reads it as "Open <title>".
+struct SettingsChevronButton: View {
+    let title: String
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.right")
+                .font(.system(size: DesignTokens.Settings.chevronGlyph))
+                .foregroundStyle(.secondary)
+                .frame(
+                    width: DesignTokens.Settings.chevronTarget,
+                    height: DesignTokens.Settings.chevronTarget
+                )
+                .background {
+                    Circle()
+                        .fill(
+                            hovering
+                                ? Color(nsColor: DesignTokens.Settings.chevronHover)
+                                : Color.clear
+                        )
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(SettingsChevronPressStyle())
+        .onHover { hovering = $0 }
+        .accessibilityLabel("Open \(title)")
+        .help("Open \(title)")
+    }
+}
+
+/// A row that pushes a sub-page inside the detail column. Only the trailing
+/// chevron is a button; Back and Forward include the sub-page, and the
+/// toolbar title follows it.
 struct SettingsNavigationRow<Destination: View>: View {
     let title: String
     var detail: String?
@@ -229,38 +282,30 @@ struct SettingsNavigationRow<Destination: View>: View {
     }
 
     var body: some View {
-        Button {
-            push(
-                SettingsSubpage(
-                    id: title,
-                    title: title,
-                    content: AnyView(destination)
-                )
-            )
-        } label: {
-            HStack(spacing: DesignTokens.Space.m) {
-                if let leading {
-                    leading
-                        .accessibilityHidden(true)
-                } else if let icon {
-                    Image(systemName: icon)
-                        .font(.system(size: DesignTokens.Icon.settingsTile))
-                        .foregroundStyle(.secondary)
-                        .frame(width: DesignTokens.Settings.helpSymbol)
-                        .accessibilityHidden(true)
-                }
-                SettingsRowLabel(title, detail: detail)
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
+        HStack(spacing: DesignTokens.Space.m) {
+            if let leading {
+                leading
+                    .accessibilityHidden(true)
+            } else if let icon {
+                Image(systemName: icon)
                     .font(.system(size: DesignTokens.Icon.settingsTile))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
+                    .frame(width: DesignTokens.Settings.helpSymbol)
                     .accessibilityHidden(true)
             }
-            .contentShape(Rectangle())
+            SettingsRowLabel(title, detail: detail)
+            Spacer(minLength: 0)
+            SettingsChevronButton(title: title) {
+                push(
+                    SettingsSubpage(
+                        id: title,
+                        title: title,
+                        content: AnyView(destination)
+                    )
+                )
+            }
         }
-        .buttonStyle(SettingsRowButtonStyle())
         .accessibilityValue(detail ?? "")
-        .accessibilityHint("Opens \(title)")
         .settingsRowChrome(twoLine: detail != nil)
     }
 }
