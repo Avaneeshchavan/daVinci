@@ -961,6 +961,21 @@ catalogue because the pane it opened no longer exists.
   effective palette. Colors and Cursor keep only controls backed by real keys;
   there is no advanced-font sub-page because the app has no font-feature
   settings to put in one.
+## D62 — JetBrains Mono ships in the app bundle
+
+**Accepted.** The terminal font menu offers JetBrains Mono, and macOS does not
+ship it, so four static faces (Regular, Bold, Italic, Bold Italic; about 1.1 MB)
+are bundled in `Contents/Resources/Fonts` with the SIL Open Font License 1.1
+text beside them. The OFL allows redistribution when the license accompanies the
+fonts, and `THIRD_PARTY_NOTICES.md` records the 2.304 release and its archive
+SHA-256.
+
+`Info.plist` sets `ATSApplicationFontsPath` to `Fonts`, so macOS activates the
+faces for the app's own process at launch. There is no system-wide install and
+no registration code. `scripts/bundle` copies the files before signing, in both
+profiles, and fails if one is missing. The daemon links nothing new and does not
+read the files (AGENTS.md rule 7).
+
 ## D57 — Settings panes: one small control, two-line paths and a live Developer menu
 
 **Accepted.** The General, Server, Remote Hosts, Notifications and Developer
