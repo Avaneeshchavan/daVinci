@@ -1,15 +1,18 @@
 import AppKit
 import SwiftUI
 
-/// The six-corner toast position control. It is a 112 × 64 pt mini screen:
-/// two rows of three 30 × 16 pt capsules that fill it evenly, the selected one
-/// filled a step lighter with a larger checkmark. Clicking a capsule chooses
-/// that corner; the arrow keys move the choice, Space keeps it, and VoiceOver
-/// reads each label.
+/// The six-corner toast position control, drawn the way macOS illustrates a
+/// placement: a 112 × 64 pt mini window with three muted traffic-light dots
+/// and two rows of three toast-shaped capsules. The selected capsule is the
+/// solid label colour with an inverse checkmark, the macOS thumbnail
+/// convention. Clicking a capsule chooses that corner; the arrow keys move the
+/// choice, Space keeps it, and VoiceOver reads each position.
 struct SettingsToastPositionPicker: View {
     @Binding var selection: ToastPosition
     @Environment(\.settingsSurface) private var surface
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @FocusState private var isFocused: Bool
+    @State private var hovered: ToastPosition?
 
     private let rows: [[ToastPosition]] = [
         [.topLeading, .top, .topTrailing],
@@ -26,7 +29,9 @@ struct SettingsToastPositionPicker: View {
                 }
             }
         }
-        .padding(DesignTokens.SettingsNotifications.positionInset)
+        .padding(.horizontal, DesignTokens.SettingsNotifications.positionInset)
+        .padding(.top, DesignTokens.SettingsNotifications.positionTopInset)
+        .padding(.bottom, DesignTokens.SettingsNotifications.positionInset)
         .frame(
             width: DesignTokens.SettingsNotifications.positionWidth,
             height: DesignTokens.SettingsNotifications.positionHeight
@@ -38,53 +43,94 @@ struct SettingsToastPositionPicker: View {
             )
             .fill(surface.field)
         )
+        .overlay(alignment: .topLeading) {
+            trafficLights
+                .padding(DesignTokens.SettingsNotifications.positionDotInset)
+        }
+        .overlay {
+            RoundedRectangle(
+                cornerRadius: DesignTokens.SettingsNotifications.positionRadius,
+                style: .continuous
+            )
+            .strokeBorder(
+                Color(nsColor: .separatorColor),
+                lineWidth: DesignTokens.SettingsNotifications.positionBorderWidth
+            )
+        }
         .contentShape(Rectangle())
         .focusable()
         .focused($isFocused)
         .onMoveCommand(perform: move)
         .onKeyPress(.space) { .handled }
         .onTapGesture { isFocused = true }
+        .animation(selectionAnimation, value: selection)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Toast position")
-        .accessibilityValue(selection.title)
         .accessibilityHint("Use the arrow keys to choose a corner.")
+    }
+
+    private var trafficLights: some View {
+        HStack(spacing: DesignTokens.SettingsNotifications.positionDotGap) {
+            dot(.systemRed)
+            dot(.systemYellow)
+            dot(.systemGreen)
+        }
+        .accessibilityHidden(true)
+    }
+
+    private func dot(_ color: NSColor) -> some View {
+        Circle()
+            .fill(Color(nsColor: color).opacity(DesignTokens.SettingsNotifications.positionDotOpacity))
+            .frame(
+                width: DesignTokens.SettingsNotifications.positionDot,
+                height: DesignTokens.SettingsNotifications.positionDot
+            )
     }
 
     private func slot(_ position: ToastPosition) -> some View {
         let selected = selection == position
-        return Capsule()
-            .fill(
-                Color(
-                    nsColor: selected
-                        ? .tertiarySystemFill
-                        : .quaternarySystemFill
+        let highlighted = hovered == position
+        return Button {
+            selection = position
+            isFocused = true
+        } label: {
+            Capsule()
+                .fill(
+                    Color(
+                        nsColor: selected
+                            ? .labelColor
+                            : (highlighted ? .secondarySystemFill : .tertiarySystemFill)
+                    )
                 )
-            )
-            .frame(
-                width: DesignTokens.SettingsNotifications.positionSlotWidth,
-                height: DesignTokens.SettingsNotifications.positionSlotHeight
-            )
-            .overlay {
-                if selected {
-                    Image(systemName: "checkmark")
-                        .font(.system(
-                            size: DesignTokens.SettingsNotifications.positionCheckSymbol,
-                            weight: .semibold
-                        ))
-                        .foregroundStyle(.primary)
+                .frame(
+                    width: DesignTokens.SettingsNotifications.positionSlotWidth,
+                    height: DesignTokens.SettingsNotifications.positionSlotHeight
+                )
+                .overlay {
+                    if selected {
+                        Image(systemName: "checkmark")
+                            .font(.system(
+                                size: DesignTokens.SettingsNotifications.positionCheckSymbol,
+                                weight: .semibold
+                            ))
+                            .foregroundStyle(Color(nsColor: .windowBackgroundColor))
+                    }
                 }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { inside in
+            if inside {
+                hovered = position
+            } else if hovered == position {
+                hovered = nil
             }
-            .contentShape(Capsule())
-            .onTapGesture {
-                selection = position
-                isFocused = true
-            }
-            .accessibilityElement()
-            .accessibilityLabel(position.title)
-            .accessibilityAddTraits(selected ? [.isSelected] : [])
-            .accessibilityAction {
-                selection = position
-            }
+        }
+        .accessibilityLabel("Toast position, \(position.title)")
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+
+    private var selectionAnimation: Animation? {
+        reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.72)
     }
 
     private func move(_ direction: MoveCommandDirection) {

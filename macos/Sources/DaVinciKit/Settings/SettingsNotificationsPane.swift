@@ -34,15 +34,12 @@ struct NotificationsPane: View {
         SettingsForm(model: model) {
             if showsPosition {
                 SettingsSection("In-App Notifications") {
-                    HStack(alignment: .center, spacing: DesignTokens.Space.l) {
-                        SettingsRowLabel(
-                            "Toast position",
-                            detail: "Shown \(model.notifications.position.words)"
-                        )
-                        Spacer(minLength: DesignTokens.Space.l)
+                    SettingsControlRow(
+                        title: "Toast position",
+                        detail: "Shown \(model.notifications.position.words)"
+                    ) {
                         SettingsToastPositionPicker(selection: positionBinding)
                     }
-                    .settingsRowChrome(twoLine: true)
                 }
             }
 
@@ -233,39 +230,14 @@ private struct SettingsActivityRow: View {
     @ObservedObject var model: SettingsModel
     let state: ActivityState
 
-    private var tint: NSColor {
-        switch state {
-        case .working: DesignTokens.Color.settingsTileBlue
-        case .failed: DesignTokens.Color.settingsTileRed
-        case .done: DesignTokens.Color.settingsTileGreen
-        }
-    }
-
     var body: some View {
         SettingsNavigationRow(
             state.title,
             detail: model.notifications.channels(for: state).summary,
-            leading: AnyView(glyph)
+            leading: AnyView(SettingsActivityGlyph(state: state))
         ) {
             SettingsActivityStatePage(model: model, state: state)
         }
-    }
-
-    private var glyph: some View {
-        Circle()
-            .fill(Color(nsColor: tint).gradient)
-            .frame(
-                width: DesignTokens.SettingsNotifications.stateGlyph,
-                height: DesignTokens.SettingsNotifications.stateGlyph
-            )
-            .overlay {
-                Image(systemName: state.symbol)
-                    .font(.system(
-                        size: DesignTokens.SettingsNotifications.stateSymbol,
-                        weight: .semibold
-                    ))
-                    .foregroundStyle(.white)
-            }
     }
 }
 
