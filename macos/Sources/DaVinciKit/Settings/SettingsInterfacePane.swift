@@ -22,6 +22,7 @@ struct InterfacePane: View {
     private var showsDimAmount: Bool { filter.shows(.paneDimAmount) }
     private var showsHeader: Bool { filter.shows(.paneHeaderControls) }
     private var showsRestore: Bool { filter.shows(.restoreWindowFrames) }
+    private var showsImport: Bool { filter.shows(.themeImport) }
 
     private var appearanceBinding: Binding<AppearanceMode> {
         Binding(
@@ -53,7 +54,7 @@ struct InterfacePane: View {
 
     var body: some View {
         SettingsForm(model: model) {
-            if showsAppearance || showsTint || showsMaterial {
+            if showsAppearance || showsTint || showsMaterial || showsImport {
                 SettingsSection("Appearance") {
                     if showsAppearance || showsMaterial {
                         tileGroups
@@ -64,6 +65,19 @@ struct InterfacePane: View {
                             flag: .tintWithTheme,
                             title: "Tint with theme"
                         )
+                    }
+                    if showsImport {
+                        SettingsControlRow(
+                            title: "Import Theme",
+                            detail: "Use a theme file for the light or dark appearance."
+                        ) {
+                            Button("Import…") {
+                                ThemeImporter.present(
+                                    store: ThemeStore(directory: ThemeStore.defaultDirectory())
+                                ) { _ in }
+                            }
+                            .buttonBorderShape(.capsule)
+                        }
                     }
                 } footer: {
                     if reduceTransparency && showsMaterial {
@@ -127,8 +141,7 @@ struct InterfacePane: View {
                     if showsDimAmount {
                         SettingsNavigationRow(
                             "Customize panes",
-                            detail: "Adjust how far an unfocused pane recedes.",
-                            icon: "slider.horizontal.3"
+                            detail: "Adjust how far an unfocused pane recedes."
                         ) {
                             CustomizePanesPage(model: model)
                         }
@@ -162,7 +175,7 @@ struct InterfacePane: View {
     /// vertical divider. Reduce Transparency keeps the material group visible
     /// but disabled, because the app draws Paper either way.
     @ViewBuilder private var tileGroups: some View {
-        HStack(alignment: .top, spacing: DesignTokens.Space.l) {
+        HStack(alignment: .top, spacing: DesignTokens.Settings.pickerGroupGap) {
             if showsAppearance {
                 SettingsTilePicker(
                     selection: appearanceBinding,

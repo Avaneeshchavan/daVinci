@@ -472,7 +472,7 @@ public enum DesignTokens {
         public static var miniBlockDark: NSColor { NSColor(white: 0.34, alpha: 1) }
         public static var miniEdge: NSColor { .black.withAlphaComponent(0.28) }
         /// The Paper and Glass discs at the centre of their tiles.
-        public static let discSize: CGFloat = 30
+        public static let discSize: CGFloat = 38
         public static var paperDisc: NSColor { NSColor(white: 0.13, alpha: 1) }
         public static var glassDisc: NSColor { .white.withAlphaComponent(0.10) }
         public static var glassEdge: NSColor { .white.withAlphaComponent(0.55) }
@@ -698,13 +698,17 @@ public enum DesignTokens {
         /// The status header row's icon and badge.
         public static let statusHeaderIcon: CGFloat = 32
         public static let statusHeaderBadge: CGFloat = 12
-        /// The tile picker's tile and its caption.
-        public static let pickerTileWidth: CGFloat = 112
-        public static let pickerTileHeight: CGFloat = 84
+        /// The tile picker's tile and its caption. The target's scheme tiles
+        /// are 109 x 82 pt with a 10 pt gap, an 8 pt caption gap and a 14 pt
+        /// gutter either side of the divider between groups.
+        public static let pickerTileWidth: CGFloat = 109
+        public static let pickerTileHeight: CGFloat = 82
+        public static let pickerTileGap: CGFloat = 10
+        public static let pickerGroupGap: CGFloat = 14
         public static let pickerTileRadius: CGFloat = 12
         public static let pickerRingWidth: CGFloat = 3
         public static let pickerRingGap: CGFloat = 3
-        public static let pickerCaptionGap: CGFloat = 6
+        public static let pickerCaptionGap: CGFloat = 8
         /// The tile gradient's lift toward white at its top edge.
         public static let tileGradientLift: CGFloat = 0.16
         /// The near-black tile's white value, the same in both appearances.
@@ -851,41 +855,6 @@ public enum DesignTokens {
         }
     }
 
-    // MARK: Settings Themes
-
-    /// The Themes gallery. The measured values are from the 2x target frame:
-    /// a 111 x 66 pt card on a 120 pt pitch, a 12 pt continuous radius, and a
-    /// 3 pt selection ring set 3 pt outside the card. The palette dots are
-    /// 13 pt and overlap by a quarter so eight fit one card.
-    public enum SettingsThemes {
-        public static let cardWidth: CGFloat = 111
-        public static let cardHeight: CGFloat = 66
-        public static let cardRadius: CGFloat = 12
-        public static let cardSpacing: CGFloat = 9
-        public static let cardHairline: CGFloat = 1
-        public static let ringWidth: CGFloat = 3
-        public static let ringGap: CGFloat = 3
-        public static let cardToCaption: CGFloat = 6
-        public static let labelToRow: CGFloat = 10
-        public static let rowToRow: CGFloat = 12
-        public static let previewInset: CGFloat = 10
-        public static let previewFaceSize: CGFloat = 18
-        public static let chipSize: CGFloat = 10
-        public static let chipPaddingX: CGFloat = 3
-        public static let chipPaddingY: CGFloat = 1
-        public static let chipRadius: CGFloat = 3
-        public static let cursorWidth: CGFloat = 3
-        public static let cursorHeight: CGFloat = 18
-        public static let dot: CGFloat = 13
-        public static let dotOverlap: CGFloat = 0.25
-        public static let captionSize: CGFloat = 12
-        public static let hoverScale: CGFloat = 1.02
-        public static let editorWidth: CGFloat = 460
-        public static let editorSwatch: CGFloat = 26
-        public static let editorSwatchSpacing: CGFloat = 6
-        public static let editorPreviewWidth: CGFloat = 240
-    }
-
     // MARK: Settings — Terminal
 
     /// The Terminal pane's measured layout. The four typography columns are
@@ -895,12 +864,18 @@ public enum DesignTokens {
     public enum SettingsTerminal {
         /// The space either side of a column divider, and between the label
         /// and its control.
-        public static let columnGap: CGFloat = 12
+        public static let columnGap: CGFloat = 8
         public static let columnLabelGap: CGFloat = 6
-        public static let styleWidth: CGFloat = 180
-        public static let sizeWidth: CGFloat = 118
-        public static let weightWidth: CGFloat = 104
-        public static let lineHeightWidth: CGFloat = 132
+        public static let styleWidth: CGFloat = 178
+        public static let sizeWidth: CGFloat = 96
+        public static let weightWidth: CGFloat = 86
+        public static let lineHeightWidth: CGFloat = 130
+        /// Every column's control sits in a 24 pt slot so the four controls
+        /// share one bottom baseline.
+        public static let controlHeight: CGFloat = 24
+        /// The cursor pop-ups' width. It is narrower than the font style
+        /// column, as the target's value-and-chevron controls are.
+        public static let cursorPickerWidth: CGFloat = 140
         /// The stepper field's text width, before its trailing unit.
         public static let valueFieldWidth: CGFloat = 42
         /// The preview paper inside the typography card: the native grouped
@@ -908,7 +883,14 @@ public enum DesignTokens {
         public static let previewRadius: CGFloat = 10
         public static let previewBorder: CGFloat = 1
         public static let previewInset: CGFloat = 10
-        public static let previewPadding: CGFloat = 12
+        public static let previewPadding: CGFloat = 10
+        /// The preview paper is the Settings content base, stepped darker in
+        /// the dark appearance: the target's preview measures three levels
+        /// below its card (#131313 against #161616). It follows the derived
+        /// surface, so a theme, appearance or Increase Contrast change moves
+        /// it with the rest of the window. The sample text still uses the
+        /// effective terminal palette.
+        public static let previewDarkStep: Double = 0.012
         /// The extra leading a positive line-height setting adds between the
         /// preview's three lines, as a share of the font size.
         public static let previewLineHeightShare: CGFloat = 0.2

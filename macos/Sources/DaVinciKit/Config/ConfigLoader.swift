@@ -53,9 +53,10 @@ public enum ConfigLoader {
     # A percentage adjustment to the face's own line, from -20 through 100
     # (default 0). Positive opens each row; the program is told the new rows.
     # terminal.font.lineHeight = 0
-    # The terminal theme that paints each appearance, by the name shown in
-    # Settings > Themes. A custom theme joins the gallery of the appearance
-    # its background matches. Absent values use Daylight and Midnight.
+    # The terminal theme that paints each appearance, by its theme name. A
+    # custom theme file in the themes folder joins the appearance its
+    # background matches; Import Theme on Settings > Interface accepts one.
+    # Absent values use Daylight and Midnight.
     # theme.light = "Daylight"
     # theme.dark = "Midnight"
 
@@ -247,7 +248,6 @@ public enum ConfigLoader {
     # shortcut.settings-server = "none"
     # shortcut.settings-general = "none"
     # shortcut.settings-interface = "none"
-    # shortcut.settings-themes = "none"
     # shortcut.settings-terminal = "none"
     # shortcut.settings-shortcuts = "none"
     # shortcut.settings-notifications = "none"

@@ -96,7 +96,6 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
     case settingsServer = "settings-server"
     case settingsGeneral = "settings-general"
     case settingsInterface = "settings-interface"
-    case settingsThemes = "settings-themes"
     case settingsTerminal = "settings-terminal"
     case settingsShortcuts = "settings-shortcuts"
     case settingsNotifications = "settings-notifications"
@@ -141,7 +140,6 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         case .settingsServer: "server"
         case .settingsGeneral: "general"
         case .settingsInterface: "interface"
-        case .settingsThemes: "themes"
         case .settingsTerminal: "terminal"
         case .settingsShortcuts: "shortcuts"
         case .settingsNotifications: "notifications"
@@ -196,7 +194,7 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
             .terminal
         case .find, .findNext, .findPrevious, .useSelectionForFind:
             .find
-        case .settingsServer, .settingsGeneral, .settingsInterface, .settingsThemes,
+        case .settingsServer, .settingsGeneral, .settingsInterface,
              .settingsTerminal, .settingsShortcuts, .settingsNotifications,
              .settingsRemoteHosts, .settingsDeveloper:
             .settings
@@ -278,7 +276,6 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         case .settingsServer: "Server"
         case .settingsGeneral: "General"
         case .settingsInterface: "Interface"
-        case .settingsThemes: "Themes"
         case .settingsTerminal: "Terminal"
         case .settingsShortcuts: "Shortcuts"
         case .settingsNotifications: "Notifications"
@@ -360,7 +357,6 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         case .settingsServer: "Open Settings on Server"
         case .settingsGeneral: "Open Settings on General"
         case .settingsInterface: "Open Settings on Interface"
-        case .settingsThemes: "Open Settings on Themes"
         case .settingsTerminal: "Open Settings on Terminal"
         case .settingsShortcuts: "Open Settings on Shortcuts"
         case .settingsNotifications: "Open Settings on Notifications"
@@ -382,7 +378,7 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
              .renameSession, .firstSession, .lastSession,
              .splitLeft, .splitUp,
              .toggleDimInactivePanes, .toggleGlassPanes, .togglePaneHeaderControls,
-             .settingsServer, .settingsGeneral, .settingsInterface, .settingsThemes,
+             .settingsServer, .settingsGeneral, .settingsInterface,
              .settingsTerminal, .settingsShortcuts, .settingsNotifications,
              .settingsRemoteHosts, .settingsDeveloper, .addRemoteHost,
              .keyboardShortcuts, .diagnostics:

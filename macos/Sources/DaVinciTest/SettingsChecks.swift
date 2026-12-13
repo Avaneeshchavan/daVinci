@@ -35,7 +35,7 @@ enum SettingsChecks {
     private static func sidebarChecks(_ check: (String, Bool) -> Void) {
         let expected = [
             ["general", "machines"],
-            ["interface", "themes"],
+            ["interface"],
             ["terminal", "shortcuts", "notifications"],
             ["developer"],
         ]
@@ -45,8 +45,8 @@ enum SettingsChecks {
         )
         check(
             "settings sidebar: every section appears once",
-            SettingsView.sectionNames.count == 9
-                && Set(SettingsView.sectionNames).count == 9
+            SettingsView.sectionNames.count == 8
+                && Set(SettingsView.sectionNames).count == 8
         )
 
         let sections = SettingsView.sectionNames
@@ -56,9 +56,8 @@ enum SettingsChecks {
         check(
             "settings sidebar: appearance is only in Interface",
             appearanceSections == ["interface"]
-                && !SettingsView.controls(in: "themes").contains("appearance")
-                && SettingsView.controls(in: "themes").contains("themeLight")
-                && SettingsView.controls(in: "themes").contains("themeDark")
+                && SettingsView.controls(in: "interface").contains("themeImport")
+                && !SettingsView.sectionNames.contains("themes")
         )
         let controlCounts = Dictionary(grouping: sections.flatMap {
             SettingsView.controls(in: $0).map { $0 }
@@ -80,7 +79,7 @@ enum SettingsChecks {
         check(
             "settings sidebar: the window title follows the pane",
             SettingsView.title(for: "machines") == "Remote Hosts"
-                && SettingsView.title(for: "themes") == "Themes"
+                && SettingsView.title(for: "interface") == "Interface"
         )
 
         let tiles = sections.compactMap { SettingsView.tileColor(for: $0) }
@@ -100,7 +99,8 @@ enum SettingsChecks {
             SettingsView.matches("material", section: "interface")
                 && SettingsView.matches("font", section: "terminal")
                 && SettingsView.matches("appearance", section: "interface")
-                && SettingsView.matches("theme", section: "themes")
+                && SettingsView.matches("theme", section: "interface")
+                && SettingsView.matches("import", section: "interface")
                 && SettingsView.matches("socket", section: "server")
                 && SettingsView.matches("ssh", section: "machines")
         )
@@ -118,7 +118,7 @@ enum SettingsChecks {
         check(
             "settings sidebar: the section order follows the contract",
             SettingsView.sectionNames == [
-                "server", "general", "machines", "interface", "themes",
+                "server", "general", "machines", "interface",
                 "terminal", "shortcuts", "notifications", "developer",
             ]
         )
@@ -284,7 +284,7 @@ enum SettingsChecks {
         let split = [
             "SettingsShell.swift", "SettingsComponents.swift",
             "SettingsGeneralPane.swift", "SettingsInterfacePane.swift",
-            "SettingsThemesPane.swift", "SettingsTerminalPane.swift",
+            "SettingsTerminalPane.swift",
             "SettingsShortcutsPane.swift", "SettingsNotificationsPane.swift",
             "SettingsRemoteHostsPane.swift", "SettingsDeveloperPane.swift",
             "SettingsServerPane.swift",
@@ -355,8 +355,8 @@ enum SettingsChecks {
         check(
             "settings source: the appearance control lives in Interface alone",
             source("SettingsInterfacePane.swift").contains("commitAppearance")
-                && !source("SettingsThemesPane.swift").contains("commitAppearance")
                 && source("SettingsInterfacePane.swift").contains("InterfaceTileArt")
+                && source("SettingsInterfacePane.swift").contains("ThemeImporter")
         )
         check(
             "settings source: no section heading repeats its pane title",
@@ -409,13 +409,11 @@ enum SettingsChecks {
                     .alphaComponent < DesignTokens.Settings.Surface.resolve(.selection, dark: true)
                         .alphaComponent
         )
-        let themeTile = SettingsPane(rawValue: "themes")
+        let interfaceTile = SettingsPane(rawValue: "interface")
         let terminalTile = SettingsPane(rawValue: "terminal")
         check(
             "settings tiles: the appearance and terminal rows use the near-black tile",
-            themeTile?.tileStyle == .dark
-                && terminalTile?.tileStyle == .dark
-                && themeTile?.tileRendering == .multicolor
+            interfaceTile?.tileStyle == .dark && terminalTile?.tileStyle == .dark
         )
         let neutral = DesignTokens.Settings.Surface.resolve(.content, dark: true, tinted: false)
             .usingColorSpace(.sRGB)
@@ -455,8 +453,8 @@ enum SettingsChecks {
     private static func historyChecks(_ check: (String, Bool) -> Void) {
         var history = SettingsNavigationHistory(current: .general)
         history.visit(.terminal)
-        history.visit(.themes)
-        let afterVisit = history.current == .themes
+        history.visit(.interface)
+        let afterVisit = history.current == .interface
             && history.canGoBack
             && !history.canGoForward
         let back = history.goBack()
@@ -464,8 +462,8 @@ enum SettingsChecks {
             && history.current == .terminal
             && history.canGoForward
         let forward = history.goForward()
-        let afterForward = forward == .themes
-            && history.current == .themes
+        let afterForward = forward == .interface
+            && history.current == .interface
             && history.canGoBack
         check(
             "settings history: visits fill Back and Forward moves between them",
@@ -1162,10 +1160,15 @@ enum SettingsChecks {
                 "settings model: a fresh window opens on General",
                 SettingsSelection.restoredPaneName(from: defaults) == "general"
             )
-            defaults.set("themes", forKey: SettingsSelection.lastPaneKey)
+            defaults.set("interface", forKey: SettingsSelection.lastPaneKey)
             check(
                 "settings model: the last pane is restored",
-                SettingsSelection.restoredPaneName(from: defaults) == "themes"
+                SettingsSelection.restoredPaneName(from: defaults) == "interface"
+            )
+            defaults.set("themes", forKey: SettingsSelection.lastPaneKey)
+            check(
+                "settings model: a removed Themes pane restores to Interface",
+                SettingsSelection.restoredPaneName(from: defaults) == "interface"
             )
             defaults.set("missing", forKey: SettingsSelection.lastPaneKey)
             check(
@@ -1593,7 +1596,6 @@ enum SettingsChecks {
         let modelPanes = [
             "SettingsGeneralPane.swift",
             "SettingsInterfacePane.swift",
-            "SettingsThemesPane.swift",
             "SettingsTerminalPane.swift",
             "SettingsShortcutsPane.swift",
             "SettingsNotificationsPane.swift",
@@ -1630,8 +1632,6 @@ enum SettingsChecks {
             "settings consistency: selection rings use the measured label tone",
             source("SettingsKit.swift").contains(
                 "Color(nsColor: .secondaryLabelColor),\n                lineWidth: DesignTokens.Settings.pickerRingWidth"
-            ) && source("Themes/ThemeGallery.swift").contains(
-                "Color(nsColor: .secondaryLabelColor),\n                                lineWidth: DesignTokens.SettingsThemes.ringWidth"
             )
         )
         check(

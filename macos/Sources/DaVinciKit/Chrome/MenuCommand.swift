@@ -69,7 +69,6 @@ public enum MenuCommand: String, CaseIterable, Sendable {
     case scrollPageDown
     case settingsGeneral
     case settingsInterface
-    case settingsThemes
     case settingsTerminal
     case settingsShortcuts
     case settingsNotifications
@@ -148,7 +147,7 @@ public enum MenuValidation {
              .showMainWindow, .hide, .hideOthers, .showAll, .quit, .newWindow,
              .goToDirectory, .addRemoteHost,
              .toggleDimInactivePanes, .toggleGlassPanes, .togglePaneHeaderControls,
-             .settingsGeneral, .settingsInterface, .settingsThemes, .settingsTerminal,
+             .settingsGeneral, .settingsInterface, .settingsTerminal,
              .settingsShortcuts, .settingsNotifications, .settingsRemoteHosts,
              .settingsDeveloper, .appearanceSystem, .appearanceLight, .appearanceDark:
             return true

@@ -8,7 +8,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     case general
     case machines
     case interface
-    case themes
     case terminal
     case shortcuts
     case notifications
@@ -21,7 +20,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .server: "Server"
         case .general: "General"
         case .interface: "Interface"
-        case .themes: "Themes"
         case .terminal: "Terminal"
         case .shortcuts: "Shortcuts"
         case .notifications: "Notifications"
@@ -37,7 +35,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .server: "server.rack"
         case .general: "gearshape.fill"
         case .interface: "macwindow"
-        case .themes: "paintpalette.fill"
         case .terminal: "apple.terminal.fill"
         case .shortcuts: "command"
         case .notifications: "bell.badge.fill"
@@ -59,7 +56,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .server: .tinted(DesignTokens.Color.settingsTileIndigo)
         case .general: .tinted(DesignTokens.Color.settingsTileGrey)
         case .interface: .dark
-        case .themes: .dark
         case .terminal: .dark
         case .shortcuts: .tinted(DesignTokens.Color.settingsTileGrey)
         case .notifications: .tinted(DesignTokens.Color.settingsTileRed)
@@ -77,7 +73,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     var tileRendering: TileRendering {
         switch self {
-        case .themes: .multicolor
         default: .monochrome
         }
     }
@@ -123,9 +118,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .interface: [
             .appearance, .tintWithTheme, .paneMaterial, .paneSpacing,
             .dimInactivePanes, .paneDimAmount, .paneHeaderControls,
-            .restoreWindowFrames,
+            .restoreWindowFrames, .themeImport,
         ]
-        case .themes: [.themeLight, .themeDark, .themeImport]
         case .terminal: [
             .fontFamily, .fontStyle, .fontSize, .fontLineHeight,
             .copyOnSelect, .saveHistory, .cursorColor, .cursorStyle,
@@ -150,7 +144,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     /// here; the status row above the groups owns it.
     static let groups: [[SettingsPane]] = [
         [.general, .machines],
-        [.interface, .themes],
+        [.interface],
         [.terminal, .shortcuts, .notifications],
         [.developer],
     ]
@@ -162,7 +156,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
             ["version", "update", "check", "launch", "window", "start", "login", "open at login"]
         case .interface:
             ["window", "restore", "position", "size", "appearance", "tint", "theme", "spacing", "dim"]
-        case .themes: ["theme", "palette", "colors", "colours", "light", "dark"]
         case .terminal: [
             "family", "size", "line", "height", "monospaced", "weight", "text",
             "cursor", "selection", "history", "scrollback", "contrast", "display", "p3",
@@ -196,8 +189,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 enum SettingsControl: String, CaseIterable, Sendable {
     case appearance
     case tintWithTheme
-    case themeLight
-    case themeDark
     case themeImport
     case restoreWindowFrames
     case dimInactivePanes
@@ -231,8 +222,6 @@ enum SettingsControl: String, CaseIterable, Sendable {
         switch self {
         case .appearance: ["appearance", "light", "dark", "system", "auto", "mode"]
         case .tintWithTheme: ["tint", "theme", "background", "neutral", "chrome"]
-        case .themeLight: ["theme", "light", "palette", "colours", "colors", "daylight"]
-        case .themeDark: ["theme", "dark", "palette", "colours", "colors", "midnight"]
         case .themeImport: ["theme", "import", "file", "palette", "custom"]
         case .restoreWindowFrames: ["remember", "restore", "position", "size"]
         case .dimInactivePanes: ["dim", "inactive", "focus", "unfocused", "panes"]

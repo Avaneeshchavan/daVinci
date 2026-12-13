@@ -248,7 +248,6 @@ public struct SettingsView: View {
             case .general: GeneralPane(model: model, query: query)
             case .machines: MachinesPane(model: model, query: query)
             case .interface: InterfacePane(model: model, query: query)
-            case .themes: ThemesPane(model: model, query: query)
             case .terminal: TerminalPane(model: model, query: query)
             case .shortcuts: ShortcutsPane(model: model, query: query)
             case .notifications: NotificationsPane(model: model, query: query)
@@ -389,9 +388,11 @@ public enum SettingsSelection {
     /// The pane to show when Settings opens, or General when nothing valid is
     /// stored.
     static func restoredPane(from defaults: UserDefaults = .standard) -> SettingsPane {
-        guard let raw = defaults.string(forKey: lastPaneKey),
-              let pane = SettingsPane(rawValue: raw)
-        else { return .general }
+        guard let raw = defaults.string(forKey: lastPaneKey) else { return .general }
+        // Themes was removed; a stored Themes pane opens Interface, which now
+        // owns appearance and theme import.
+        if raw == "themes" { return .interface }
+        guard let pane = SettingsPane(rawValue: raw) else { return .general }
         return pane
     }
 

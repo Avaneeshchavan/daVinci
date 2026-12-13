@@ -83,9 +83,9 @@ The reasons are recorded in [decisions](decisions.md) D34–D38, D45 and D47.
     binding wins and the menu shows the live chord; an unbound action shows
     None. Never add an action without a handler.
 16. **Settings are real.** A control appears only when it reads and writes a
-    config key the app uses and applies live. Appearance is one control, in
-    Themes. Do not add placeholder panes, disabled features or a control for a
-    feature the app does not have.
+    config key the app uses and applies live. Appearance and theme import are
+    one card, in Interface. Do not add placeholder panes, disabled features or
+    a control for a feature the app does not have.
 
 ## 2. Tokens
 
@@ -197,7 +197,7 @@ colours, so Increase Contrast and the appearance apply automatically.
 | `Color.settingsTileTeal` | `NSColor.systemTeal` | a Settings sidebar tile |
 | `Color.settingsTileIndigo` | `NSColor.systemIndigo` | a Settings sidebar tile |
 | `Color.settingsTileGrey` | `NSColor.systemGray` | the neutral General, Shortcuts and Developer tiles |
-| `Color.settingsTileDark` | `NSColor(white: 0.13)` | the near-black Interface, Themes and Terminal tiles |
+| `Color.settingsTileDark` | `NSColor(white: 0.13)` | the near-black Interface and Terminal tiles |
 | `Color.settingsTileSymbol` | `NSColor.white` | a symbol on a tinted or near-black tile |
 | `Color.settingsStatusConnected` | `NSColor.systemGreen` | a Remote Hosts connected dot |
 | `Color.settingsStatusConnecting` | `NSColor.systemOrange` | a Remote Hosts connecting dot |
@@ -342,7 +342,10 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.helpSymbol` | 20 | help button and its `info.circle` |
 | `Settings.helpPopoverWidth` | 240 | help popover text width |
 | `Settings.copyButton` | 36 | circular copy button |
-| `Settings.pickerTileWidth` × `pickerTileHeight` | 112 × 84 | tile picker tile |
+| `Settings.pickerTileWidth` × `pickerTileHeight` | 109 × 82 | tile picker tile |
+| `Settings.pickerTileGap` | 10 | between two tiles in one group |
+| `Settings.pickerGroupGap` | 14 | the gutter either side of the group divider |
+| `Settings.pickerCaptionGap` | 8 | tile bottom to its caption |
 | `Settings.pickerRingWidth` / `pickerRingGap` | 3 / 3 | selected tile ring and gap |
 | `Settings.sidebarTintAlphaDark` / `Light` | 0.85 / 0.70 | sidebar tint over the behind-window material |
 | `Settings.selectionAlphaDark` / `Light` | 0.033 / 0.055 | selected row overlay |
@@ -468,57 +471,24 @@ default window size.
 
 | Token | Value | Use |
 |---|---|---|
-| `SettingsTerminal.columnGap` | 12 | either side of a column divider |
+| `SettingsTerminal.columnGap` | 8 | between a column and its divider |
 | `SettingsTerminal.columnLabelGap` | 6 | a column label to its control |
-| `SettingsTerminal.styleWidth` | 180 | the Font style pop-up's column |
-| `SettingsTerminal.sizeWidth` | 118 | the Font size stepper's column |
-| `SettingsTerminal.weightWidth` | 104 | the read-only Weight field's column |
-| `SettingsTerminal.lineHeightWidth` | 132 | the Line height stepper's column |
+| `SettingsTerminal.styleWidth` | 178 | the Font style pop-up's column |
+| `SettingsTerminal.sizeWidth` | 96 | the Font size stepper's column |
+| `SettingsTerminal.weightWidth` | 86 | the read-only Weight field's column |
+| `SettingsTerminal.lineHeightWidth` | 130 | the Line height stepper's column |
+| `SettingsTerminal.controlHeight` | 24 | every column control's shared baseline slot |
 | `SettingsTerminal.valueFieldWidth` | 42 | the stepper text field, before its unit |
+| `SettingsTerminal.cursorPickerWidth` | 140 | the Cursor style and Blink speed pop-ups |
 | `SettingsTerminal.previewRadius` | 10 | the preview paper's grouped-card radius |
 | `SettingsTerminal.previewBorder` | 1 | the preview's `separatorColor` hairline |
 | `SettingsTerminal.previewInset` | 10 | the preview's inset inside the card |
-| `SettingsTerminal.previewPadding` | 12 | text inset inside the preview paper |
+| `SettingsTerminal.previewPadding` | 10 | text inset inside the preview paper |
+| `SettingsTerminal.previewDarkStep` | 0.012 | the dark preview paper's step below the content base, 3 levels at the measured card tone |
 | `SettingsTerminal.previewLineHeightShare` | 0.2 | extra leading per 100% of line height, as a share of the font size |
 | `SettingsTerminal.cursorBarWidth` | 2 | the bar cursor in the preview |
 | `SettingsTerminal.cursorUnderlineHeight` | 2 | the underline cursor in the preview |
 | `SettingsTerminal.cursorPreviewPadding` | 12 | the cursor preview's inner inset |
-
-### Settings Themes
-
-The gallery measurements are from the 2× target frame. Points are pixels ÷ 2.
-
-| Token | Value | Use |
-|---|---|---|
-| `SettingsThemes.cardWidth` | 111 | one theme card's width |
-| `SettingsThemes.cardHeight` | 66 | one theme card's height |
-| `SettingsThemes.cardRadius` | 12 | the card's continuous corner radius |
-| `SettingsThemes.cardSpacing` | 9 | between two cards on a 120 pt pitch |
-| `SettingsThemes.cardHairline` | 1 | the hairline around a card |
-| `SettingsThemes.ringWidth` | 3 | the selected card's ring |
-| `SettingsThemes.ringGap` | 3 | between the card edge and the ring |
-| `SettingsThemes.cardToCaption` | 6 | card bottom to the name caption |
-| `SettingsThemes.labelToRow` | 10 | "Built-in"/"Custom" label to its row |
-| `SettingsThemes.rowToRow` | 12 | between the built-in and custom rows |
-| `SettingsThemes.previewInset` | 10 | the card's inner inset |
-| `SettingsThemes.previewFaceSize` | 18 | "Aa" in the card |
-| `SettingsThemes.chipSize` | 10 | the `~/` chip's text |
-| `SettingsThemes.chipPaddingX` | 3 | the chip's horizontal padding |
-| `SettingsThemes.chipPaddingY` | 1 | the chip's vertical padding |
-| `SettingsThemes.chipRadius` | 3 | the chip's corner radius |
-| `SettingsThemes.cursorWidth` | 3 | the cursor bar's width |
-| `SettingsThemes.cursorHeight` | 18 | the cursor bar's height |
-| `SettingsThemes.dot` | 13 | one palette dot |
-| `SettingsThemes.dotOverlap` | 0.25 | the share of a dot the next one covers |
-| `SettingsThemes.captionSize` | 12 | the theme name caption |
-| `SettingsThemes.hoverScale` | 1.02 | the hover lift, dropped by Reduce Motion |
-| `SettingsThemes.editorWidth` | 460 | the create/edit sheet's width |
-| `SettingsThemes.editorSwatch` | 26 | one ANSI picker in the sheet |
-| `SettingsThemes.editorSwatchSpacing` | 6 | between two ANSI pickers |
-
-The card fill is the theme background, the glyphs are its foreground, the
-chip is a 20% fill of its blue ANSI entry and the dots are ANSI 0–7. The ring
-and the hairline use `separatorColor`. No colour is a fixed value.
 
 ### Pane header
 
@@ -1327,13 +1297,13 @@ or the empty pane paper while the first frame arrives.
   groups below.
 - Rows carry a `Size.settingsTile` (20) tile whose fill is one system category
   colour's own gradient (SwiftUI `Color.gradient`) with a white SF Symbol at
-  `Settings.tileSymbol` (12) semibold; the Interface, Themes and Terminal rows
-  use the near-black `Color.settingsTileDark` tile with a white, multicolour or
-  green symbol. A tile starts at 16 pt and the title at 43.5 pt
-  (`Settings.rowTextLeading`), in `Font.body`, semibold when selected, on a
-  `Height.settingsRow` (32) row. Groups are {General, Remote Hosts},
-  {Interface, Themes}, {Terminal, Shortcuts, Notifications} and {Developer},
-  separated by `Settings.groupGap` (13) and with no headings.
+  `Settings.tileSymbol` (12) semibold; the Interface and Terminal rows use the
+  near-black `Color.settingsTileDark` tile with a white or green symbol. A tile
+  starts at 16 pt and the title at 43.5 pt (`Settings.rowTextLeading`), in
+  `Font.body`, semibold when selected, on a `Height.settingsRow` (32) row.
+  Groups are {General, Remote Hosts}, {Interface}, {Terminal, Shortcuts,
+  Notifications} and {Developer}, separated by `Settings.groupGap` (13) and
+  with no headings.
 - The selected row is one rounded fill at `Settings.selectionInset` (10) from
   each edge, `Settings.selectionHeight` (31) tall and
   `Settings.selectionRadius` (8) continuous, a white (dark) or black (light)
@@ -1353,17 +1323,18 @@ or the empty pane paper while the first frame arrives.
   `SettingsFooterNote(icon:)`, `SettingsRowLabel`, `SettingsHelpButton`
   (20 pt `info.circle` opening a popover), `SettingsNavigationRow` (pushes a
   sub-page in the detail column; Back/Forward and the toolbar title include
-  it), `SettingsTilePicker` (112 × 84 pt tiles, 12 pt radius, 3 pt ring and
-  3 pt gap, bold selected caption), `SettingsIconSegmented` (native
+  it), `SettingsTilePicker` (109 × 82 pt tiles, 12 pt radius, 3 pt ring, 3 pt
+  gap and 3 pt ring gap, semibold selected caption, centred art),
+  `SettingsIconSegmented` (native
   `Picker(.segmented)` with `Label(title, systemImage:)`),
   `SettingsCopyButton` (36 pt circular bordered `doc.on.doc`) and
   `SettingsStatusHeaderRow` (32 pt icon, optional badge, semibold title,
   secondary subtitle, trailing capsule button).
 - A pane adds one trailing toolbar item with the native SwiftUI `.toolbar` and
   `ToolbarItem(placement: .primaryAction)`; no shell API is needed.
-- Panes, in order: Server/status, General, Remote Hosts, Interface, Themes,
-  Terminal, Shortcuts, Notifications, Developer. Server leads because it
-  describes the machine that runs every other section.
+- Panes, in order: Server/status, General, Remote Hosts, Interface, Terminal,
+  Shortcuts, Notifications, Developer. Server leads because it describes the
+  machine that runs every other section.
   - General: the live update card and the launch card. The update card is a
     `SettingsGeneral.appIcon` (32) app icon with a state badge (green check when
     up to date, blue download arrow when a release is available, an orange
@@ -1387,34 +1358,23 @@ or the empty pane paper while the first frame arrives.
     and Dim inactive panes (`pane.dimInactive`), then a Customize panes
     sub-page with the Dim amount slider (`pane.dimAmount`, 0 through 0.6).
     The Window card has Restore window size and position
-    (`window.restoreFrames`). Appearance is not duplicated in Themes, the View
-    menu or anywhere else.
-  - Themes: a preview of the effective palette and the two palettes daVinci
-    ships. The colour scheme itself is the Appearance card's Color scheme
-    group on Interface.
+    (`window.restoreFrames`). The Appearance card ends with Import Theme: a
+    capsule Import… button opens the system file panel, accepts the same theme
+    files as before and reports a rejected file in one alert. `theme.light`
+    and `theme.dark` still choose the terminal palettes; they are edited in the
+    file, not in Settings. Appearance is not duplicated in the View menu or
+    anywhere else.
   - Terminal: a Typography card with the family name in its own face and a
     Choose… capsule that opens the fixed-pitch font panel; one row of four
     columns (Font style pop-up, Font size stepper, read-only Weight, Line
-    height stepper) split by system dividers; and a three-line preview in the
-    effective palette, face, size and line height that updates live. Colors
-    carries Improve text contrast, Use Display P3 colour space and Cursor
-    colour. Cursor shows a live prompt preview, Cursor style, Blink speed and
-    Force style. Behaviour keeps Hide pointer while typing, Copy on selection
-    and Save terminal history.
+    height stepper) with labels above and one 24 pt bottom baseline, split by
+    hairline dividers; and a three-line preview inset in the same card, three
+    levels below the card tone in dark, in the effective palette, face, size
+    and line height, updating live. Colors carries Improve text contrast, Use
+    Display P3 colour space and Cursor colour. Cursor shows a live prompt
+    preview, Cursor style, Blink speed and Force style. Behaviour keeps Hide
+    pointer while typing, Copy on selection and Save terminal history.
 
-  - Themes: a Light Mode gallery and a Dark Mode gallery, each choosing the
-    palette that appearance paints. The section for the current appearance
-    adds a secondary " — Active" suffix. Each card holds a "Built-in" row of
-    111 × 66 pt theme cards and, after it, a "Custom" row when the user has
-    custom themes. The card shows "Aa" in the theme foreground, a small chip
-    in its blue ANSI entry, a cursor bar and eight overlapping palette dots;
-    the name sits below the card. The selected card has a 3 pt ring set 3 pt
-    outside the card and a bold caption. "+ New" in the section header opens
-    the native create sheet, and a custom card's context menu carries Edit…,
-    Duplicate, Reveal in Finder and Delete… with an `NSAlert` confirmation.
-    The Import Theme card accepts a theme file opened from the system panel.
-    The rows scroll horizontally with no visible scroller and are clipped by
-    the card. Appearance belongs to Interface and is not duplicated here.
   - Terminal: the font picker (SF Mono first, then installed fixed-pitch
     families, each drawn in its own face), font size, font weight, cursor
     colour, Blink cursor, Hide pointer while typing, Copy on selection, Save

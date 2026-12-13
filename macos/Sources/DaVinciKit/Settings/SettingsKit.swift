@@ -329,7 +329,7 @@ struct SettingsTilePicker<Value: Hashable>: View {
     private var orderedOptions: [Option] { groups.flatMap(\.options) }
 
     var body: some View {
-        HStack(alignment: .top, spacing: DesignTokens.Space.l) {
+        HStack(alignment: .top, spacing: DesignTokens.Settings.pickerGroupGap) {
             ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                 if index > 0 {
                     Divider()
@@ -341,7 +341,7 @@ struct SettingsTilePicker<Value: Hashable>: View {
                             .font(.body)
                             .foregroundStyle(.secondary)
                     }
-                    HStack(alignment: .top, spacing: DesignTokens.Space.m) {
+                    HStack(alignment: .top, spacing: DesignTokens.Settings.pickerTileGap) {
                         ForEach(group.options) { option in
                             tile(option)
                         }
@@ -361,7 +361,7 @@ struct SettingsTilePicker<Value: Hashable>: View {
             VStack(spacing: DesignTokens.Settings.pickerCaptionGap) {
                 preview(option)
                 Text(option.title)
-                    .font(selection == option.value ? .headline : .subheadline)
+                    .font(.body.weight(selection == option.value ? .semibold : .regular))
                     .foregroundStyle(selection == option.value ? .primary : .secondary)
                     .lineLimit(1)
             }

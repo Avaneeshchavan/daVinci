@@ -112,7 +112,7 @@ enum MenuChecks {
         // Settings… item. They stay in the catalogue so a recorded binding
         // still opens its pane.
         let settingsPaneActions: Set<ShortcutAction> = [
-            .settingsServer, .settingsGeneral, .settingsInterface, .settingsThemes,
+            .settingsServer, .settingsGeneral, .settingsInterface,
             .settingsTerminal, .settingsShortcuts, .settingsNotifications,
             .settingsRemoteHosts, .settingsDeveloper,
         ]

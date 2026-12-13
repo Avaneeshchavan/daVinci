@@ -330,8 +330,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             showSettings(section: ShortcutAction.settingsGeneral.settingsSection)
         case .settingsInterface:
             showSettings(section: ShortcutAction.settingsInterface.settingsSection)
-        case .settingsThemes:
-            showSettings(section: ShortcutAction.settingsThemes.settingsSection)
         case .settingsTerminal:
             showSettings(section: ShortcutAction.settingsTerminal.settingsSection)
         case .settingsShortcuts:
@@ -812,7 +810,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         case .settingsServer: .settings
         case .settingsGeneral: .settingsGeneral
         case .settingsInterface: .settingsInterface
-        case .settingsThemes: .settingsThemes
         case .settingsTerminal: .settingsTerminal
         case .settingsShortcuts: .settingsShortcuts
         case .settingsNotifications: .settingsNotifications

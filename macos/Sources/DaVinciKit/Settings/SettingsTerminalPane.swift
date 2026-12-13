@@ -40,18 +40,19 @@ struct TerminalPane: View {
             if showsTypography {
                 SettingsSection("Typography") {
                     if showsFamily {
-                        HStack(spacing: DesignTokens.Space.l) {
-                            Text("Terminal font")
-                            Spacer(minLength: DesignTokens.Space.l)
-                            Text(familyName)
-                                .font(familyPreviewFont)
-                                .foregroundStyle(.secondary)
-                            Button("Choose…") { chooseFont() }
-                                .buttonBorderShape(.capsule)
+                        SettingsControlRow(title: "Terminal font") {
+                            HStack(spacing: DesignTokens.Space.m) {
+                                Text(familyName)
+                                    .font(familyPreviewFont)
+                                    .foregroundStyle(.secondary)
+                                Button("Choose…") { chooseFont() }
+                                    .buttonBorderShape(.capsule)
+                            }
                         }
                     }
                     if showsStyle || showsSize || showsLineHeight {
                         terminalColumns
+                            .settingsRowChrome()
                     }
                     TerminalPreview(
                         family: model.fontFamily,
@@ -60,6 +61,7 @@ struct TerminalPane: View {
                         weight: model.fontWeight,
                         lineHeight: model.fontLineHeight
                     )
+                    .settingsRowChrome()
                 }
             }
 
@@ -107,7 +109,7 @@ struct TerminalPane: View {
                                 }
                             }
                             .labelsHidden()
-                            .frame(width: DesignTokens.SettingsTerminal.styleWidth)
+                            .frame(width: DesignTokens.SettingsTerminal.cursorPickerWidth)
                         }
                     }
                     if showsBlink {
@@ -118,7 +120,7 @@ struct TerminalPane: View {
                                 }
                             }
                             .labelsHidden()
-                            .frame(width: DesignTokens.SettingsTerminal.styleWidth)
+                            .frame(width: DesignTokens.SettingsTerminal.cursorPickerWidth)
                         }
                     }
                     if showsForce {
@@ -176,8 +178,8 @@ struct TerminalPane: View {
         }
     }
 
-    /// The four typography columns, each a label above a native control with
-    /// a system divider between them.
+    /// The four typography columns: a label above a native control, each
+    /// column on one bottom baseline and separated by a hairline divider.
     private var terminalColumns: some View {
         HStack(alignment: .top, spacing: DesignTokens.SettingsTerminal.columnGap) {
             if showsStyle {
@@ -199,7 +201,7 @@ struct TerminalPane: View {
             }
             if showsSize {
                 column("Font size", width: DesignTokens.SettingsTerminal.sizeWidth) {
-                    HStack(spacing: DesignTokens.Space.xs) {
+                    HStack(spacing: DesignTokens.Space.xxs) {
                         Image(systemName: "textformat.size")
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
@@ -213,14 +215,15 @@ struct TerminalPane: View {
                         Text("pt")
                             .foregroundStyle(.secondary)
                     }
+                    .frame(height: DesignTokens.SettingsTerminal.controlHeight)
                 }
             }
             if showsSize {
                 columnDivider
             }
             column("Weight", width: DesignTokens.SettingsTerminal.weightWidth) {
-                HStack(spacing: DesignTokens.Space.xs) {
-                    Image(systemName: "line.3.horizontal")
+                HStack(spacing: DesignTokens.Space.xxs) {
+                    Image(systemName: "textformat")
                         .foregroundStyle(.secondary)
                         .accessibilityHidden(true)
                     Text("\(currentWeight)")
@@ -229,7 +232,7 @@ struct TerminalPane: View {
                     Spacer(minLength: 0)
                 }
                 .padding(.horizontal, DesignTokens.Space.s)
-                .frame(height: DesignTokens.Height.row - DesignTokens.Space.s)
+                .frame(height: DesignTokens.SettingsTerminal.controlHeight)
                 .background(
                     RoundedRectangle(cornerRadius: DesignTokens.Radius.control, style: .continuous)
                         .fill(Color(nsColor: .quaternarySystemFill))
@@ -242,7 +245,7 @@ struct TerminalPane: View {
             }
             if showsLineHeight {
                 column("Line height", width: DesignTokens.SettingsTerminal.lineHeightWidth) {
-                    HStack(spacing: DesignTokens.Space.xs) {
+                    HStack(spacing: DesignTokens.Space.xxs) {
                         Image(systemName: "arrow.up.and.down.text.horizontal")
                             .foregroundStyle(.secondary)
                             .accessibilityHidden(true)
@@ -261,6 +264,7 @@ struct TerminalPane: View {
                         Text("%")
                             .foregroundStyle(.secondary)
                     }
+                    .frame(height: DesignTokens.SettingsTerminal.controlHeight)
                 }
             }
             Spacer(minLength: 0)
@@ -479,9 +483,20 @@ private struct TerminalPreview: View {
     let weight: TerminalFontWeight
     let lineHeight: Double
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.settingsSurface) private var surface
 
     private var palette: TerminalPalette {
         TerminalTheme.palette(for: colorScheme == .dark ? .dark : .light)
+    }
+
+    /// The inset paper follows the Settings surface; only the sample text
+    /// takes the terminal palette.
+    @ViewBuilder private var paper: some View {
+        if colorScheme == .dark {
+            surface.card.brightness(-DesignTokens.SettingsTerminal.previewDarkStep)
+        } else {
+            Color(nsColor: .textBackgroundColor)
+        }
     }
 
     private var font: Font {
@@ -527,7 +542,7 @@ private struct TerminalPreview: View {
         .minimumScaleFactor(0.8)
         .padding(DesignTokens.SettingsTerminal.previewPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.background.swiftUIColor)
+        .background(paper)
         .clipShape(
             RoundedRectangle(
                 cornerRadius: DesignTokens.SettingsTerminal.previewRadius,
@@ -553,7 +568,16 @@ private struct CursorPreview: View {
     let style: TerminalCursorStyle
     let speed: TerminalCursorBlinkSpeed
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.settingsSurface) private var surface
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @ViewBuilder private var paper: some View {
+        if colorScheme == .dark {
+            surface.card.brightness(-DesignTokens.SettingsTerminal.previewDarkStep)
+        } else {
+            Color(nsColor: .textBackgroundColor)
+        }
+    }
 
     private var palette: TerminalPalette {
         TerminalTheme.palette(for: colorScheme == .dark ? .dark : .light)
@@ -575,7 +599,7 @@ private struct CursorPreview: View {
         }
         .padding(DesignTokens.SettingsTerminal.cursorPreviewPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.background.swiftUIColor)
+        .background(paper)
         .clipShape(
             RoundedRectangle(
                 cornerRadius: DesignTokens.SettingsTerminal.previewRadius,

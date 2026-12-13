@@ -891,3 +891,35 @@ at both edges.
 
 Revisit if the system search field's bezel tone moves away from the measured
 sidebar fill, or if AppKit gains a public way to tint a control's focus ring.
+## D58 — Appearance is one card, Themes is gone, and Terminal matches the target
+
+**Accepted.** The Settings sidebar has no Themes page. There are three
+appearances, Auto, Light and Dark, all in the Interface Appearance card, and
+theme import is the card's last row. A stored `settings.lastPane = "themes"`
+restores to Interface, and the old `shortcut.settings-themes` line is ignored
+rather than rejected. The `settings-themes` shortcut action is removed from the
+catalogue because the pane it opened no longer exists.
+
+- **Appearance tiles.** Five tiles, measured from the 2x target: 109 × 82 pt,
+  10 pt apart, 8 pt captions, 12 pt continuous corners. The vertical divider
+  sits in a 14 pt gutter either side. Every caption is present; the selected
+  one is semibold. The art stays our own: a blue-indigo wallpaper with a
+  centred mini window (Auto splits light and dark) or a Paper or Glass disc,
+  at one scale in all five tiles. The ring is 3 pt of `secondaryLabelColor`
+  set 3 pt outside the tile.
+- **Pane spacing.** The picker is the native segmented control with an icon
+  and a title per segment. The Settings root supplies the one neutral graphite
+  tint (D56), so the pane sets no tint of its own; on macOS 14 and 15 it is the
+  standard segmented control.
+- **Import Theme.** The Import… capsule keeps the existing importer and its
+  one-alert failure reporting. The imported file lands in the themes folder
+  beside `config.toml` and the running app reloads it; `theme.light` and
+  `theme.dark` still choose the palettes for the terminal and keep loading
+  from old configs, but they are no longer edited in Settings.
+- **Terminal.** The Typography card holds the font row, four bottom-aligned
+  columns with hairline dividers and the live preview inset in the same card.
+  The preview paper is a Settings surface, three levels below the card in dark
+  (`SettingsTerminal.previewDarkStep`), while the sample text keeps the
+  effective palette. Colors and Cursor keep only controls backed by real keys;
+  there is no advanced-font sub-page because the app has no font-feature
+  settings to put in one.
