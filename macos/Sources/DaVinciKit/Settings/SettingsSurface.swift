@@ -8,6 +8,9 @@ import SwiftUI
 /// makes SwiftUI re-read it when the system posts an accessibility change.
 struct SettingsSurface: Equatable {
     var dark: Bool
+    /// `window.tintWithTheme`: false keeps the neutral system grouped tones
+    /// and lets the sidebar material show without a tint.
+    var tinted = true
     var revision = 0
 
     var content: Color { color(.content) }
@@ -21,7 +24,8 @@ struct SettingsSurface: Equatable {
     /// The sidebar tint over the behind-window material. The material still
     /// shows the desktop; the tint settles the measured native tone.
     var sidebarOverlay: Color {
-        color(.sidebar).opacity(
+        guard tinted else { return .clear }
+        return color(.sidebar).opacity(
             dark
                 ? DesignTokens.Settings.sidebarTintAlphaDark
                 : DesignTokens.Settings.sidebarTintAlphaLight
@@ -29,7 +33,9 @@ struct SettingsSurface: Equatable {
     }
 
     func color(_ tone: DesignTokens.Settings.Surface.Tone) -> Color {
-        Color(nsColor: DesignTokens.Settings.Surface.resolve(tone, dark: dark))
+        Color(
+            nsColor: DesignTokens.Settings.Surface.resolve(tone, dark: dark, tinted: tinted)
+        )
     }
 }
 

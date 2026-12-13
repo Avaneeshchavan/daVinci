@@ -39,8 +39,11 @@ public final class SettingsModel: ObservableObject {
     @Published public var showWindowOnLaunch: Bool
     @Published public var copyOnSelect: Bool
     @Published public var paneDimInactive: Bool
+    @Published public var paneDimAmount: Double
     @Published public var paneMaterial: PaneMaterial
     @Published public var paneHeaderControls: PaneHeaderControls
+    @Published public var paneSpacing: PaneSpacing
+    @Published public var tintWithTheme: Bool
     @Published public var cursorColor: CursorColorMode
     @Published public var cursorStyle: TerminalCursorStyle
     @Published public var cursorBlinkSpeed: TerminalCursorBlinkSpeed
@@ -100,8 +103,11 @@ public final class SettingsModel: ObservableObject {
         self.showWindowOnLaunch = config.showWindowOnLaunch
         self.copyOnSelect = config.copyOnSelect
         self.paneDimInactive = config.paneDimInactive
+        self.paneDimAmount = config.paneDimAmount
         self.paneMaterial = config.paneMaterial
         self.paneHeaderControls = config.paneHeaderControls
+        self.paneSpacing = config.paneSpacing
+        self.tintWithTheme = config.tintWithTheme
         self.cursorColor = config.cursorColor
         self.cursorStyle = config.cursorStyle
         self.cursorBlinkSpeed = config.cursorBlinkSpeed
@@ -142,6 +148,8 @@ public final class SettingsModel: ObservableObject {
         if paneHeaderControls == previous.paneHeaderControls {
             paneHeaderControls = next.paneHeaderControls
         }
+        if paneSpacing == previous.paneSpacing { paneSpacing = next.paneSpacing }
+        if paneDimAmount == previous.paneDimAmount { paneDimAmount = next.paneDimAmount }
         for flag in BoolSetting.allCases
         where flag != .cursorBlink && self[keyPath: flag.model] == previous[keyPath: flag.config] {
             self[keyPath: flag.model] = next[keyPath: flag.config]
@@ -298,6 +306,26 @@ public final class SettingsModel: ObservableObject {
         var updated = lastSaved
         updated.paneHeaderControls = mode
         save([.string("pane.headerControls", mode.rawValue)], updated: updated)
+    }
+
+    public func commitPaneSpacing() {
+        let spacing = paneSpacing
+        guard spacing != lastSaved.paneSpacing else { return }
+        var updated = lastSaved
+        updated.paneSpacing = spacing
+        save([.string("pane.spacing", spacing.rawValue)], updated: updated)
+    }
+
+    public func commitPaneDimAmount() {
+        let amount = min(
+            max(paneDimAmount, AppConfig.paneDimAmountRange.lowerBound),
+            AppConfig.paneDimAmountRange.upperBound
+        )
+        guard amount != lastSaved.paneDimAmount else { return }
+        paneDimAmount = amount
+        var updated = lastSaved
+        updated.paneDimAmount = amount
+        save([.number("pane.dimAmount", amount)], updated: updated)
     }
 
     public func commitCursorColor() {
@@ -571,6 +599,8 @@ public final class SettingsModel: ObservableObject {
                     self.cursorStyle = previous.cursorStyle
                     self.paneMaterial = previous.paneMaterial
                     self.paneHeaderControls = previous.paneHeaderControls
+                    self.paneSpacing = previous.paneSpacing
+                    self.paneDimAmount = previous.paneDimAmount
                     for flag in BoolSetting.allCases {
                         self[keyPath: flag.model] = previous[keyPath: flag.config]
                     }
@@ -616,6 +646,7 @@ public enum BoolSetting: CaseIterable, Sendable {
     case showWindowOnLaunch
     case copyOnSelect
     case paneDimInactive
+    case tintWithTheme
     case cursorBlink
     case forceCursorStyle
     case minimumContrast
@@ -628,6 +659,7 @@ public enum BoolSetting: CaseIterable, Sendable {
         case .showWindowOnLaunch: "window.showOnLaunch"
         case .copyOnSelect: "terminal.copyOnSelect"
         case .paneDimInactive: "pane.dimInactive"
+        case .tintWithTheme: "window.tintWithTheme"
         case .cursorBlink: "terminal.cursor.blink"
         case .forceCursorStyle: "terminal.cursor.forceStyle"
         case .minimumContrast: "terminal.colors.minimumContrast"
@@ -643,6 +675,7 @@ public enum BoolSetting: CaseIterable, Sendable {
         case .showWindowOnLaunch: \.showWindowOnLaunch
         case .copyOnSelect: \.copyOnSelect
         case .paneDimInactive: \.paneDimInactive
+        case .tintWithTheme: \.tintWithTheme
         case .cursorBlink: \.cursorBlink
         case .forceCursorStyle: \.cursorForceStyle
         case .minimumContrast: \.minimumContrast
@@ -657,6 +690,7 @@ public enum BoolSetting: CaseIterable, Sendable {
         case .showWindowOnLaunch: \.showWindowOnLaunch
         case .copyOnSelect: \.copyOnSelect
         case .paneDimInactive: \.paneDimInactive
+        case .tintWithTheme: \.tintWithTheme
         case .cursorBlink: \.cursorBlink
         case .forceCursorStyle: \.cursorForceStyle
         case .minimumContrast: \.minimumTextContrast

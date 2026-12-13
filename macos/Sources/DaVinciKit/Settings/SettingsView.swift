@@ -127,7 +127,11 @@ public struct SettingsView: View {
     }
 
     private var surface: SettingsSurface {
-        SettingsSurface(dark: colorScheme == .dark, revision: accessibilityRevision)
+        SettingsSurface(
+            dark: colorScheme == .dark,
+            tinted: model.tintWithTheme,
+            revision: accessibilityRevision
+        )
     }
 
     private var title: String {

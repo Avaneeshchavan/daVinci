@@ -106,10 +106,11 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .server: []
         case .general: [.showWindowOnLaunch]
         case .interface: [
-            .restoreWindowFrames, .dimInactivePanes, .paneMaterial,
-            .paneHeaderControls,
+            .appearance, .tintWithTheme, .paneMaterial, .paneSpacing,
+            .dimInactivePanes, .paneDimAmount, .paneHeaderControls,
+            .restoreWindowFrames,
         ]
-        case .themes: [.appearance]
+        case .themes: []
         case .terminal: [
             .fontFamily, .fontStyle, .fontSize, .fontLineHeight,
             .copyOnSelect, .saveHistory, .cursorColor, .cursorStyle,
@@ -144,7 +145,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .server: ["daemon", "server", "local", "status", "socket", "log", "version", "pid", "running"]
         case .general:
             ["version", "update", "check", "launch", "window", "start", "login", "open at login"]
-        case .interface: ["window", "restore", "position", "size"]
+        case .interface:
+            ["window", "restore", "position", "size", "appearance", "tint", "theme", "spacing", "dim"]
         case .themes: ["theme", "palette", "colors", "colours", "light", "dark"]
         case .terminal: [
             "family", "size", "line", "height", "monospaced", "weight", "text",
@@ -178,10 +180,13 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 /// the view presents it with a system control.
 enum SettingsControl: String, CaseIterable, Sendable {
     case appearance
+    case tintWithTheme
     case restoreWindowFrames
     case dimInactivePanes
+    case paneDimAmount
     case paneMaterial
     case paneHeaderControls
+    case paneSpacing
     case fontFamily
     case fontStyle
     case fontSize
@@ -206,11 +211,14 @@ enum SettingsControl: String, CaseIterable, Sendable {
 
     var keywords: [String] {
         switch self {
-        case .appearance: ["appearance", "light", "dark", "system", "mode"]
+        case .appearance: ["appearance", "light", "dark", "system", "auto", "mode"]
+        case .tintWithTheme: ["tint", "theme", "background", "neutral", "chrome"]
         case .restoreWindowFrames: ["remember", "restore", "position", "size"]
         case .dimInactivePanes: ["dim", "inactive", "focus", "unfocused", "panes"]
+        case .paneDimAmount: ["dim", "amount", "strength", "inactive", "focus", "panes"]
         case .paneMaterial: ["material", "glass", "paper", "translucent", "transparent", "panes"]
         case .paneHeaderControls: ["header", "controls", "hover", "focused", "always", "panes"]
+        case .paneSpacing: ["spacing", "gap", "comfortable", "compact", "panes"]
         case .fontFamily: ["font", "family", "choose", "monospaced"]
         case .fontStyle: ["font", "style", "face", "weight", "regular", "bold"]
         case .fontSize: ["font", "size", "points", "text"]
@@ -239,7 +247,7 @@ enum SettingsControl: String, CaseIterable, Sendable {
 extension AppearanceMode {
     var settingsTitle: String {
         switch self {
-        case .system: "System"
+        case .system: "Auto"
         case .light: "Light"
         case .dark: "Dark"
         }
