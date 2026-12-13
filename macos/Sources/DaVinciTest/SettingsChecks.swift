@@ -1445,14 +1445,20 @@ enum SettingsChecks {
             "settings notifications: the finished alert waits ten seconds",
             FinishedNoticePolicy.defaultThreshold == 10
         )
+        check(
+            "settings notifications: the real channels are in the pane",
+            SettingsView.controls(in: "notifications").isSuperset(of: [
+                "notificationPosition", "notificationSystem",
+                "notificationBadge", "notificationSounds", "notificationVolume",
+            ])
+        )
     }
 
     private static func developerChecks(_ check: (String, Bool) -> Void) {
         check(
-            "settings developer: developer mode is the only config control",
-            SettingsView.controls(in: "developer").contains("developerMode")
+            "settings developer: developer mode is the developer config control",
+            SettingsView.controls(in: "developer") == ["developerMode"]
                 && SettingsView.controls(in: "server").isEmpty
-                && SettingsView.controls(in: "notifications").isEmpty
                 && SettingsView.controls(in: "machines") == ["sshAgent"]
         )
         withTemporaryConfig { config in

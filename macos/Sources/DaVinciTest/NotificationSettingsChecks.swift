@@ -1,0 +1,484 @@
+import AppKit
+@testable import DaVinciKit
+import Foundation
+import Workspace
+
+/// Checks for the Notifications page: the six toast positions, the activity
+/// channel routing, the live centre, and the config keys the page writes.
+@MainActor
+enum NotificationSettingsChecks {
+    static func run(_ check: (String, Bool) -> Void) {
+        positionChecks(check)
+        routingChecks(check)
+        centerChecks(check)
+        configChecks(check)
+        paneChecks(check)
+    }
+
+    // MARK: - Toast positions
+
+    private static func positionChecks(_ check: (String, Bool) -> Void) {
+        check(
+            "notifications: the six toast positions have their own words",
+            ToastPosition.allCases.count == 6
+                && ToastPosition.topLeading.words == "top left"
+                && ToastPosition.bottomTrailing.title == "Bottom right"
+        )
+        check(
+            "notifications: the default position is bottom trailing",
+            ToastPosition.bottomTrailing == NotificationPreferences.default.position
+        )
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("davinci-toast-positions-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let saved = ActivityNotificationCenter.shared.preferences
+        defer {
+            ActivityNotificationCenter.shared.apply(saved)
+            try? FileManager.default.removeItem(at: directory)
+        }
+
+        for position in ToastPosition.allCases {
+            ActivityNotificationCenter.shared.apply(
+                NotificationPreferences(position: position)
+            )
+            let window = positionWindow()
+            let toast = ConnectionToast.showFailure(
+                title: "A position check",
+                reason: "The toast follows the corner setting.",
+                actionTitle: nil,
+                in: window,
+                cause: .control
+            )
+            window.contentView?.layoutSubtreeIfNeeded()
+            let content = window.contentView
+            let frame = toast.visualView.frame
+            let bounds = content?.bounds ?? .zero
+            let insets = content?.safeAreaInsets ?? NSEdgeInsets()
+            let inset = DesignTokens.Space.l
+            let horizontal: Bool
+            switch position.horizontal {
+            case .leading:
+                horizontal = abs(frame.minX - (bounds.minX + insets.left + inset)) < 0.5
+            case .centre:
+                horizontal = abs(frame.midX - bounds.midX) < 0.5
+            case .trailing:
+                horizontal = abs(frame.maxX - (bounds.maxX - insets.right - inset)) < 0.5
+            }
+            let vertical: Bool
+            if position.isTop {
+                vertical = abs(frame.maxY - (bounds.maxY - insets.top - inset)) < 0.5
+            } else {
+                vertical = abs(frame.minY - (bounds.minY + insets.bottom + inset)) < 0.5
+            }
+            check(
+                "toast position: \(position.rawValue) anchors at its edge",
+                horizontal && vertical
+            )
+            check(
+                "toast position: \(position.rawValue) renders offscreen",
+                content.map {
+                    render($0, to: directory.appendingPathComponent("toast-\(position.rawValue).png"))
+                } ?? false
+            )
+            ConnectionToast.dismiss(cause: .control, in: window)
+            window.orderOut(nil)
+        }
+
+        // Two toasts stack away from the edge they sit on.
+        for position in [ToastPosition.bottomTrailing, .topTrailing] {
+            ActivityNotificationCenter.shared.apply(
+                NotificationPreferences(position: position)
+            )
+            let window = positionWindow()
+            let first = ConnectionToast.showFailure(
+                host: "one.example",
+                reason: "Unreachable.",
+                in: window,
+                retry: {}
+            )
+            let second = ConnectionToast.showFailure(
+                host: "two.example",
+                reason: "Unreachable.",
+                in: window,
+                retry: {}
+            )
+            window.contentView?.layoutSubtreeIfNeeded()
+            let older = first.visualView.frame
+            let newer = second.visualView.frame
+            let stacked = position.isTop
+                ? abs(older.maxY - (newer.minY - DesignTokens.Space.m)) < 0.5
+                : abs(older.minY - (newer.maxY + DesignTokens.Space.m)) < 0.5
+            check(
+                "toast position: two \(position.rawValue) toasts stack away from the edge",
+                stacked
+            )
+            ConnectionToast.dismiss(host: "one.example", in: window)
+            ConnectionToast.dismiss(host: "two.example", in: window)
+            window.orderOut(nil)
+        }
+
+        // The undo toast follows the same six corners.
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
+        let undo = UndoToastView()
+        undo.install(over: container)
+        var undoOK = true
+        for position in ToastPosition.allCases {
+            let frame = undo.frameForSuperview(bounds: container.bounds, position: position)
+            let expectedX: CGFloat
+            switch position.horizontal {
+            case .leading: expectedX = container.bounds.minX + UndoToastView.horizontalInset
+            case .centre: expectedX = container.bounds.midX - frame.width / 2
+            case .trailing: expectedX = container.bounds.maxX - UndoToastView.horizontalInset - frame.width
+            }
+            let expectedY = position.isTop
+                ? container.bounds.maxY - UndoToastView.verticalInset - UndoToastView.height
+                : container.bounds.minY + UndoToastView.verticalInset
+            undoOK = undoOK
+                && abs(frame.minX - expectedX) < 0.5
+                && abs(frame.minY - expectedY) < 0.5
+                && abs(frame.width - 400) < 0.5
+        }
+        check("toast position: the undo toast follows all six corners", undoOK)
+    }
+
+    // MARK: - Routing
+
+    private static func routingChecks(_ check: (String, Bool) -> Void) {
+        var preferences = NotificationPreferences.default
+        preferences.systemNotifications = true
+        preferences.dockBadge = true
+        preferences.sounds = true
+        check(
+            "notifications: the failed state uses every channel by default",
+            ActivityRouting.delivery(for: .failed, preferences: preferences)
+                == [.systemNotification, .dockBadge, .sound]
+        )
+        check(
+            "notifications: the done state stays quiet by default",
+            ActivityRouting.delivery(for: .done, preferences: preferences)
+                == [.systemNotification, .dockBadge]
+        )
+        check(
+            "notifications: a working pane is quiet by default",
+            ActivityRouting.delivery(for: .working, preferences: preferences).isEmpty
+        )
+
+        preferences.states[.working] = ActivityChannels(
+            systemNotification: true,
+            dockBadge: true,
+            sound: true,
+            soundName: "Ping"
+        )
+        check(
+            "notifications: a state switch routes to its channel",
+            ActivityRouting.delivery(for: .working, preferences: preferences)
+                == [.systemNotification, .dockBadge, .sound]
+        )
+        preferences.systemNotifications = false
+        check(
+            "notifications: the master switch gates the state switch",
+            ActivityRouting.delivery(for: .working, preferences: preferences)
+                == [.dockBadge, .sound]
+        )
+        preferences.dockBadge = false
+        preferences.sounds = false
+        check(
+            "notifications: every master switch gates its channel",
+            ActivityRouting.delivery(for: .working, preferences: preferences).isEmpty
+        )
+
+        let joined = ActivityChannels(
+            systemNotification: true,
+            dockBadge: true,
+            sound: true
+        ).summary
+        check(
+            "notifications: a state summary joins its channel names",
+            joined.localizedCaseInsensitiveContains("Notifications")
+                && joined.localizedCaseInsensitiveContains("Dock Badge")
+                && joined.localizedCaseInsensitiveContains("Sound")
+                && ActivityChannels().summary == "None"
+        )
+
+        let sounds = SystemSoundCatalog.names()
+        check(
+            "notifications: the sound list comes from the system and covers the default",
+            sounds.contains(SystemSoundCatalog.defaultName) && sounds.count >= 1
+        )
+    }
+
+    // MARK: - The live centre
+
+    private static func centerChecks(_ check: (String, Bool) -> Void) {
+        var preferences = NotificationPreferences.default
+        preferences.states[.working] = ActivityChannels(
+            systemNotification: true,
+            dockBadge: true,
+            sound: true,
+            soundName: "Ping"
+        )
+        let base = Date(timeIntervalSince1970: 1_000)
+        var notices: [FinishedNotice] = []
+        var sounds: [(String, Int)] = []
+        var badges: [String?] = []
+        let center = ActivityNotificationCenter(
+            preferences: preferences,
+            deliver: { notices.append($0) },
+            playSound: { name, volume in
+                sounds.append((name, volume))
+                return true
+            },
+            setBadge: { badges.append($0) },
+            isAppActive: { false },
+            now: { base }
+        )
+        let pane = PaneID()
+        let progress = WorkspacePaneProgress(state: .indeterminate)
+
+        center.noteProgress(pane: pane, title: "build", progress: progress, at: base)
+        check(
+            "notifications: a working pane posts one notice, one sound and a badge",
+            notices.count == 1
+                && notices.first?.title == "Working"
+                && sounds.count == 1
+                && sounds.first?.0 == "Ping"
+                && sounds.first?.1 == preferences.volume
+                && (badges.last ?? nil) == "1"
+        )
+        center.noteProgress(
+            pane: pane,
+            title: "build",
+            progress: progress,
+            at: base.addingTimeInterval(1)
+        )
+        check(
+            "notifications: a repeated poll does not repeat an alert",
+            notices.count == 1 && sounds.count == 1
+        )
+        center.noteProgress(
+            pane: pane,
+            title: "build",
+            progress: nil,
+            at: base.addingTimeInterval(2)
+        )
+        check(
+            "notifications: a short report clearing is not Done",
+            center.panes(in: .done).isEmpty && notices.count == 1
+        )
+
+        center.noteProgress(
+            pane: pane,
+            title: "build",
+            progress: progress,
+            at: base.addingTimeInterval(10)
+        )
+        center.noteProgress(
+            pane: pane,
+            title: "build",
+            progress: nil,
+            at: base.addingTimeInterval(25)
+        )
+        check(
+            "notifications: a long report clearing becomes Done and badged",
+            center.panes(in: .done) == [pane]
+                && notices.last?.title == "Done"
+                && (badges.last ?? nil) == "1"
+        )
+
+        let failing = PaneID()
+        center.noteProgress(
+            pane: failing,
+            title: "tests",
+            progress: WorkspacePaneProgress(state: .error),
+            at: base.addingTimeInterval(30)
+        )
+        check(
+            "notifications: an error report is Failed and sounds",
+            center.panes(in: .failed) == [failing]
+                && notices.last?.title == "Failed"
+                && sounds.count == 3
+                && (badges.last ?? nil) == "2"
+        )
+
+        center.viewed()
+        check(
+            "notifications: viewing the app clears the Dock badge",
+            center.badgeCount == 0 && (badges.last ?? nil) == nil
+        )
+
+        center.noteProgress(
+            pane: pane,
+            title: "build",
+            progress: progress,
+            at: base.addingTimeInterval(40)
+        )
+        check(
+            "notifications: a still-working pane is counted again after viewing",
+            center.badgeCount == 1
+        )
+        center.forget(pane)
+        check(
+            "notifications: closing a pane removes it from the count",
+            center.badgeCount == 0
+        )
+
+        // A focused app gets no system banner; the badge and sound still work.
+        notices.removeAll()
+        let focused = ActivityNotificationCenter(
+            preferences: preferences,
+            deliver: { notices.append($0) },
+            playSound: { _, _ in true },
+            setBadge: { _ in },
+            isAppActive: { true },
+            now: { base }
+        )
+        focused.noteProgress(pane: pane, title: "build", progress: progress, at: base)
+        check("notifications: a focused app posts no system banner", notices.isEmpty)
+
+        var quiet = preferences
+        quiet.systemNotifications = false
+        quiet.dockBadge = false
+        quiet.sounds = false
+        var playedSilently = false
+        var badgedSilently = false
+        let silent = ActivityNotificationCenter(
+            preferences: quiet,
+            deliver: { notices.append($0) },
+            playSound: { _, _ in
+                playedSilently = true
+                return true
+            },
+            setBadge: { label in
+                badgedSilently = label != nil
+            },
+            isAppActive: { false },
+            now: { base }
+        )
+        silent.noteProgress(pane: pane, title: "build", progress: progress, at: base)
+        check(
+            "notifications: all master switches off leave every channel silent",
+            silent.badgeCount == 0 && !playedSilently && !badgedSilently
+        )
+    }
+
+    // MARK: - Config
+
+    private static func configChecks(_ check: (String, Bool) -> Void) {
+        let text = """
+        notifications.position = "top-centre"
+        notifications.system = false
+        notifications.badge = false
+        notifications.sound = false
+        notifications.volume = 35
+        notifications.working.system = true
+        notifications.working.badge = true
+        notifications.done.sound = true
+        notifications.done.soundName = "Ping"
+        """
+        if let config = try? ConfigLoader.parse(Data(text.utf8)) {
+            check(
+                "notifications config: every key lands in its field",
+                config.notifications.position == .top
+                    && config.notifications.systemNotifications == false
+                    && config.notifications.dockBadge == false
+                    && config.notifications.sounds == false
+                    && config.notifications.volume == 35
+                    && config.notifications.channels(for: .working).systemNotification
+                    && config.notifications.channels(for: .working).dockBadge
+                    && config.notifications.channels(for: .done).sound
+                    && config.notifications.channels(for: .done).soundName == "Ping"
+            )
+        } else {
+            check("notifications config: every key lands in its field", false)
+        }
+
+        check(
+            "notifications config: an unknown position is rejected with its line",
+            parseError("notifications.position = \"middle\"")?.line == 1
+        )
+        check(
+            "notifications config: a volume outside 0 through 100 is rejected",
+            parseError("notifications.volume = 101") != nil
+                && parseError("notifications.volume = -1") != nil
+        )
+        check(
+            "notifications config: an unknown state is rejected",
+            parseError("notifications.blocked.system = true") != nil
+        )
+
+        let defaults = AppConfig.default.notifications
+        check(
+            "notifications config: the defaults are the measured behaviour",
+            defaults.position == .bottomTrailing
+                && defaults.systemNotifications
+                && defaults.dockBadge
+                && defaults.sounds
+                && defaults.volume == 70
+                && defaults.channels(for: .failed).systemNotification
+                && !defaults.channels(for: .done).sound
+        )
+        var clamped = NotificationPreferences.default
+        clamped.setVolume(140)
+        check("notifications config: the volume clamps to 0 through 100", clamped.volume == 100)
+    }
+
+    private static func paneChecks(_ check: (String, Bool) -> Void) {
+        let controls = SettingsView.controls(in: "notifications")
+        check(
+            "notifications settings: the pane owns its five controls",
+            controls == [
+                "notificationPosition", "notificationSystem", "notificationBadge",
+                "notificationSounds", "notificationVolume",
+            ]
+        )
+        check(
+            "notifications settings: search finds the toast and volume rows",
+            SettingsView.matches("toast", section: "notifications")
+                && SettingsView.matches("volume", section: "notifications")
+                && SettingsView.matches("working", section: "notifications")
+                && !SettingsView.matches("bluetooth", section: "notifications")
+        )
+    }
+
+    // MARK: - Helpers
+
+    private static func positionWindow() -> NSWindow {
+        let window = AppWindow.make(version: "test")
+        window.contentView = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 500))
+        return window
+    }
+
+    private static func render(_ view: NSView, to url: URL) -> Bool {
+        let bounds = view.bounds
+        guard bounds.width > 0, bounds.height > 0,
+              let rep = NSBitmapImageRep(
+                  bitmapDataPlanes: nil,
+                  pixelsWide: Int(bounds.width * 2),
+                  pixelsHigh: Int(bounds.height * 2),
+                  bitsPerSample: 8,
+                  samplesPerPixel: 4,
+                  hasAlpha: true,
+                  isPlanar: false,
+                  colorSpaceName: .deviceRGB,
+                  bytesPerRow: 0,
+                  bitsPerPixel: 0
+              )
+        else { return false }
+        rep.size = bounds.size
+        view.cacheDisplay(in: bounds, to: rep)
+        guard let data = rep.representation(using: .png, properties: [:]) else { return false }
+        return (try? data.write(to: url)) != nil && data.count > 1000
+    }
+
+    private static func parseError(_ text: String) -> ConfigError? {
+        do {
+            _ = try ConfigLoader.parse(Data(text.utf8))
+            return nil
+        } catch let error as ConfigError {
+            return error
+        } catch {
+            return nil
+        }
+    }
+}
