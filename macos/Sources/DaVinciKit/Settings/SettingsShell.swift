@@ -1,6 +1,58 @@
 import AppKit
 import SwiftUI
 
+/// The icon style the system advertises to its own setting tiles.
+///
+/// macOS has no public API for the Icon & widget style. System Settings
+/// records it in the global `AppleIconAppearanceTheme` default, so the
+/// sidebar reads that key and follows the same look. A missing key, or any
+/// value the system does not use, falls back to the colour style.
+enum SettingsIconStyle: String, Equatable {
+    case colour
+    case dark
+
+    static let defaultsKey = "AppleIconAppearanceTheme"
+    /// A test-only override for the offscreen renders. It never writes the
+    /// user's defaults.
+    static let overrideVariable = "DAVINCI_ICON_STYLE"
+
+    static func resolve(
+        theme: String?,
+        windowIsDark: Bool,
+        override: String? = nil
+    ) -> SettingsIconStyle {
+        if let override, let style = SettingsIconStyle(rawValue: override) {
+            return style
+        }
+        guard let theme else { return .colour }
+        if theme.hasSuffix("Dark") { return .dark }
+        if theme.contains("Automatic") { return windowIsDark ? .dark : .colour }
+        return .colour
+    }
+
+    static func current(windowIsDark: Bool) -> SettingsIconStyle {
+        resolve(
+            theme: UserDefaults.standard.string(forKey: defaultsKey),
+            windowIsDark: windowIsDark,
+            override: ProcessInfo.processInfo.environment[overrideVariable]
+        )
+    }
+}
+
+private struct SettingsIconStyleKey: EnvironmentKey {
+    static let defaultValue = SettingsIconStyle.colour
+}
+
+extension EnvironmentValues {
+    /// The icon style every sidebar tile follows. `SettingsView` refreshes it
+    /// when the window becomes active, its appearance changes or the system
+    /// posts an interface-theme change.
+    var settingsIconStyle: SettingsIconStyle {
+        get { self[SettingsIconStyleKey.self] }
+        set { self[SettingsIconStyleKey.self] = newValue }
+    }
+}
+
 /// The Settings sidebar: the native search field, the live Server status row
 /// and the tiled pane rows in four groups. The column keeps the behind-window
 /// sidebar material and overlays the tone derived from the terminal palette,
@@ -67,9 +119,17 @@ struct SettingsSidebar: View {
         // has to be disabled after focusable() or the system draws its ring
         // down both edges of the sidebar.
         .focusEffectDisabled()
+        // One 0.5 pt line in the system separator source, at the alpha that
+        // lands on the in-card row dividers' measured tone. The old line used
+        // the full separator tone and read twice as bright as the cards.
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(Color(nsColor: .separatorColor))
+                .opacity(
+                    surface.dark
+                        ? DesignTokens.Settings.settingsDividerAlphaDark
+                        : DesignTokens.Settings.settingsDividerAlphaLight
+                )
                 .frame(width: DesignTokens.Line.settingsSeparator)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
@@ -96,10 +156,7 @@ struct SettingsSidebar: View {
                 )
             }
         }
-        .frame(
-            width: DesignTokens.Settings.searchWidth,
-            height: DesignTokens.Settings.searchHeight
-        )
+        .frame(width: DesignTokens.Settings.searchWidth)
     }
 
     /// The live daemon row. It uses daVinci's own app icon and the daemon's
@@ -131,7 +188,7 @@ struct SettingsSidebar: View {
             }
             .padding(.leading, statusInset)
             .frame(height: DesignTokens.Settings.statusRowHeight)
-            .background(rowBackground(selected: selection == .server))
+            .background(statusBackground(selected: selection == .server))
             .contentShape(RoundedRectangle(cornerRadius: DesignTokens.Settings.selectionRadius))
         }
         .buttonStyle(.plain)
@@ -158,13 +215,16 @@ struct SettingsSidebar: View {
         .accessibilityAddTraits(selection == pane ? .isSelected : [])
     }
 
-    private func rowBackground(selected: Bool) -> some View {
+    /// The status row's fill is taller than a group row's: an equal 5 pt gap
+    /// above, below and to the left of the 28 pt app icon, as the owner's
+    /// rule asks.
+    private func statusBackground(selected: Bool) -> some View {
         RoundedRectangle(
             cornerRadius: DesignTokens.Settings.selectionRadius,
             style: .continuous
         )
         .fill(selected ? surface.selection : Color.clear)
-        .frame(height: DesignTokens.Settings.selectionHeight)
+        .frame(height: DesignTokens.Settings.statusSelectionHeight)
     }
 
     /// The selection order for the arrow keys: the status row, then each
@@ -193,11 +253,64 @@ struct SettingsSidebar: View {
 /// The native search field. Its rounded bezel is the capsule the window
 /// measures: one magnifier, a centred placeholder and the caret inside the
 /// field. The field owns its fill and focus look, so no shape sits behind it.
-struct SettingsSearchField: NSViewRepresentable {
+///
+/// The large control size is applied on the SwiftUI side as well as to the
+/// AppKit field, because SwiftUI propagates its environment size to a hosted
+/// AppKit control and would otherwise shrink the large bezel back to the
+/// regular 24 pt height.
+struct SettingsSearchField: View {
     @Binding var text: String
     var focusRequests: Int
     var onSubmit: () -> Void
     var placeholder = "Search Settings"
+    /// The Shortcuts filter draws the measured 1 pt edge and the graphite
+    /// editing ring. The sidebar search keeps the borderless native capsule.
+    var showsFilterChrome = false
+    @State private var isEditing = false
+
+    var body: some View {
+        SearchFieldRepresentable(
+            text: $text,
+            focusRequests: focusRequests,
+            onSubmit: onSubmit,
+            placeholder: placeholder,
+            showsFilterChrome: showsFilterChrome,
+            isEditing: $isEditing
+        )
+        .controlSize(.large)
+        .frame(height: DesignTokens.Settings.searchFieldHeight)
+        .overlay {
+            if showsFilterChrome {
+                Capsule(style: .continuous)
+                    .strokeBorder(
+                        Color(nsColor: DesignTokens.Settings.filterEdgeColour),
+                        lineWidth: DesignTokens.Settings.filterEdge
+                    )
+                    .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            if showsFilterChrome, isEditing {
+                Capsule(style: .continuous)
+                    .inset(by: -DesignTokens.Settings.filterFocusRing)
+                    .strokeBorder(
+                        Color(nsColor: DesignTokens.Settings.controlTint)
+                            .opacity(DesignTokens.Settings.filterFocusRingAlpha),
+                        lineWidth: DesignTokens.Settings.filterFocusRing
+                    )
+                    .allowsHitTesting(false)
+            }
+        }
+    }
+}
+
+private struct SearchFieldRepresentable: NSViewRepresentable {
+    @Binding var text: String
+    var focusRequests: Int
+    var onSubmit: () -> Void
+    var placeholder: String
+    var showsFilterChrome: Bool
+    @Binding var isEditing: Bool
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
@@ -206,15 +319,18 @@ struct SettingsSearchField: NSViewRepresentable {
         field.isBordered = true
         field.isBezeled = true
         field.bezelStyle = .roundedBezel
-        // The large control size is what gives the native bezel the measured
-        // 27 and 29 pt height and the 15–16 pt magnifier; the frame keeps the
-        // exact heights on each surface. SwiftUI may apply its own control
-        // size to the view, so the cell is set directly as well.
         field.controlSize = .large
         field.cell?.controlSize = .large
         field.focusRingType = .none
         field.sendsSearchStringImmediately = true
         field.sendsWholeSearchString = false
+        field.drawsBackground = true
+        let fill = surfaceFill(for: field)
+        field.backgroundColor = fill
+        if let cell = field.cell as? NSSearchFieldCell {
+            cell.drawsBackground = true
+            cell.backgroundColor = fill
+        }
         field.delegate = context.coordinator
         field.setAccessibilityLabel(placeholder)
         return field
@@ -228,6 +344,9 @@ struct SettingsSearchField: NSViewRepresentable {
             field.placeholderString = placeholder
             field.setAccessibilityLabel(placeholder)
         }
+        let fill = surfaceFill(for: field)
+        field.backgroundColor = fill
+        (field.cell as? NSSearchFieldCell)?.backgroundColor = fill
         context.coordinator.onSubmit = onSubmit
         guard context.coordinator.focusRequests != focusRequests else { return }
         context.coordinator.focusRequests = focusRequests
@@ -236,19 +355,50 @@ struct SettingsSearchField: NSViewRepresentable {
         }
     }
 
+    /// The field paints the native bezel over the derived surface tone, so the
+    /// sidebar search stays the quiet #202020 capsule and the filter matches
+    /// the field tone in both appearances.
+    private func surfaceFill(for field: NSSearchField) -> NSColor {
+        let dark = field.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        return DesignTokens.Settings.Surface.resolve(
+            showsFilterChrome ? .field : .searchField,
+            dark: dark
+        )
+    }
+
     func makeCoordinator() -> Coordinator {
-        Coordinator(text: $text, onSubmit: onSubmit, focusRequests: focusRequests)
+        Coordinator(
+            text: $text,
+            onSubmit: onSubmit,
+            focusRequests: focusRequests,
+            isEditing: $isEditing
+        )
     }
 
     final class Coordinator: NSObject, NSSearchFieldDelegate {
         let text: Binding<String>
         var onSubmit: () -> Void
         var focusRequests: Int
+        let isEditing: Binding<Bool>
 
-        init(text: Binding<String>, onSubmit: @escaping () -> Void, focusRequests: Int) {
+        init(
+            text: Binding<String>,
+            onSubmit: @escaping () -> Void,
+            focusRequests: Int,
+            isEditing: Binding<Bool>
+        ) {
             self.text = text
             self.onSubmit = onSubmit
             self.focusRequests = focusRequests
+            self.isEditing = isEditing
+        }
+
+        func controlTextDidBeginEditing(_ notification: Notification) {
+            isEditing.wrappedValue = true
+        }
+
+        func controlTextDidEndEditing(_ notification: Notification) {
+            isEditing.wrappedValue = false
         }
 
         func controlTextDidChange(_ notification: Notification) {
@@ -308,15 +458,15 @@ struct SettingsSidebarRow: View {
     }
 }
 
-/// The rounded-square symbol tile. Every tile is a 20 pt continuous squircle
-/// with a real vertical gradient over its system tint: a white top highlight
-/// fading into a black bottom shade, then a hairline edge. The Interface and
-/// Terminal tiles compose their art from system shapes and symbols instead
-/// of taking a single glyph.
+/// The rounded-square symbol tile. The set follows the system's Icon &
+/// widget style: a colour tile is one smooth system-colour ramp with a white
+/// filled glyph, and a dark tile is the near-black squircle with the family
+/// colour's glyph, as System Settings draws its own sidebar in each style.
 struct SettingsSymbolTile: View {
     let pane: SettingsPane
     let side: CGFloat
     let symbolSize: CGFloat
+    @Environment(\.settingsIconStyle) private var iconStyle
 
     private var shape: RoundedRectangle {
         RoundedRectangle(
@@ -327,123 +477,92 @@ struct SettingsSymbolTile: View {
 
     var body: some View {
         shape
-            .fill(Color(nsColor: pane.tileFill))
-            .overlay { gradient }
+            .fill(Color(nsColor: fillColour))
+            .overlay { ramp }
             .overlay { hairline }
-            .overlay { art }
+            .overlay { glyph }
             .frame(width: side, height: side)
             .accessibilityHidden(true)
     }
 
-    /// The top highlight fades out before the bottom shade starts, so the
-    /// tile has one clean light-to-dark ramp rather than two washes.
-    private var gradient: some View {
+    private var fillColour: NSColor {
+        switch iconStyle {
+        case .colour: pane.tileTint
+        case .dark: DesignTokens.Settings.tileDarkTop
+        }
+    }
+
+    private var ramp: some View {
         LinearGradient(
-            stops: [
-                .init(
-                    color: .white.opacity(highlight),
-                    location: 0
-                ),
-                .init(color: .white.opacity(0), location: DesignTokens.Settings.tileHighlightFade),
-                .init(color: .black.opacity(shade), location: 1),
-            ],
+            colors: rampColours,
             startPoint: .top,
             endPoint: .bottom
         )
         .clipShape(shape)
     }
 
-    private var highlight: CGFloat {
-        pane.tileStyle == .dark
-            ? DesignTokens.Settings.tileDarkHighlight
-            : DesignTokens.Settings.tileGradientHighlight
-    }
-
-    private var shade: CGFloat {
-        DesignTokens.Settings.tileGradientShade
+    private var rampColours: [Color] {
+        switch iconStyle {
+        case .colour:
+            [
+                Color(nsColor: DesignTokens.Settings.tileTop(pane.tileTint)),
+                Color(nsColor: DesignTokens.Settings.tileBottom(pane.tileTint)),
+            ]
+        case .dark:
+            [
+                Color(nsColor: DesignTokens.Settings.tileDarkTop),
+                Color(nsColor: DesignTokens.Settings.tileDarkBottom),
+            ]
+        }
     }
 
     private var hairline: some View {
-        shape.strokeBorder(
-            Color.white.opacity(DesignTokens.Settings.tileStrokeAlpha),
-            lineWidth: DesignTokens.Settings.tileStroke
-        )
-    }
-
-    @ViewBuilder private var art: some View {
-        switch pane.tileArt {
-        case .symbol:
-            Image(systemName: pane.symbol)
-                .font(
-                    .system(
-                        size: symbolSize * pane.tileSymbolScale,
-                        weight: .regular
-                    )
+        Group {
+            switch iconStyle {
+            case .colour:
+                shape.strokeBorder(
+                    Color.white.opacity(DesignTokens.Settings.tileStrokeAlpha),
+                    lineWidth: DesignTokens.Settings.tileStroke
                 )
-                .foregroundStyle(Color(nsColor: pane.tileSymbolColor))
-        case .interfaceWindow:
-            interfaceWindow
-        case .terminalPrompt:
-            terminalPrompt
-        }
-    }
-
-    /// The Interface tile: three traffic-light dots over two rounded panels,
-    /// composed from shapes in the system's own colours.
-    private var interfaceWindow: some View {
-        VStack(spacing: DesignTokens.Settings.tilePanelGap) {
-            HStack(spacing: DesignTokens.Settings.tileDotGap) {
-                dot(DesignTokens.Color.settingsTileRed)
-                dot(DesignTokens.Color.settingsTileOrange)
-                dot(DesignTokens.Color.settingsTileGreen)
-            }
-            HStack(spacing: DesignTokens.Settings.tilePanelGap) {
-                panel
-                panel
+            case .dark:
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            .white.opacity(DesignTokens.Settings.tileDarkRimTop),
+                            .white.opacity(DesignTokens.Settings.tileDarkRimBottom),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: DesignTokens.Settings.tileStroke
+                )
             }
         }
     }
 
-    private func dot(_ color: NSColor) -> some View {
-        Circle()
-            .fill(Color(nsColor: color))
-            .frame(
-                width: DesignTokens.Settings.tileDot,
-                height: DesignTokens.Settings.tileDot
+    private var glyph: some View {
+        Image(systemName: pane.symbol)
+            .symbolRenderingMode(.monochrome)
+            .font(
+                .system(
+                    size: symbolSize * pane.tileSymbolScale,
+                    weight: .regular
+                )
             )
+            .foregroundStyle(Color(nsColor: glyphColour))
     }
 
-    private var panel: some View {
-        RoundedRectangle(
-            cornerRadius: DesignTokens.Settings.tilePanelRadius,
-            style: .continuous
-        )
-        .fill(Color.white.opacity(DesignTokens.Settings.tilePanelAlpha))
-        .frame(
-            width: (side - DesignTokens.Settings.tilePanelGap * 3)
-                / 2,
-            height: DesignTokens.Settings.tilePanelHeight
-        )
-    }
-
-    /// The Terminal tile: a green outline chevron and the underscore bar,
-    /// composed so the prompt reads at any symbol scale.
-    private var terminalPrompt: some View {
-        ZStack {
-            Image(systemName: "chevron.right")
-                .font(
-                    .system(
-                        size: side * 0.52,
-                        weight: .medium
-                    )
-                )
-                .offset(x: -side * 0.1, y: -side * 0.04)
-            Capsule()
-                .fill(Color(nsColor: pane.tileSymbolColor))
-                .frame(width: side * 0.34, height: side * 0.075)
-                .offset(x: side * 0.17, y: side * 0.21)
+    private var glyphColour: NSColor {
+        switch iconStyle {
+        case .colour:
+            DesignTokens.Color.settingsTileSymbol
+        case .dark:
+            switch pane.tileStyle {
+            case .grey: DesignTokens.Settings.tileDarkGreyGlyph
+            case .system(let colour): DesignTokens.Settings.tileDarkGlyph(colour)
+            case .graphite: DesignTokens.Settings.tileDarkGraphiteGlyph
+            }
         }
-        .foregroundStyle(Color(nsColor: pane.tileSymbolColor))
     }
 }
 

@@ -18,6 +18,7 @@ public struct SettingsView: View {
     @State private var subpages: [String: SettingsSubpage] = [:]
     @State private var navigatingTo: SettingsLocation?
     @State private var accessibilityRevision = 0
+    @State private var iconStyle = SettingsIconStyle.colour
     @StateObject private var daemon = DaemonStatusModel()
     @Environment(\.colorScheme) private var colorScheme
 
@@ -162,6 +163,7 @@ public struct SettingsView: View {
                 .navigationTitle(title)
         }
         .environment(\.settingsSurface, surface)
+        .environment(\.settingsIconStyle, iconStyle)
         .background(surface.content)
         .toolbarBackground(.hidden, for: .windowToolbar)
         .tint(Color(nsColor: DesignTokens.Settings.controlTint))
@@ -203,7 +205,24 @@ public struct SettingsView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             daemon.refresh()
+            refreshIconStyle()
         }
+        .onChange(of: colorScheme) { _, _ in
+            refreshIconStyle()
+        }
+        .onReceive(DistributedNotificationCenter.default.publisher(
+            for: Notification.Name("AppleInterfaceThemeChangedNotification")
+        )) { _ in
+            refreshIconStyle()
+        }
+        .onAppear { refreshIconStyle() }
+    }
+
+    /// The icon style is a global system default, so it is re-read when the
+    /// window becomes active, its effective appearance changes or the system
+    /// posts a theme change. It never writes the user's defaults.
+    private func refreshIconStyle() {
+        iconStyle = SettingsIconStyle.current(windowIsDark: colorScheme == .dark)
     }
 
     /// Back and Forward in one navigation ControlGroup. The system draws the

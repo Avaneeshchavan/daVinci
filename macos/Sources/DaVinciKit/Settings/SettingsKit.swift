@@ -140,21 +140,26 @@ extension SettingsSection where Accessory == EmptyView {
 }
 
 /// A section that carries a field above the first card and a note below it.
-/// It is a `Section` with an empty body, so the grouped form draws no card
-/// around the field: the native search field sits on the content background
-/// as the measured page shows, while the footer keeps the section's note style.
+/// The field is a clear-background row inset to the cards' outer edges, so
+/// the native search field sits on the content background at exactly the
+/// card width, without the extra inset a section header adds.
 struct SettingsFieldSection<Field: View, Footer: View>: View {
     @ViewBuilder var field: Field
     @ViewBuilder var footer: Footer
 
     var body: some View {
+        // The field and its note live in the section footer, which the grouped
+        // form lays out at the cards' outer width and draws no card around.
+        // A header would add one row-text inset on each side and leave the
+        // field narrower than the cards.
         Section {
             EmptyView()
-        } header: {
-            field
-                .textCase(nil)
         } footer: {
-            footer
+            VStack(alignment: .leading, spacing: DesignTokens.Space.s) {
+                field
+                footer
+            }
+            .textCase(nil)
         }
     }
 }

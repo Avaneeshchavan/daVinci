@@ -246,13 +246,22 @@ struct SettingsFilterField: View {
     @Binding var text: String
 
     var body: some View {
-        SettingsSearchField(
-            text: $text,
-            focusRequests: 0,
-            onSubmit: {},
-            placeholder: title
-        )
-        .frame(height: DesignTokens.Settings.filterFieldHeight)
+        GeometryReader { proxy in
+            SettingsSearchField(
+                text: $text,
+                focusRequests: 0,
+                onSubmit: {},
+                placeholder: title,
+                showsFilterChrome: true
+            )
+            // The footer leaves a row-text gutter on the trailing side, so
+            // the field adds it back to land on the card's outer edge.
+            .frame(
+                width: proxy.size.width + DesignTokens.Settings.cardRowInset,
+                alignment: .leading
+            )
+        }
+        .frame(height: DesignTokens.Settings.searchFieldHeight)
     }
 }
 
