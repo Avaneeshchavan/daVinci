@@ -18,4 +18,17 @@ The linked dependency list comes from `deps/libghostty-vt-third-party.json` in t
 
 uucode's notices credit Unicode 18.0.0 data under Unicode-3.0 and [Bjoern Hoehrmann's UTF-8 decoder](https://bjoern.hoehrmann.de/utf-8/decoder/dfa/) under MIT. simdutf credits [Google Fuchsia](https://fuchsia.googlesource.com/fuchsia/) for scalar UTF-8 validation code under Apache-2.0.
 
+## JetBrains Mono
+
+daVinci bundles four static faces of [JetBrains Mono 2.304](https://github.com/JetBrains/JetBrainsMono/releases/tag/v2.304) so the terminal font menu can offer it without a system install. The archive is the official release zip `JetBrainsMono-2.304.zip`, SHA-256 `6f6376c6ed2960ea8a963cd7387ec9d76e3f629125bc33d1fdcd7eb7012f7bbf`.
+
+| File | Face |
+|---|---|
+| `JetBrainsMono-Regular.ttf` | Regular |
+| `JetBrainsMono-Bold.ttf` | Bold |
+| `JetBrainsMono-Italic.ttf` | Italic |
+| `JetBrainsMono-BoldItalic.ttf` | Bold Italic |
+
+The font is licensed under the SIL Open Font License 1.1, which allows redistribution when the license accompanies the fonts. The license text is at [third_party/fonts/jetbrains-mono/OFL.txt](third_party/fonts/jetbrains-mono/OFL.txt), and `scripts/bundle` copies it next to the fonts in the app bundle.
+
 Project names belong to their owners. Use of a dependency does not imply endorsement.

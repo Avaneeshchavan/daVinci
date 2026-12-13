@@ -22,7 +22,6 @@ struct InterfacePane: View {
     private var showsDimAmount: Bool { filter.shows(.paneDimAmount) }
     private var showsHeader: Bool { filter.shows(.paneHeaderControls) }
     private var showsRestore: Bool { filter.shows(.restoreWindowFrames) }
-    private var showsImport: Bool { filter.shows(.themeImport) }
 
     private var appearanceBinding: Binding<AppearanceMode> {
         Binding(
@@ -54,7 +53,7 @@ struct InterfacePane: View {
 
     var body: some View {
         SettingsForm(model: model) {
-            if showsAppearance || showsTint || showsMaterial || showsImport {
+            if showsAppearance || showsTint || showsMaterial {
                 SettingsSection("Appearance") {
                     if showsAppearance || showsMaterial {
                         tileGroups
@@ -65,19 +64,6 @@ struct InterfacePane: View {
                             flag: .tintWithTheme,
                             title: "Tint with theme"
                         )
-                    }
-                    if showsImport {
-                        SettingsControlRow(
-                            title: "Import Theme",
-                            detail: "Use a theme file for the light or dark appearance."
-                        ) {
-                            Button("Import…") {
-                                ThemeImporter.present(
-                                    store: ThemeStore(directory: ThemeStore.defaultDirectory())
-                                ) { _ in }
-                            }
-                            .buttonBorderShape(.capsule)
-                        }
                     }
                 } footer: {
                     if reduceTransparency && showsMaterial {

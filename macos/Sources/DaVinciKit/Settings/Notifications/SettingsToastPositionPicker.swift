@@ -53,16 +53,25 @@ struct SettingsToastPositionPicker: View {
                 style: .continuous
             )
             .strokeBorder(
-                Color(nsColor: .separatorColor),
+                Color(
+                    nsColor: isFocused
+                        ? DesignTokens.Settings.controlTint
+                        : .separatorColor
+                ),
                 lineWidth: DesignTokens.SettingsNotifications.positionBorderWidth
             )
         }
         .contentShape(Rectangle())
-        .focusable()
+        // Tab and accessibility still reach the picker; no pointer
+        // interaction moves keyboard focus to it.
+        .focusable(interactions: [])
         .focused($isFocused)
+        // The system focus effect belongs to this focusable view, so it has to
+        // be disabled after focusable() or it draws an accent-coloured ring.
+        // Keyboard focus instead brightens the picker's own graphite edge.
+        .focusEffectDisabled()
         .onMoveCommand(perform: move)
         .onKeyPress(.space) { .handled }
-        .onTapGesture { isFocused = true }
         .animation(selectionAnimation, value: selection)
         .accessibilityElement(children: .contain)
         .accessibilityHint("Use the arrow keys to choose a corner.")
@@ -91,7 +100,6 @@ struct SettingsToastPositionPicker: View {
         let highlighted = hovered == position
         return Button {
             selection = position
-            isFocused = true
         } label: {
             Capsule()
                 .fill(

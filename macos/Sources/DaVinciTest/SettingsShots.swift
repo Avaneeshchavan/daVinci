@@ -50,6 +50,48 @@ enum SettingsShots {
             }
         }
 
+        // The Shortcuts empty state and recording field, and the toast picker
+        // after a click, are part of the evidence for those pages.
+        for (appearanceName, appearance) in appearances where appearanceName != "high-contrast" {
+            expected += 1
+            if render(
+                section: "shortcuts",
+                appearance: appearance,
+                name: "settings-shortcuts-no-results-\(appearanceName)",
+                directory: directory,
+                scratch: scratch,
+                search: "zzzz"
+            ) {
+                written += 1
+            }
+            expected += 1
+            if render(
+                section: "shortcuts",
+                appearance: appearance,
+                name: "settings-shortcuts-recording-\(appearanceName)",
+                directory: directory,
+                scratch: scratch,
+                interact: { window in
+                    pressButton(in: window, label: "Show or Hide daVinci shortcut")
+                }
+            ) {
+                written += 1
+            }
+            expected += 1
+            if render(
+                section: "notifications",
+                appearance: appearance,
+                name: "settings-notifications-clicked-\(appearanceName)",
+                directory: directory,
+                scratch: scratch,
+                interact: { window in
+                    clickToastTopSlot(in: window)
+                }
+            ) {
+                written += 1
+            }
+        }
+
         // Developer mode adds the daemon, log and diagnostics cards. A scratch
         // config turns it on for one extra capture per appearance.
         var developerConfig = AppConfig.default
@@ -132,7 +174,8 @@ enum SettingsShots {
         directory: URL,
         scratch: URL,
         config: AppConfig = .default,
-        search: String = ""
+        search: String = "",
+        interact: ((NSWindow) -> Bool)? = nil
     ) -> Bool {
         NSApp.appearance = NSAppearance(named: appearance)
         let model = SettingsModel(url: scratch, config: config)
@@ -149,6 +192,15 @@ enum SettingsShots {
         window.makeKeyAndOrderFront(nil)
         window.contentView?.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        if let interact {
+            guard interact(window) else {
+                window.orderOut(nil)
+                controller.close()
+                return false
+            }
+            window.contentView?.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        }
         let captured = capture(
             window,
             to: directory.appendingPathComponent("\(name).png")
@@ -156,6 +208,56 @@ enum SettingsShots {
         window.orderOut(nil)
         controller.close()
         return captured
+    }
+
+    /// Presses a recorder, which is a real `NSButton` in the view tree.
+    private static func pressButton(in window: NSWindow, label: String) -> Bool {
+        guard let content = window.contentView else { return false }
+        return pressButton(in: content, label: label)
+    }
+
+    private static func pressButton(in view: NSView, label: String) -> Bool {
+        if view.accessibilityLabel()?.contains(label) == true,
+           let button = view as? NSButton {
+            button.performClick(nil)
+            return true
+        }
+        for child in view.subviews {
+            if pressButton(in: child, label: label) { return true }
+        }
+        return false
+    }
+
+    /// Clicks the middle capsule of the picker's top row. The picker's 96 pt
+    /// frame sits 30.5 pt inside the content's trailing edge and its top at
+    /// 96 pt from the content top, both measured in the 2x render.
+    private static func clickToastTopSlot(in window: NSWindow) -> Bool {
+        guard let content = window.contentView else { return false }
+        let bounds = content.bounds
+        let x = bounds.width - 30.5
+            - DesignTokens.SettingsNotifications.positionWidth
+            + DesignTokens.SettingsNotifications.positionInset
+            + DesignTokens.SettingsNotifications.positionSlotWidth
+            + DesignTokens.SettingsNotifications.positionSlotGap
+            + DesignTokens.SettingsNotifications.positionSlotWidth / 2
+        let y = bounds.height - 96
+            - DesignTokens.SettingsNotifications.positionTopInset
+            - DesignTokens.SettingsNotifications.positionSlotHeight / 2
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            guard let event = NSEvent.mouseEvent(
+                with: type,
+                location: NSPoint(x: x, y: y),
+                modifierFlags: [],
+                timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber,
+                context: nil,
+                eventNumber: 0,
+                clickCount: 1,
+                pressure: type == .leftMouseDown ? 1 : 0
+            ) else { return false }
+            window.sendEvent(event)
+        }
+        return true
     }
 
     private static func writeScratchMachines(to url: URL) -> Bool {

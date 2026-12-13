@@ -202,6 +202,23 @@ for document in LICENSE THIRD_PARTY_NOTICES.md; do
   fi
 done
 
+# Bundle the terminal font faces so the font menu can offer a family macOS does
+# not ship (D62). ATSApplicationFontsPath activates them for this app's process
+# only; nothing is installed system-wide. Copy before signing so the seal
+# covers every file.
+fonts_dir="$bundle/Contents/Resources/Fonts"
+mkdir -p "$fonts_dir"
+for font in \
+  JetBrainsMono-Regular.ttf \
+  JetBrainsMono-Bold.ttf \
+  JetBrainsMono-Italic.ttf \
+  JetBrainsMono-BoldItalic.ttf \
+  OFL.txt; do
+  source="$root/third_party/fonts/jetbrains-mono/$font"
+  [ -f "$source" ] || die "missing bundled font file: $source"
+  cp "$source" "$fonts_dir/$font"
+done
+
 # The app ships no custom icon: macOS draws its generic application icon for
 # the bundle (D39). No icon key and no compiled icon resource is written.
 
@@ -226,6 +243,9 @@ plist="$bundle/Contents/Info.plist"
     printf '\t<key>NSHumanReadableCopyright</key><string>Copyright (c) 2026 daVinci contributors. MIT licensed.</string>\n'
   fi
   printf '\t<key>NSHighResolutionCapable</key><true/>\n'
+  # Process-scoped font activation for Contents/Resources/Fonts (D62). No
+  # system-wide install and no registration code.
+  printf '\t<key>ATSApplicationFontsPath</key><string>Fonts</string>\n'
   # The app names the daemon and the shell as helpers, but macOS attributes a
   # privacy prompt to the signed app. These descriptions are the text those
   # prompts show, and none of them is requested at launch: a terminal touches
