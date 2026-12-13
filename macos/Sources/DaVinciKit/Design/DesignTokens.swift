@@ -427,10 +427,9 @@ public enum DesignTokens {
         /// A bound chord on the grouped card.
         public static var recorderFill: NSColor { .secondarySystemFill }
         /// An unbound row stays one step quieter than a bound one.
-        public static var recorderUnboundFill: NSColor { .quaternarySystemFill }
-        /// The field tone while recording, a step above the card but below
-        /// a bound chord, as the target shows a quieter recording field.
-        public static var recorderRecordingFill: NSColor { .tertiarySystemFill }
+        public static var recorderUnboundFill: NSColor { .tertiarySystemFill }
+        /// The field tone while recording, one step below an unbound row.
+        public static var recorderRecordingFill: NSColor { .quaternarySystemFill }
         /// The graphite focus ring while a chord is being recorded. The
         /// outer ring is the separator tone and the inner hairline the quiet
         /// label tone, so the ring reads as two tones without using blue.

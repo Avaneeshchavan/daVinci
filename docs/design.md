@@ -607,8 +607,8 @@ the same 24 pt size as a native status glyph.
 | `SettingsShortcuts.recorderHeight` | 24 | the recorder's height |
 | `SettingsShortcuts.recorderRadius` | 6 | the recorder's continuous corner; a rounded rectangle, not a capsule |
 | `SettingsShortcuts.recorderFill` | `secondarySystemFill` | a bound chord's fill, one step above the card |
-| `SettingsShortcuts.recorderUnboundFill` | `quaternarySystemFill` | an unbound row's quieter fill |
-| `SettingsShortcuts.recorderRecordingFill` | `tertiarySystemFill` | the recording field, between the two |
+| `SettingsShortcuts.recorderUnboundFill` | `tertiarySystemFill` | an unbound row's quieter fill |
+| `SettingsShortcuts.recorderRecordingFill` | `quaternarySystemFill` | the recording field, one step below an unbound row |
 | `SettingsShortcuts.recorderRing` / `recorderRingInner` | 1.5 / 0.5 | the graphite two-tone ring while recording; never the accent |
 | `SettingsShortcuts.recorderRingInnerColor` | `quaternaryLabelColor` | the inner hairline of the graphite ring |
 | `SettingsShortcuts.recorderClearHit` | 18 | the clear button's circular hit area inside the field |
