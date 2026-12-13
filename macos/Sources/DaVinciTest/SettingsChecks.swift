@@ -1,7 +1,9 @@
 import AppKit
+import CoreText
 @testable import DaVinciKit
 import Foundation
 import SwiftUI
+import TerminalView
 
 @MainActor
 enum SettingsChecks {
@@ -644,35 +646,118 @@ enum SettingsChecks {
     }
 
     private static func terminalCatalogChecks(_ check: (String, Bool) -> Void) {
-        let choices = TerminalFontCatalog.choices(installed: ["Menlo", "PT Mono"], current: "")
+        let always = TerminalFontCatalog.choices(installed: [], current: "")
         check(
-            "settings terminal: SF Mono is first with an empty value",
-            choices.first == TerminalFontCatalog.system
-                && choices.first?.name == "SF Mono"
-                && choices.first?.family == ""
+            "settings terminal: the curated font menu is at most ten entries",
+            always.count == TerminalFontCatalog.curated.count
+                && always.count <= 10
+                && always.allSatisfy { !$0.isExtra }
         )
         check(
-            "settings terminal: installed families follow the system face",
-            choices.dropFirst().map(\.name) == ["Menlo", "PT Mono"]
+            "settings terminal: the curated families are sorted by name",
+            always.map(\.name) == always.map(\.name).sorted()
         )
         check(
-            "settings terminal: the system face is not repeated as a family",
-            TerminalFontCatalog.choices(installed: ["SF Mono", "Menlo"], current: "")
-                .map(\.name) == ["SF Mono", "Menlo"]
+            "settings terminal: Menlo, JetBrains Mono and SF Mono are always offered",
+            always.contains { $0.family == "Menlo" }
+                && always.contains { $0.family == "JetBrains Mono" }
+                && TerminalFontCatalog.system.name == "SF Mono"
+                && TerminalFontCatalog.system.family.isEmpty
+                && always.contains { $0.family == TerminalFontCatalog.system.family }
         )
         check(
-            "settings terminal: a missing current family stays selectable",
-            TerminalFontCatalog.choices(installed: ["Menlo"], current: "Missing Face")
-                .map(\.family) == ["", "Missing Face", "Menlo"]
+            "settings terminal: optional families appear only when installed",
+            !always.contains { $0.family == "Fira Code" }
+                && !always.contains { $0.family == "Source Code Pro" }
+                && TerminalFontCatalog.choices(installed: ["Fira Code"], current: "")
+                    .contains { $0.family == "Fira Code" }
+                && !TerminalFontCatalog.choices(installed: ["Fira Code"], current: "")
+                    .contains { $0.family == "Source Code Pro" }
+        )
+        let missing = TerminalFontCatalog.choices(installed: ["Menlo"], current: "Iosevka")
+        check(
+            "settings terminal: a missing current family stays selectable last",
+            missing.last?.family == "Iosevka"
+                && missing.last?.isExtra == true
+                && missing.dropLast().allSatisfy { !$0.isExtra }
         )
         check(
-            "settings terminal: every entry is a named face",
-            choices.allSatisfy { !$0.name.isEmpty && !$0.name.hasPrefix(".") }
+            "settings terminal: every curated face resolves and is fixed pitch",
+            TerminalFontCatalog.curated
+                .filter { !$0.family.isEmpty }
+                .allSatisfy { choice in
+                    let font = TerminalFont(family: choice.family, size: 12)
+                    let family = CTFontCopyFamilyName(font.regular) as String
+                    return family == choice.family
+                        && (font.regular as NSFont).isFixedPitch
+                }
         )
-        let installed = TerminalFontCatalog.installedChoices()
+
+        let installedFamilies = Set(MonospacedFamilies.all)
+        let optionalInstalled = TerminalFontCatalog.optional
+            .filter { installedFamilies.contains($0.family) }
+            .map(\.family)
+        let installedMenu = TerminalFontCatalog.choices(
+            installed: Array(installedFamilies),
+            current: ""
+        )
+        let optionalShown = installedMenu
+            .filter { choice in
+                TerminalFontCatalog.optional.contains { $0.family == choice.family }
+            }
+            .map(\.family)
         check(
-            "settings terminal: the installed picker starts with SF Mono and lists a family",
-            installed.first == TerminalFontCatalog.system && installed.count > 1
+            "settings terminal: installed optional families follow the installed list",
+            optionalShown == optionalInstalled
+        )
+
+        let fonts = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("third_party/fonts/jetbrains-mono")
+        let fontURLs = (try? FileManager.default.contentsOfDirectory(
+            at: fonts,
+            includingPropertiesForKeys: nil
+        ))?.filter { $0.pathExtension == "ttf" } ?? []
+        let registered = fontURLs.allSatisfy {
+            CTFontManagerRegisterFontsForURL($0 as CFURL, .process, nil)
+        }
+        let jetBrains = TerminalFont(family: "JetBrains Mono", size: 12)
+        check(
+            "settings terminal: the bundled JetBrains Mono faces resolve and are fixed pitch",
+            fontURLs.count == 4
+                && FileManager.default.fileExists(
+                    atPath: fonts.appendingPathComponent("OFL.txt").path
+                )
+                && registered
+                && (CTFontCopyFamilyName(jetBrains.regular) as String) == "JetBrains Mono"
+                && (jetBrains.regular as NSFont).isFixedPitch
+        )
+
+        let pane = (try? String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("DaVinciKit/Settings/SettingsTerminalPane.swift"),
+            encoding: .utf8
+        )) ?? ""
+        let contrastEdges = pane.components(separatedBy: "if contrast == .increased").count - 1
+        let miniSizes = pane.components(separatedBy: ".controlSize(.mini)").count - 1
+        check(
+            "settings terminal: fields draw their edge only under Increase Contrast",
+            contrastEdges == 2
+        )
+        check(
+            "settings terminal: the steppers set a mini control size on the SwiftUI side",
+            miniSizes >= 2 && pane.contains("stepper.controlSize = .mini")
+        )
+        check(
+            "settings terminal: the font panel and Choose button are gone",
+            !pane.contains("Choose…")
+                && !pane.contains("FixedPitchFontPanel")
+                && !pane.contains("NSFontPanel")
         )
     }
 

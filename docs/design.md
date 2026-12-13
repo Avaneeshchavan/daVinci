@@ -496,13 +496,22 @@ connecting `systemOrange`, failed `systemRed`, and idle draws no dot.
 
 The four typography columns are the macOS System Settings grouped-form
 convention: a 13 pt secondary label above a native control, one shared centre
-line and the system divider between columns. Font style is the native bordered
-pop-up button filling its column. Font size, Weight and Line height are one
-80 pt bordered field each: a small secondary glyph, the value and, where it
-steps, a mini stepper inside the field's trailing edge; the unit sits outside
-in the secondary label colour. Weight is read-only and steps its fill toward
-the card. The widths are measured from the 2× target at the default window
-size.
+line and the system divider between columns. Font style is the borderless
+native pop-up on a filled box; its title sits 9 pt inside the box. Font size,
+Weight and Line height are one 80 pt filled field each, with no border at rest:
+a secondary glyph, the value and, where it steps, a mini stepper flush inside
+the field's trailing edge; the unit sits outside in the secondary label colour.
+Weight is read-only and steps its fill toward the card. Every box is 23 pt tall.
+Increase Contrast draws the separator edge back on the Font style box and the
+three fields. The widths, insets, gaps and glyph sizes are measured from the 2×
+target at the default window size.
+
+The Terminal font row is the same native menu picker as the cursor rows: its
+menu lists eight fixed-pitch families sorted by name (Andale Mono, Courier,
+Courier New, JetBrains Mono, Menlo, Monaco, PT Mono and SF Mono), adds Fira
+Code and Source Code Pro only when they are installed, and keeps a configured
+family outside the list as one last item after a divider. Choosing one writes
+`terminal.font.family`, clears `terminal.font.style` and applies live.
 
 | Token | Value | Use |
 |---|---|---|
@@ -510,13 +519,16 @@ size.
 | `SettingsTerminal.columnLabelGap` | 8 | a column label to its control |
 | `SettingsTerminal.styleWidth` | 180 | the bordered Font style pop-up's column |
 | `SettingsTerminal.sizeWidth` | 100 | the Font size field and its unit |
-| `SettingsTerminal.weightWidth` | 88 | the read-only Weight field's column |
+| `SettingsTerminal.weightWidth` | 80 | the read-only Weight field's column, equal to its box |
 | `SettingsTerminal.lineHeightWidth` | 128 | the Line height field and its unit |
-| `SettingsTerminal.controlHeight` | 24 | every column control's shared centre line |
-| `SettingsTerminal.valueFieldWidth` | 80 | one bordered value field, stepper included |
+| `SettingsTerminal.controlHeight` | 23 | every column box's height, measured at 46 px in the target |
+| `SettingsTerminal.valueFieldWidth` | 80 | one value field, stepper included |
 | `SettingsTerminal.fieldTextWidth` | 24 | the editable value inside the field |
-| `SettingsTerminal.fieldGlyph` | 11 | the field's leading glyph |
-| `SettingsTerminal.fieldBorderWidth` | 1 | the field's `separatorColor` edge |
+| `SettingsTerminal.fieldLeadingInset` | 8.5 | a field's leading inset, measured from the target |
+| `SettingsTerminal.fieldGlyphGap` | 8 | the glyph-to-value gap, one token for all three fields |
+| `SettingsTerminal.fieldGlyph` | 13 | the glyph size that renders 14 pt and 16.5 pt wide in the target |
+| `SettingsTerminal.stylePopUpInset` | 5 | the pop-up padding that puts its title at 9 pt (9 − 4) |
+| `SettingsTerminal.fieldBorderWidth` | 1 | the field's Increase Contrast edge; no border at rest |
 | `SettingsTerminal.disabledFieldOpacity` | 0.7 | the read-only Weight field's fill |
 | `SettingsTerminal.previewRadius` | 10 | the preview paper's grouped-card radius |
 | `SettingsTerminal.previewBorder` | 1 | the preview's edge |
@@ -1459,22 +1471,16 @@ or the empty pane paper while the first frame arrives.
     there is no theme import row. `theme.light` and `theme.dark` still choose
     the terminal palettes; they are edited in the file, not in Settings.
     Appearance is not duplicated in the View menu or anywhere else.
-  - Terminal: a Typography card with the family name in its own face and a
-    Choose… capsule that opens the fixed-pitch font panel; one row of four
-    columns (Font style pop-up, Font size stepper, read-only Weight, Line
-    height stepper) with labels above and one 24 pt bottom baseline, split by
-    hairline dividers; and a three-line preview inset in the same card, three
-    levels below the card tone in dark, in the effective palette, face, size
-    and line height, updating live. Colors carries Improve text contrast, Use
-    Display P3 colour space and Cursor colour. Cursor shows a live prompt
-    preview, Cursor style, Blink speed and Force style. Behaviour keeps Hide
-    pointer while typing, Copy on selection and Save terminal history.
-
-  - Terminal: the font picker (SF Mono first, then installed fixed-pitch
-    families, each drawn in its own face), font size, font weight, cursor
-    colour, Blink cursor, Hide pointer while typing, Copy on selection, Save
-    terminal history. The preview uses the effective palette, face, size,
-    weight and cursor colour.
+  - Terminal: a Typography card with the native Terminal font menu picker; one
+    row of four columns (Font style pop-up, Font size stepper, read-only
+    Weight, Line height stepper) with labels above and one 23 pt box height,
+    split by hairline dividers; and a three-line preview inset in the same
+    card, three levels below the card tone in dark, in the effective palette,
+    face, size and line height, updating live. Colors carries Improve text
+    contrast, Use Display P3 colour space and Cursor colour. Cursor shows a
+    live prompt preview, Cursor style, Blink speed and Force style. Behaviour
+    keeps Hide pointer while typing, Copy on selection and Save terminal
+    history.
   - Shortcuts: a full-width "Filter Shortcuts…" field, a footnote, then one
     card per section in this order: Global, Window, App, Sessions, Panes,
     Terminal, Find, Settings, Custom. Global lists Show or Hide daVinci, New

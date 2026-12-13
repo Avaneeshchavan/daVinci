@@ -9,8 +9,8 @@ struct TerminalPane: View {
     @ObservedObject var model: SettingsModel
     var query = ""
 
-    @State private var fontPanel = FixedPitchFontPanel()
     @Environment(\.settingsSurface) private var surface
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private var filter: SettingsSearchFilter {
         SettingsSearchFilter(query: query, pane: .terminal)
@@ -42,13 +42,16 @@ struct TerminalPane: View {
                 SettingsSection("Typography") {
                     if showsFamily {
                         SettingsControlRow(title: "Terminal font") {
-                            HStack(spacing: DesignTokens.Space.m) {
-                                Text(familyName)
-                                    .font(familyPreviewFont)
-                                    .foregroundStyle(.secondary)
-                                Button("Choose…") { chooseFont() }
-                                    .buttonBorderShape(.capsule)
+                            Picker("Terminal font", selection: familyBinding) {
+                                ForEach(fontChoices) { choice in
+                                    if choice.isExtra {
+                                        Divider()
+                                    }
+                                    Text(choice.name).tag(choice.family)
+                                }
                             }
+                            .labelsHidden()
+                            .fixedSize()
                         }
                     }
                     if showsStyle || showsSize || showsLineHeight {
@@ -182,8 +185,9 @@ struct TerminalPane: View {
 
     /// The four typography columns: a 13 pt secondary label above a native
     /// control, each column on one shared centre line and separated by a
-    /// hairline divider. Font style is the bordered pop-up; each value sits
-    /// in one bordered field with a small stepper inside and its unit outside.
+    /// hairline divider. Font style is the borderless pop-up on a filled box;
+    /// each value sits in one filled field with a mini stepper inside and its
+    /// unit outside.
     private var terminalColumns: some View {
         HStack(alignment: .top, spacing: DesignTokens.SettingsTerminal.columnGap) {
             if showsStyle {
@@ -193,6 +197,7 @@ struct TerminalPane: View {
                         values: [""] + faces.map(\.label),
                         selection: styleBinding
                     )
+                    .padding(.horizontal, DesignTokens.SettingsTerminal.stylePopUpInset)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(
                         RoundedRectangle(
@@ -202,14 +207,16 @@ struct TerminalPane: View {
                         .fill(surface.field)
                     )
                     .overlay {
-                        RoundedRectangle(
-                            cornerRadius: DesignTokens.Radius.control,
-                            style: .continuous
-                        )
-                        .strokeBorder(
-                            Color(nsColor: .separatorColor),
-                            lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
-                        )
+                        if contrast == .increased {
+                            RoundedRectangle(
+                                cornerRadius: DesignTokens.Radius.control,
+                                style: .continuous
+                            )
+                            .strokeBorder(
+                                Color(nsColor: .separatorColor),
+                                lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
+                            )
+                        }
                     }
                 }
             }
@@ -220,18 +227,22 @@ struct TerminalPane: View {
                 column("Font size", width: DesignTokens.SettingsTerminal.sizeWidth) {
                     HStack(spacing: DesignTokens.Space.s) {
                         TerminalValueField(glyph: "textformat.size") {
-                            TextField("", value: sizeBinding, format: .number)
-                                .labelsHidden()
-                                .textFieldStyle(.plain)
-                                .frame(width: DesignTokens.SettingsTerminal.fieldTextWidth)
-                                .accessibilityLabel("Font size")
-                                .onSubmit { model.commitFontSize() }
-                            TerminalMiniStepper(
-                                value: sizeBinding,
-                                range: 8...72,
-                                step: 1
-                            )
-                            .fixedSize()
+                            HStack(spacing: 0) {
+                                TextField("", value: sizeBinding, format: .number)
+                                    .labelsHidden()
+                                    .textFieldStyle(.plain)
+                                    .frame(width: DesignTokens.SettingsTerminal.fieldTextWidth)
+                                    .accessibilityLabel("Font size")
+                                    .onSubmit { model.commitFontSize() }
+                                Spacer(minLength: 0)
+                                TerminalMiniStepper(
+                                    value: sizeBinding,
+                                    range: 8...72,
+                                    step: 1
+                                )
+                                .controlSize(.mini)
+                                .fixedSize()
+                            }
                         }
                         .frame(
                             width: DesignTokens.SettingsTerminal.valueFieldWidth,
@@ -266,18 +277,22 @@ struct TerminalPane: View {
                 column("Line height", width: DesignTokens.SettingsTerminal.lineHeightWidth) {
                     HStack(spacing: DesignTokens.Space.s) {
                         TerminalValueField(glyph: "arrow.up.and.down.text.horizontal") {
-                            TextField("", value: lineHeightBinding, format: .number)
-                                .labelsHidden()
-                                .textFieldStyle(.plain)
-                                .frame(width: DesignTokens.SettingsTerminal.fieldTextWidth)
-                                .accessibilityLabel("Line height")
-                                .onSubmit { model.commitFontLineHeight() }
-                            TerminalMiniStepper(
-                                value: lineHeightBinding,
-                                range: TerminalLineHeight.minimumPercent...TerminalLineHeight.maximumPercent,
-                                step: 1
-                            )
-                            .fixedSize()
+                            HStack(spacing: 0) {
+                                TextField("", value: lineHeightBinding, format: .number)
+                                    .labelsHidden()
+                                    .textFieldStyle(.plain)
+                                    .frame(width: DesignTokens.SettingsTerminal.fieldTextWidth)
+                                    .accessibilityLabel("Line height")
+                                    .onSubmit { model.commitFontLineHeight() }
+                                Spacer(minLength: 0)
+                                TerminalMiniStepper(
+                                    value: lineHeightBinding,
+                                    range: TerminalLineHeight.minimumPercent...TerminalLineHeight.maximumPercent,
+                                    step: 1
+                                )
+                                .controlSize(.mini)
+                                .fixedSize()
+                            }
                         }
                         .frame(
                             width: DesignTokens.SettingsTerminal.valueFieldWidth,
@@ -312,15 +327,8 @@ struct TerminalPane: View {
         .frame(width: width, alignment: .leading)
     }
 
-    private var familyName: String {
-        model.fontFamily.isEmpty ? TerminalFontCatalog.system.name : model.fontFamily
-    }
-
-    private var familyPreviewFont: Font {
-        guard !model.fontFamily.isEmpty else {
-            return .system(.body, design: .monospaced)
-        }
-        return .custom(model.fontFamily, size: DesignTokens.Font.body.pointSize)
+    private var fontChoices: [TerminalFontChoice] {
+        TerminalFontCatalog.installedChoices(current: model.fontFamily)
     }
 
     private var weightTitle: String {
@@ -342,13 +350,19 @@ struct TerminalPane: View {
         TerminalFaceCatalog.faces(family: model.fontFamily)
     }
 
-    private func chooseFont() {
-        fontPanel.show(currentFamily: model.fontFamily) { family in
-            model.fontFamily = family
-            model.fontStyle = ""
-            model.commitFontFamily()
-            model.commitFontStyle()
-        }
+    /// Choosing a family clears a named face that belonged to the old family
+    /// and commits both keys, so the terminal applies them live.
+    private var familyBinding: Binding<String> {
+        Binding(
+            get: { model.fontFamily },
+            set: { family in
+                guard family != model.fontFamily else { return }
+                model.fontFamily = family
+                model.fontStyle = ""
+                model.commitFontFamily()
+                model.commitFontStyle()
+            }
+        )
     }
 
     private var styleBinding: Binding<String> {
@@ -388,7 +402,7 @@ struct TerminalPane: View {
     }
 }
 
-/// A face the font panel reports for a family.
+/// A named face of one family.
 struct TerminalFace: Identifiable, Hashable {
     let label: String
     let postScript: String
@@ -427,25 +441,48 @@ enum TerminalFaceCatalog {
 }
 
 /// One font choice. The empty family is the system monospaced face, which the
-/// terminal calls "SF Mono"; every other entry is an installed family drawn in
-/// its own face.
+/// terminal calls "SF Mono"; every other entry is a named fixed-pitch family.
 public struct TerminalFontChoice: Identifiable, Equatable, Sendable {
     public let name: String
     public let family: String
+    /// A configured family outside the curated list, offered last so the
+    /// setting is never silently replaced.
+    public let isExtra: Bool
 
     public var id: String { family }
 
-    public init(name: String, family: String) {
+    public init(name: String, family: String, isExtra: Bool = false) {
         self.name = name
         self.family = family
+        self.isExtra = isExtra
     }
 }
 
-/// The font picker's order: the system face first, then installed fixed-pitch
-/// families. A family that is still set in the file but no longer installed
-/// stays selectable so the setting is not silently replaced.
+/// The font menu's order: fixed-pitch families sorted by name. Six ship with
+/// macOS, the system face and the bundled face are always offered, and two
+/// more appear only when the user installed them. A family still set in the
+/// file but outside the list stays selectable at the bottom.
 public enum TerminalFontCatalog {
     public static let system = TerminalFontChoice(name: "SF Mono", family: "")
+
+    /// The eight entries always in the menu: the system face, the bundled
+    /// face and the fixed-pitch families macOS ships.
+    public static let curated: [TerminalFontChoice] = [
+        TerminalFontChoice(name: "Andale Mono", family: "Andale Mono"),
+        TerminalFontChoice(name: "Courier", family: "Courier"),
+        TerminalFontChoice(name: "Courier New", family: "Courier New"),
+        TerminalFontChoice(name: "JetBrains Mono", family: "JetBrains Mono"),
+        TerminalFontChoice(name: "Menlo", family: "Menlo"),
+        TerminalFontChoice(name: "Monaco", family: "Monaco"),
+        TerminalFontChoice(name: "PT Mono", family: "PT Mono"),
+        system,
+    ]
+
+    /// Families the menu offers only when they are installed.
+    public static let optional: [TerminalFontChoice] = [
+        TerminalFontChoice(name: "Fira Code", family: "Fira Code"),
+        TerminalFontChoice(name: "Source Code Pro", family: "Source Code Pro"),
+    ]
 
     @MainActor
     public static func installedChoices(current: String = "") -> [TerminalFontChoice] {
@@ -456,43 +493,13 @@ public enum TerminalFontCatalog {
         installed: [String],
         current: String = ""
     ) -> [TerminalFontChoice] {
-        var families = installed.filter {
-            !$0.isEmpty && $0 != system.name && $0 != system.family
+        let installedFamilies = Set(installed)
+        var choices = curated + optional.filter { installedFamilies.contains($0.family) }
+        choices.sort { $0.name < $1.name }
+        if !current.isEmpty, !choices.contains(where: { $0.family == current }) {
+            choices.append(TerminalFontChoice(name: current, family: current, isExtra: true))
         }
-        if !current.isEmpty, !families.contains(current) {
-            families.insert(current, at: 0)
-        }
-        return [system] + families.map { TerminalFontChoice(name: $0, family: $0) }
-    }
-}
-
-/// The system font panel, limited to fixed-pitch faces. Picking one applies the
-/// family live; the terminal resolves the face on the next frame.
-@MainActor
-final class FixedPitchFontPanel: NSObject, NSFontChanging, NSWindowDelegate {
-    private var onChange: ((String) -> Void)?
-
-    func show(currentFamily: String, onChange: @escaping (String) -> Void) {
-        self.onChange = onChange
-        let manager = NSFontManager.shared
-        manager.target = self
-        NSFontPanel.shared.delegate = self
-        let family = currentFamily.isEmpty ? TerminalFont.defaultFamily : currentFamily
-        let size = DesignTokens.Font.monoSize
-        let font = NSFont(name: family, size: size)
-            ?? manager.font(withFamily: family, traits: [], weight: 5, size: size)
-            ?? DesignTokens.Font.mono
-        NSFontPanel.shared.setPanelFont(font, isMultiple: false)
-        NSFontPanel.shared.orderFront(nil)
-    }
-
-    func changeFont(_ sender: NSFontManager?) {
-        guard let font = sender?.selectedFont else { return }
-        onChange?(font.familyName ?? font.fontName)
-    }
-
-    func fontManager(_ sender: NSFontManager, willIncludeFont fontName: String) -> Bool {
-        NSFont(name: fontName, size: DesignTokens.Font.monoSize)?.isFixedPitch ?? false
+        return choices
     }
 }
 
@@ -676,25 +683,28 @@ private struct CursorPreview: View {
     }
 }
 
-/// One bordered value field: a leading glyph, the value content and, when the
-/// value steps, a mini stepper inside the field's trailing edge. The system
-/// draws the stepper; only the field's fill and hairline are laid out here so
-/// the glyph and stepper share one 24 pt box on every column.
+/// One filled value field: a leading glyph, the value content and, when the
+/// value steps, a mini stepper flush inside the field's trailing edge. The
+/// system draws the stepper; only the field's fill is laid out here. There is
+/// no at-rest border, so the glyph and stepper share one 23 pt box on every
+/// column; Increase Contrast draws the separator edge back.
 private struct TerminalValueField<Content: View>: View {
     let glyph: String
     var dimmed = false
     @ViewBuilder var content: Content
     @Environment(\.settingsSurface) private var surface
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
-        HStack(spacing: DesignTokens.Space.xxs) {
+        HStack(spacing: DesignTokens.SettingsTerminal.fieldGlyphGap) {
             Image(systemName: glyph)
                 .font(.system(size: DesignTokens.SettingsTerminal.fieldGlyph))
                 .foregroundStyle(.secondary)
                 .accessibilityHidden(true)
             content
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, DesignTokens.Space.s)
+        .padding(.leading, DesignTokens.SettingsTerminal.fieldLeadingInset)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             RoundedRectangle(
@@ -706,20 +716,25 @@ private struct TerminalValueField<Content: View>: View {
             ))
         )
         .overlay {
-            RoundedRectangle(
-                cornerRadius: DesignTokens.Radius.control,
-                style: .continuous
-            )
-            .strokeBorder(
-                Color(nsColor: .separatorColor),
-                lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
-            )
+            if contrast == .increased {
+                RoundedRectangle(
+                    cornerRadius: DesignTokens.Radius.control,
+                    style: .continuous
+                )
+                .strokeBorder(
+                    Color(nsColor: .separatorColor),
+                    lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
+                )
+            }
         }
     }
 }
 
 /// The small stepper inside a value field: AppKit's mini `NSStepper`, so the
-/// arrows are the system's own and the control fits the 24 pt field.
+/// arrows are the system's own and the control fits the 23 pt field. SwiftUI
+/// propagates its environment control size to a hosted AppKit control, so the
+/// representable sets `.mini` on the SwiftUI side too and re-asserts it; the
+/// view keeps its own fitting size, never the field's height.
 private struct TerminalMiniStepper: NSViewRepresentable {
     @Binding var value: Double
     let range: ClosedRange<Double>
@@ -744,10 +759,17 @@ private struct TerminalMiniStepper: NSViewRepresentable {
     }
 
     func updateNSView(_ stepper: NSStepper, context: Context) {
+        if stepper.controlSize != .mini {
+            stepper.controlSize = .mini
+        }
         if stepper.doubleValue != value {
             stepper.doubleValue = value
         }
         context.coordinator.value = $value
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSStepper, context: Context) -> CGSize? {
+        nsView.fittingSize
     }
 
     @MainActor

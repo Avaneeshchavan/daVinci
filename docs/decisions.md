@@ -1024,6 +1024,30 @@ no registration code. `scripts/bundle` copies the files before signing, in both
 profiles, and fails if one is missing. The daemon links nothing new and does not
 read the files (AGENTS.md rule 7).
 
+## D63 — Terminal typography fields and the font menu
+
+**Accepted.** The four typography boxes are 23 pt tall and have no border at
+rest, as the owner asked; Increase Contrast still draws the separator edge so
+every field keeps a visible boundary when the system asks for it. The Font style
+pop-up keeps the native bezel-less button on a filled box, inset so its title
+sits 9 pt from the edge. Values use one 8 pt glyph gap and one 13 pt glyph size,
+measured from the 2× target, and the Weight column is exactly its 80 pt box.
+
+The stepper was oversized because SwiftUI's environment control size overrides
+the `NSStepper.controlSize` set in `makeNSView`, and the field stretched it to
+the full height. The representable now sets `.mini` on the SwiftUI side,
+re-asserts it in `updateNSView` and answers with its own fitting size, so AppKit
+draws a 21 pt stepper flush inside the field's trailing edge. Nothing is scaled
+or hand-drawn.
+
+The Choose… button and the system font panel are gone. The row is the same
+native menu picker as the cursor rows, fed by `TerminalFontCatalog`: eight
+fixed-pitch families always (six shipped with macOS, SF Mono and the bundled
+JetBrains Mono), Fira Code and Source Code Pro only when installed, all sorted
+by name, and one extra last item after a divider for a configured family outside
+the list so no setting is silently replaced. Choosing one writes the family,
+clears the style and applies live.
+
 ## D57 — Settings panes: one small control, two-line paths and a live Developer menu
 
 **Accepted.** The General, Server, Remote Hosts, Notifications and Developer
