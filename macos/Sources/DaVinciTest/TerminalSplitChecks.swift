@@ -26,10 +26,19 @@ enum TerminalSplitChecks {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
         session.start()
+        check(
+            "splits: no pane is shown edge to edge before the workspace exists",
+            session.selectedWorkspaceView == nil && session.paneView.isHidden
+        )
 
         check(
             "splits: the first tab reaches ready",
             waitUntil { session.isReady && session.tabCount == 1 }
+        )
+        check(
+            "splits: the first pane appears inside its card",
+            session.paneView.isHidden == false
+                && session.paneView.frame != session.contentView.bounds
         )
         check(
             "splits: the first pane attaches",

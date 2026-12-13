@@ -76,6 +76,9 @@ enum TerminalPaneChecks {
         session.attach(to: window)
         window.makeKeyAndOrderFront(nil)
         NSApp.activate()
+        // The app shows a pane only inside a workspace card. This check has
+        // no daemon or workspace, so it stands in for that card itself.
+        session.paneView.isHidden = false
         session.paneView.surface.isRenderVisible = true
         session.paneView.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.05))
