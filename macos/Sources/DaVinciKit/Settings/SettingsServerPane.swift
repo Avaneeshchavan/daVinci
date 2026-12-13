@@ -287,14 +287,12 @@ private struct ServerStatusRow: View {
             VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
                 Text("daVinci Server")
                     .font(Font(DesignTokens.Font.headline))
-                HStack(spacing: DesignTokens.Space.s) {
-                    Text(subtitle)
-                        .font(Font(DesignTokens.Font.caption1))
-                        .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
-                    SettingsHelpButton(text: helpText)
-                }
+                Text(subtitle)
+                    .font(Font(DesignTokens.Font.caption1))
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
             }
             Spacer(minLength: DesignTokens.Space.l)
+            SettingsHelpButton(text: helpText)
             if !daemon.isRunning {
                 if starting {
                     ProgressView()
