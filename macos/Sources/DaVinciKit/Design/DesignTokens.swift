@@ -689,19 +689,19 @@ public enum DesignTokens {
         /// Notifications tile is system orange washed toward red. Both stay
         /// system colours and resolve for the current appearance.
         public static var tileSteel: NSColor {
-            tileBlend(.systemBlue, .systemGray, 0.72)
+            tileBlend(.systemBlue, .systemGray, 0.80)
         }
         public static var tileOrangeRed: NSColor {
             tileBlend(.systemOrange, .systemRed, 0.45)
         }
         /// The Interface tile's three system traffic-light dots and two
         /// rounded panels, drawn from shapes rather than artwork.
-        public static let tileDot: CGFloat = 3
+        public static let tileDot: CGFloat = 3.2
         public static let tileDotGap: CGFloat = 1.6
-        public static let tilePanelHeight: CGFloat = 6
+        public static let tilePanelHeight: CGFloat = 6.5
         public static let tilePanelRadius: CGFloat = 1.5
         public static let tilePanelGap: CGFloat = 2
-        public static let tilePanelAlpha: CGFloat = 0.16
+        public static let tilePanelAlpha: CGFloat = 0.22
         /// The one interactive part of a navigation row: a 24 pt circular
         /// chevron button with a circular hover and press fill.
         public static let chevronTarget: CGFloat = 24

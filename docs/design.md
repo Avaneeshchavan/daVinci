@@ -333,8 +333,8 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.tileHighlightFade` | 0.55 | where the top highlight reaches zero, before the bottom shade |
 | `Settings.tileGraphite` / `tileTerminal` | fixed tile tones | the graphite Shortcuts tile and the green-black Terminal tile |
 | `Settings.tileSteel` / `tileOrangeRed` | blended system tints | the Developer and Notifications tile bases, blended from system colours for the current appearance |
-| `Settings.tileDot` × `tileDotGap` | 3 × 1.6 | the Interface tile's traffic-light dots |
-| `Settings.tilePanelHeight` / `tilePanelRadius` / `tilePanelGap` / `tilePanelAlpha` | 6 / 1.5 / 2 / 0.16 | the Interface tile's two rounded panels |
+| `Settings.tileDot` × `tileDotGap` | 3.2 × 1.6 | the Interface tile's traffic-light dots |
+| `Settings.tilePanelHeight` / `tilePanelRadius` / `tilePanelGap` / `tilePanelAlpha` | 6.5 / 1.5 / 2 / 0.22 | the Interface tile's two rounded panels |
 | `Settings.chevronTarget` × `chevronGlyph` | 24 × 12 | the circular chevron button and its glyph |
 | `Settings.chevronHover` / `chevronPressed` | `quaternarySystemFill` / `tertiarySystemFill` | the chevron's circular pointer states |
 | `Settings.controlTint` | `NSColor.systemGray` | the Settings window's neutral control tint: switches, segmented selection, sliders and focus are graphite, never accent blue |
