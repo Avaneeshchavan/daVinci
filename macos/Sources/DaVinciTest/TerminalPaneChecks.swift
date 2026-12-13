@@ -12,6 +12,7 @@ import Workspace
 enum TerminalPaneChecks {
     static func run(_ check: (String, Bool) -> Void) {
         fontDefaultChecks(check)
+        fontListChecks(check)
         frameConversionChecks(check)
         renderChecks(check)
         cursorPointerChecks(check)
@@ -64,6 +65,45 @@ enum TerminalPaneChecks {
             )
         }
     }
+    /// The installed font list is cached, rescanned only when the family set
+    /// changed, and the picker keeps the configured family when the list is
+    /// empty.
+    private static func fontListChecks(_ check: (String, Bool) -> Void) {
+        var fixtureNames = MonospacedFamilies.currentFamilyNames()
+        fixtureNames.insert("daVinci Missing Test Family")
+        let start = MonospacedFamilies.scanCount
+        let first = MonospacedFamilies.refreshIfNeeded(familyNames: fixtureNames)
+        let afterFirst = MonospacedFamilies.scanCount
+        _ = MonospacedFamilies.refreshIfNeeded(familyNames: fixtureNames)
+        let afterSame = MonospacedFamilies.scanCount
+        var changedNames = fixtureNames
+        changedNames.insert("daVinci Another Missing Test Family")
+        let refreshed = MonospacedFamilies.refreshIfNeeded(familyNames: changedNames)
+        let afterChanged = MonospacedFamilies.scanCount
+
+        check(
+            "pane: an unchanged font list is not rescanned",
+            afterFirst == start + 1 && afterSame == afterFirst
+        )
+        check(
+            "pane: a changed font list rescans once",
+            afterChanged == afterSame + 1
+        )
+        check(
+            "pane: the installed list contains Menlo",
+            first.contains("Menlo")
+        )
+        check(
+            "pane: every installed entry is fixed-pitch",
+            refreshed.allSatisfy { MonospacedFamilies.isFixedPitch(family: $0) }
+        )
+        let emptyChoices = TerminalFontCatalog.choices(installed: [], current: "Custom Face")
+        check(
+            "pane: an empty installed list keeps the configured family",
+            emptyChoices.contains { $0.family == "Custom Face" && $0.isExtra }
+        )
+    }
+
     /// Proves the pane builds a real, drawable surface: the surface is in the
     /// window hierarchy, fills the pane, and renders a synthetic frame through
     /// the same draw path the app uses.

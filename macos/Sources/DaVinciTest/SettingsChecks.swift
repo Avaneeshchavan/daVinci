@@ -704,7 +704,7 @@ enum SettingsChecks {
             )
         }
 
-        let installedFamilies = Set(MonospacedFamilies.all)
+        let installedFamilies = Set(MonospacedFamilies.all())
         let optionalInstalled = TerminalFontCatalog.optional
             .filter { installedFamilies.contains($0.family) }
             .map(\.family)

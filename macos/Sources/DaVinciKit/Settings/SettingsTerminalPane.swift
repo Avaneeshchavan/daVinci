@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import CoreText
 import SwiftUI
 import TerminalView
@@ -12,6 +13,7 @@ struct TerminalPane: View {
 
     @Environment(\.settingsSurface) private var surface
     @Environment(\.colorSchemeContrast) private var contrast
+    @State private var installedFamilies: [String] = []
 
     private var filter: SettingsSearchFilter {
         SettingsSearchFilter(query: query, pane: .terminal)
@@ -188,6 +190,14 @@ struct TerminalPane: View {
                 SettingsNoMatches(query: query)
             }
         }
+        .task {
+            installedFamilies = await MonospacedFamilies.load()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task {
+                installedFamilies = await MonospacedFamilies.refreshIfNeeded()
+            }
+        }
     }
 
     /// The four typography columns: a 13 pt secondary label above a native
@@ -349,7 +359,10 @@ struct TerminalPane: View {
     }
 
     private var fontChoices: [TerminalFontChoice] {
-        TerminalFontCatalog.installedChoices(current: model.fontFamily)
+        TerminalFontCatalog.choices(
+            installed: installedFamilies,
+            current: model.fontFamily
+        )
     }
 
     private var weightTitle: String {
@@ -507,7 +520,7 @@ public enum TerminalFontCatalog {
 
     @MainActor
     public static func installedChoices(current: String = "") -> [TerminalFontChoice] {
-        choices(installed: MonospacedFamilies.all, current: current)
+        choices(installed: MonospacedFamilies.all(), current: current)
     }
 
     public static func choices(
@@ -948,20 +961,83 @@ private struct TerminalStylePopUp: NSViewRepresentable {
     }
 }
 
-/// Installed fixed-pitch families, read once. The terminal grid needs equal
-/// advances, so proportional families are not offered.
+/// Installed fixed-pitch families. The terminal grid needs equal advances, so
+/// proportional families are not offered. The scan uses CoreText because it is
+/// thread-safe and faster than the font manager; the list is cached and only
+/// rescanned when the installed family set changed.
 @MainActor
 enum MonospacedFamilies {
-    static let all: [String] = NSFontManager.shared.availableFontFamilies.filter { family in
-        guard !family.hasPrefix("."),
-              let font = NSFont(name: family, size: DesignTokens.Font.monoSize)
-                ?? NSFontManager.shared.font(
-                    withFamily: family,
-                    traits: [],
-                    weight: 5,
-                    size: DesignTokens.Font.monoSize
-                )
-        else { return false }
-        return font.isFixedPitch
+    static private(set) var scanCount = 0
+
+    private static var cache: [String]?
+    private static var scannedNames: Set<String>?
+
+    /// The synchronous answer for tests and the legacy choice list: scan on
+    /// first use, then return the cache.
+    static func all() -> [String] {
+        if let cache { return cache }
+        let names = currentFamilyNames()
+        let families = scan(names)
+        store(families, names)
+        return families
+    }
+
+    /// The first visit scans off the main thread. Later visits return the
+    /// cache until a font install changes the family set.
+    static func load() async -> [String] {
+        if let cache { return cache }
+        let scanned = await Task.detached(priority: .userInitiated) {
+            let names = currentFamilyNames()
+            return (scan(names), names)
+        }.value
+        if let cache { return cache }
+        store(scanned.0, scanned.1)
+        return scanned.0
+    }
+
+    /// Reads the installed family names off the main thread. A rescan, the
+    /// fallback invalidation and a new list happen only when that set changed;
+    /// otherwise the cached list returns unchanged.
+    static func refreshIfNeeded() async -> [String] {
+        let names = await Task.detached(priority: .userInitiated) {
+            currentFamilyNames()
+        }.value
+        return refreshIfNeeded(familyNames: names)
+    }
+
+    /// The cache decision on its own, so a check can exercise it without
+    /// waiting on the thread hop. A changed set scans; an unchanged one
+    /// returns the cache without touching the font manager again.
+    static func refreshIfNeeded(familyNames names: Set<String>) -> [String] {
+        if let cache, scannedNames == names { return cache }
+        let families = scan(names)
+        store(families, names)
+        TerminalFallbackFonts.invalidate()
+        return families
+    }
+
+    private static func store(_ families: [String], _ names: Set<String>) {
+        cache = families
+        scannedNames = names
+        scanCount += 1
+    }
+
+    nonisolated static func currentFamilyNames() -> Set<String> {
+        let names = CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? []
+        return Set(names)
+    }
+
+    nonisolated static func scan(_ names: Set<String>) -> [String] {
+        names.filter { isFixedPitch(family: $0) }.sorted()
+    }
+
+    nonisolated static func isFixedPitch(family: String) -> Bool {
+        guard !family.isEmpty, !family.hasPrefix(".") else { return false }
+        let descriptor = CTFontDescriptorCreateWithAttributes(
+            [kCTFontFamilyNameAttribute: family] as CFDictionary
+        )
+        let font = CTFontCreateWithFontDescriptor(descriptor, DesignTokens.Font.monoSize, nil)
+        guard (CTFontCopyPostScriptName(font) as String) != "LastResort" else { return false }
+        return CTFontGetSymbolicTraits(font).contains(.traitMonoSpace)
     }
 }
