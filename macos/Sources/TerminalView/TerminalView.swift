@@ -169,14 +169,64 @@ public final class TerminalView: NSView {
         }
     }
 
-    /// `terminal.cursor.blink`: blink the focused cursor unless the program
-    /// asks for a steady one.
-    public var cursorBlinkEnabled: Bool = true {
+    /// `terminal.cursor.blink`: how fast the focused cursor blinks unless the
+    /// program asks for a steady one. Off keeps a steady cursor.
+    public var cursorBlinkSpeed: TerminalCursorBlinkSpeed = .normal {
         didSet {
-            guard cursorBlinkEnabled != oldValue else { return }
+            guard cursorBlinkSpeed != oldValue else { return }
             cursorBlink.reset()
             invalidateCursorCell()
             updateCursorAnimation()
+        }
+    }
+
+    /// The old boolean spelling of `cursor.blink`; true is Normal, false is
+    /// Off. Callers that still set it keep working.
+    public var cursorBlinkEnabled: Bool {
+        get { cursorBlinkSpeed != .off }
+        set { cursorBlinkSpeed = newValue ? .normal : .off }
+    }
+
+    /// `terminal.cursor.style`, drawn when the program has not chosen a shape
+    /// or `terminal.cursor.forceStyle` is on.
+    public var cursorStyleOverride: TerminalCursorStyle? {
+        didSet {
+            guard cursorStyleOverride != oldValue else { return }
+            invalidateCursorCell()
+            updateCursorAnimation()
+        }
+    }
+
+    /// `terminal.cursor.forceStyle`: draw the chosen shape even when the
+    /// program asked for another one. It is drawing only; the mirror still
+    /// parses and reports the request.
+    public var cursorForceStyle = false {
+        didSet {
+            guard cursorForceStyle != oldValue else { return }
+            invalidateCursorCell()
+            updateCursorAnimation()
+        }
+    }
+
+    /// `terminal.colors.minimumContrast`: lift unreadable cell foregrounds.
+    public var minimumContrastEnabled: Bool {
+        get { renderer.minimumContrastEnabled }
+        set {
+            guard renderer.minimumContrastEnabled != newValue else { return }
+            renderer.minimumContrastEnabled = newValue
+            invalidateFrame()
+        }
+    }
+
+    /// `terminal.colors.displayP3`: interpret colours in Display P3 and tag
+    /// the drawn colours with the wide-gamut space.
+    public var displayP3Enabled: Bool {
+        get { renderer.displayP3Enabled }
+        set {
+            guard renderer.displayP3Enabled != newValue else { return }
+            renderer.displayP3Enabled = newValue
+            applyBackgroundAppearance()
+            invalidateFrame()
         }
     }
 
@@ -205,10 +255,12 @@ public final class TerminalView: NSView {
     /// appearance and selection colour without a key window.
     public var windowIsKeyOverride: Bool?
 
-    /// The system's insertion-point periods. A test replaces the closure so
-    /// it does not read or change the user's defaults.
-    public var cursorBlinkPeriods: () -> (on: TimeInterval, off: TimeInterval) =
-        TerminalView.systemCursorBlinkPeriods
+    /// A test or host may replace the blink periods; nil follows the chosen
+    /// blink speed. It never reads or changes the user's defaults.
+    public var cursorBlinkPeriods: (() -> (on: TimeInterval, off: TimeInterval))?
+
+    /// A test can exercise Reduce Motion without changing the system setting.
+    public var reduceMotionOverride: Bool?
 
     /// `pane.translucent`: draw the paper at this alpha; glyphs stay opaque.
     public var backgroundAlpha: CGFloat = 1 {
@@ -363,7 +415,7 @@ public final class TerminalView: NSView {
         }
         guard let source = frameSource, var frame = source.acquireFrame() else {
             if effectiveSurfaceColor.alpha >= 1 {
-                context.setFillColor(effectiveSurfaceColor.cgColor)
+                context.setFillColor(renderer.cgColor(effectiveSurfaceColor))
                 context.fill(bounds)
             }
             return
@@ -372,7 +424,17 @@ public final class TerminalView: NSView {
 
         imageCache.ingest(frame.images)
         let rawCursor = frame.cursor
-        if !isCursorFocused || !isWindowKey, var cursor = rawCursor {
+        if let style = cursorStyleOverride, var cursor = frame.cursor, cursor.visible {
+            // A block is the engine default, so a program that chose a bar or
+            // underline keeps it unless Force style is on. Force style makes
+            // the user's shape win; the mirror still reports the request.
+            let programChoseShape = cursor.shape != .block
+            if (cursorForceStyle || !programChoseShape), style.shape != cursor.shape {
+                cursor.shape = style.shape
+                frame.cursor = cursor
+            }
+        }
+        if !isCursorFocused || !isWindowKey, var cursor = frame.cursor {
             // An unfocused pane or an inactive window shows a hollow block
             // whatever the program chose, and never blinks.
             cursor.shape = .hollowBlock
@@ -416,6 +478,7 @@ public final class TerminalView: NSView {
     /// Blink policy: focus and a key window gate it, then the program's
     /// explicit choice wins over the client setting.
     private func blinkWanted(for cursor: TerminalCursor?) -> Bool {
+        guard !reduceMotion else { return false }
         guard isCursorFocused, isWindowKey, renderGate.allowsDraw,
               let cursor, cursor.visible
         else { return false }
@@ -425,8 +488,14 @@ public final class TerminalView: NSView {
         case .steady:
             return false
         case nil:
-            return cursor.blinking || cursorBlinkEnabled
+            return cursor.blinking || cursorBlinkSpeed.isBlinking
         }
+    }
+
+    /// Reduce Motion drops every frame animation, and the cursor blink is the
+    /// view's only recurring one.
+    private var reduceMotion: Bool {
+        reduceMotionOverride ?? NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     }
 
     private func cursorCellRect(for frame: TerminalFrame) -> CGRect? {
@@ -558,7 +627,7 @@ public final class TerminalView: NSView {
                 path.addPath(findHighlightPath(match.rect))
             }
             context.addPath(path)
-            context.setFillColor(dim.cgColor)
+            context.setFillColor(renderer.cgColor(dim))
             context.fillPath(using: .evenOdd)
         }
         // A stroked rounded path: the border's corners are round and the
@@ -566,7 +635,7 @@ public final class TerminalView: NSView {
         context.setLineWidth(findStyle.borderWidth)
         for match in painted {
             context.addPath(findHighlightPath(match.rect))
-            context.setStrokeColor(match.color.cgColor)
+            context.setStrokeColor(renderer.cgColor(match.color))
             context.strokePath()
         }
     }
@@ -831,13 +900,15 @@ public final class TerminalView: NSView {
 
     private func applyBackgroundAppearance() {
         let color = effectiveSurfaceColor
-        layer?.backgroundColor = color.cgColor
+        layer?.backgroundColor = renderer.cgColor(color)
         layer?.isOpaque = color.alpha >= 1
         needsDisplay = true
     }
 
     @objc private func accessibilityDisplayOptionsChanged() {
         applyBackgroundAppearance()
+        invalidateCursorCell()
+        updateCursorAnimation()
     }
 
     @objc private func systemWillSleep() {
@@ -1130,7 +1201,7 @@ public final class TerminalView: NSView {
 
     private func startCursorAnimation() {
         guard cursorTimer == nil else { return }
-        let periods = cursorBlinkPeriods()
+        let periods = cursorBlinkPeriods?() ?? cursorBlinkSpeed.periods
         cursorBlink.onInterval = periods.on
         cursorBlink.offInterval = periods.off
         isCursorAnimationRunning = true

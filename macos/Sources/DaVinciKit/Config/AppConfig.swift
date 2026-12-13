@@ -49,6 +49,11 @@ public struct AppConfig: Equatable, Sendable {
     public var terminalFontFamily: String
     public var terminalFontSize: Double
     public var terminalFontWeight: TerminalFontWeight
+    /// The face within the family, by PostScript name or font-panel label.
+    /// Empty lets `terminalFontWeight` pick it.
+    public var terminalFontStyle: String
+    /// A percentage adjustment to the face's own line, −20 through +100.
+    public var terminalFontLineHeight: Double
     public var historySave: Bool
     public var showWindowOnLaunch: Bool
     public var copyOnSelect: Bool
@@ -56,10 +61,21 @@ public struct AppConfig: Equatable, Sendable {
     public var paneMaterial: PaneMaterial
     public var paneHeaderControls: PaneHeaderControls
     public var cursorColor: CursorColorMode
-    public var cursorBlink: Bool
+    public var cursorStyle: TerminalCursorStyle
+    public var cursorBlinkSpeed: TerminalCursorBlinkSpeed
+    public var cursorForceStyle: Bool
+    public var minimumTextContrast: Bool
+    public var displayP3: Bool
     public var hideMouseWhileTyping: Bool
     public var developerMode: Bool
     public var shortcuts: ShortcutRegistry
+
+    /// The old boolean spelling of `terminal.cursor.blink`: true is Normal
+    /// and false is Off. Settings and the loader use the speed.
+    public var cursorBlink: Bool {
+        get { cursorBlinkSpeed != .off }
+        set { cursorBlinkSpeed = newValue ? .normal : .off }
+    }
 
     /// The pre-v2 `pane.translucent` spelling: Glass is the translucent
     /// material. Existing call sites read this while they move to
@@ -72,6 +88,8 @@ public struct AppConfig: Equatable, Sendable {
         terminalFontFamily: TerminalFont.defaultFamily,
         terminalFontSize: Double(DesignTokens.Font.monoSize),
         terminalFontWeight: .regular,
+        terminalFontStyle: "",
+        terminalFontLineHeight: 0,
         historySave: true,
         showWindowOnLaunch: true,
         copyOnSelect: false,
@@ -79,7 +97,11 @@ public struct AppConfig: Equatable, Sendable {
         paneMaterial: .glass,
         paneHeaderControls: .focused,
         cursorColor: .text,
-        cursorBlink: true,
+        cursorStyle: .block,
+        cursorBlinkSpeed: .normal,
+        cursorForceStyle: false,
+        minimumTextContrast: false,
+        displayP3: false,
         hideMouseWhileTyping: true,
         developerMode: false,
         shortcuts: .defaults
@@ -91,6 +113,8 @@ public struct AppConfig: Equatable, Sendable {
         terminalFontFamily: String = TerminalFont.defaultFamily,
         terminalFontSize: Double = Double(DesignTokens.Font.monoSize),
         terminalFontWeight: TerminalFontWeight = .regular,
+        terminalFontStyle: String = "",
+        terminalFontLineHeight: Double = 0,
         historySave: Bool = true,
         showWindowOnLaunch: Bool = true,
         copyOnSelect: Bool = false,
@@ -98,7 +122,11 @@ public struct AppConfig: Equatable, Sendable {
         paneMaterial: PaneMaterial = .glass,
         paneHeaderControls: PaneHeaderControls = .focused,
         cursorColor: CursorColorMode = .text,
-        cursorBlink: Bool = true,
+        cursorStyle: TerminalCursorStyle = .block,
+        cursorBlinkSpeed: TerminalCursorBlinkSpeed = .normal,
+        cursorForceStyle: Bool = false,
+        minimumTextContrast: Bool = false,
+        displayP3: Bool = false,
         hideMouseWhileTyping: Bool = true,
         developerMode: Bool = false,
         shortcuts: ShortcutRegistry = .defaults
@@ -108,6 +136,8 @@ public struct AppConfig: Equatable, Sendable {
         self.terminalFontFamily = terminalFontFamily
         self.terminalFontSize = terminalFontSize
         self.terminalFontWeight = terminalFontWeight
+        self.terminalFontStyle = terminalFontStyle
+        self.terminalFontLineHeight = terminalFontLineHeight
         self.historySave = historySave
         self.showWindowOnLaunch = showWindowOnLaunch
         self.copyOnSelect = copyOnSelect
@@ -115,7 +145,11 @@ public struct AppConfig: Equatable, Sendable {
         self.paneMaterial = paneMaterial
         self.paneHeaderControls = paneHeaderControls
         self.cursorColor = cursorColor
-        self.cursorBlink = cursorBlink
+        self.cursorStyle = cursorStyle
+        self.cursorBlinkSpeed = cursorBlinkSpeed
+        self.cursorForceStyle = cursorForceStyle
+        self.minimumTextContrast = minimumTextContrast
+        self.displayP3 = displayP3
         self.hideMouseWhileTyping = hideMouseWhileTyping
         self.developerMode = developerMode
         self.shortcuts = shortcuts

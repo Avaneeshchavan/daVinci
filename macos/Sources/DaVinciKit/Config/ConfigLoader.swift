@@ -46,6 +46,14 @@ public enum ConfigLoader {
     # text uses the next heavier face.
     # terminal.font.weight = "regular"
 
+    # A face of the family, by the name the font panel shows (default "").
+    # Empty lets terminal.font.weight choose the face.
+    # terminal.font.style = ""
+
+    # A percentage adjustment to the face's own line, from -20 through 100
+    # (default 0). Positive opens each row; the program is told the new rows.
+    # terminal.font.lineHeight = 0
+
     # Save terminal text between runs so a pane can restore its screen and
     # scrollback (default true). Saved history can contain secrets that were
     # printed on screen, so turn this off to keep a session out of the
@@ -78,9 +86,26 @@ public enum ConfigLoader {
     # "accent" uses the system accent colour.
     # terminal.cursor.color = "text"
 
-    # Blink the cursor by default (default true). Programs can still change
-    # the cursor shape and blink.
-    # terminal.cursor.blink = true
+    # Cursor shape: "block" (default), "bar" or "underline". A program can
+    # still change it unless terminal.cursor.forceStyle is on.
+    # terminal.cursor.style = "block"
+
+    # Cursor blink speed: "off", "slow", "normal" (default) or "fast". The
+    # old true/false spelling is still read: true is normal and false is off.
+    # A program can still ask for a steady cursor.
+    # terminal.cursor.blink = "normal"
+
+    # Draw the chosen cursor shape even when a program asks for another one
+    # (default false). The request is still parsed; only drawing ignores it.
+    # terminal.cursor.forceStyle = false
+
+    # Lift terminal text that fails the readable-contrast floor against its
+    # own cell background (default false).
+    # terminal.colors.minimumContrast = false
+
+    # Interpret theme and program colours in Display P3 instead of sRGB
+    # (default false). Only a wide-gamut display shows the difference.
+    # terminal.colors.displayP3 = false
 
     # Hide the pointer while typing until the mouse moves (default true).
     # terminal.mouse.hideWhileTyping = true
@@ -277,6 +302,34 @@ public enum ConfigLoader {
                 }
                 config.terminalFontWeight = weight
 
+            case "terminal.font.style":
+                let style = try string(value, key: key, line: lineNumber)
+                guard style.utf8.count <= maxFontFamilyBytes else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "terminal.font.style is longer than \(maxFontFamilyBytes) bytes"
+                    )
+                }
+                guard !style.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F })
+                else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "terminal.font.style contains a control character"
+                    )
+                }
+                config.terminalFontStyle = style
+
+            case "terminal.font.lineHeight":
+                guard let percent = Double(value), percent.isFinite,
+                      (Double(TerminalLineHeight.minimumPercent)...Double(TerminalLineHeight.maximumPercent)).contains(percent)
+                else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "terminal.font.lineHeight must be a number from -20 through 100"
+                    )
+                }
+                config.terminalFontLineHeight = percent
+
             case "history.save":
                 config.historySave = try boolean(value, key: key, line: lineNumber)
 
@@ -328,8 +381,39 @@ public enum ConfigLoader {
                 }
                 config.cursorColor = mode
 
+            case "terminal.cursor.style":
+                let name = try string(value, key: key, line: lineNumber)
+                guard let style = TerminalCursorStyle(rawValue: name) else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "terminal.cursor.style must be \"block\", \"bar\" or \"underline\""
+                    )
+                }
+                config.cursorStyle = style
+
             case "terminal.cursor.blink":
-                config.cursorBlink = try boolean(value, key: key, line: lineNumber)
+                // The old spelling is a boolean; the new one names a speed.
+                if value.hasPrefix("\"") {
+                    let name = try string(value, key: key, line: lineNumber)
+                    guard let speed = TerminalCursorBlinkSpeed(rawValue: name) else {
+                        throw ConfigError(
+                            line: lineNumber,
+                            reason: "terminal.cursor.blink must be \"off\", \"slow\", \"normal\" or \"fast\""
+                        )
+                    }
+                    config.cursorBlinkSpeed = speed
+                } else {
+                    config.cursorBlink = try boolean(value, key: key, line: lineNumber)
+                }
+
+            case "terminal.cursor.forceStyle":
+                config.cursorForceStyle = try boolean(value, key: key, line: lineNumber)
+
+            case "terminal.colors.minimumContrast":
+                config.minimumTextContrast = try boolean(value, key: key, line: lineNumber)
+
+            case "terminal.colors.displayP3":
+                config.displayP3 = try boolean(value, key: key, line: lineNumber)
 
             case "terminal.mouse.hideWhileTyping":
                 config.hideMouseWhileTyping = try boolean(value, key: key, line: lineNumber)

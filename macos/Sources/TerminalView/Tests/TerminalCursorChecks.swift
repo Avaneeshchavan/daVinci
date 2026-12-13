@@ -15,6 +15,7 @@ enum TerminalCursorChecks {
         selectionPixelsChecks(check)
         planOnceChecks(check)
         pointerChecks(check)
+        settingsChecks(check)
         if let directory = ProcessInfo.processInfo.environment["DAVINCI_TERMINAL_SHOTS"] {
             writeEvidence(to: URL(fileURLWithPath: directory, isDirectory: true))
         }
@@ -441,6 +442,127 @@ enum TerminalCursorChecks {
             "cursor: the fallback period is half a second",
             TerminalCursorBlink().onInterval == TerminalTheme.cursorBlinkFallback
                 && TerminalCursorBlink().offInterval == TerminalTheme.cursorBlinkFallback
+        )
+        view.isRenderVisible = false
+    }
+
+    // MARK: - Settings
+
+    /// The cursor settings: style, force style, blink speed and Reduce Motion.
+    private static func settingsChecks(_ check: (String, Bool, String) -> Void) {
+        func note(_ name: String, _ condition: Bool, _ detail: @autoclosure () -> String = "") {
+            check(name, condition, detail())
+        }
+        note(
+            "cursor settings: the three styles map to the engine shapes",
+            TerminalCursorStyle.block.shape == .block
+                && TerminalCursorStyle.bar.shape == .bar
+                && TerminalCursorStyle.underline.shape == .underline
+        )
+
+        let renderer = self.renderer()
+        let view = TerminalView(
+            frame: bounds(renderer),
+            renderer: renderer,
+            imageCache: TerminalImageCache(byteBudget: 0)
+        )
+        let source = StubSource(frame(cursor: TerminalCursor(
+            column: 0,
+            row: 0,
+            shape: .bar
+        )))
+        retainedSources.append(source)
+        view.frameSource = source
+        view.windowIsKeyOverride = true
+        view.isCursorFocused = true
+        view.cursorBlinkSpeed = TerminalCursorBlinkSpeed.off
+        view.cursorStyleOverride = TerminalCursorStyle.underline
+        view.cursorForceStyle = false
+        draw(view)
+        let programShape: CursorShape? = view.lastPlan?.cursor?.shape
+        note(
+            "cursor settings: a program's shape is kept without Force style",
+            programShape == CursorShape.bar,
+            String(describing: programShape)
+        )
+
+        view.cursorForceStyle = true
+        draw(view)
+        let forcedShape: CursorShape? = view.lastPlan?.cursor?.shape
+        note(
+            "cursor settings: Force style draws the chosen shape",
+            forcedShape == CursorShape.underline,
+            String(describing: forcedShape)
+        )
+
+        view.cursorStyleOverride = TerminalCursorStyle.block
+        draw(view)
+        let blockShape: CursorShape? = view.lastPlan?.cursor?.shape
+        note(
+            "cursor settings: Force style applies the block too",
+            blockShape == CursorShape.block,
+            String(describing: blockShape)
+        )
+
+        note(
+            "cursor settings: the blink speeds keep their periods",
+            TerminalCursorBlinkSpeed.off.periods == (0, 0)
+                && TerminalCursorBlinkSpeed.normal.periods.on
+                    == TerminalTheme.cursorBlinkFallback
+                && TerminalCursorBlinkSpeed.slow.periods.on
+                    > TerminalCursorBlinkSpeed.normal.periods.on
+                && TerminalCursorBlinkSpeed.fast.periods.on
+                    < TerminalCursorBlinkSpeed.normal.periods.on,
+            "periods"
+        )
+        note(
+            "cursor settings: the old boolean still reads and writes",
+            TerminalView().cursorBlinkEnabled
+                && {
+                    let alias = TerminalView()
+                    alias.cursorBlinkEnabled = false
+                    return alias.cursorBlinkSpeed == .off
+                }(),
+            "alias"
+        )
+
+        view.cursorForceStyle = false
+        view.cursorStyleOverride = nil
+        view.cursorBlinkSpeed = TerminalCursorBlinkSpeed.normal
+        view.reduceMotionOverride = true
+        draw(view)
+        note(
+            "cursor settings: Reduce Motion stops the blink",
+            !view.isCursorAnimationRunning,
+            "running \(view.isCursorAnimationRunning)"
+        )
+
+        // Contrast: a failing foreground is lifted to the floor, a passing one
+        // is unchanged.
+        let background = RGBAColor(gray: 0.05)
+        let faint = RGBAColor(red: 0.12, green: 0.13, blue: 0.14)
+        let lifted = Tone.legibleText(faint, against: background)
+        note(
+            "cursor settings: Improve text contrast lifts a failing foreground",
+            ThemeContrast.ratio(lifted, background) >= Tone.minimumTextContrast,
+            "\(ThemeContrast.ratio(lifted, background))"
+        )
+        let readable = RGBAColor(gray: 0.9)
+        note(
+            "cursor settings: Improve text contrast keeps a passing foreground",
+            Tone.legibleText(readable, against: background) == readable,
+            "\(Tone.legibleText(readable, against: background))"
+        )
+
+        // Display P3 tags the drawn colours with the wide space.
+        note(
+            "cursor settings: Display P3 and sRGB select different colour spaces",
+            CoreTextTerminalRenderer(displayScale: 2).colorSpace != {
+                let renderer = CoreTextTerminalRenderer(displayScale: 2)
+                renderer.displayP3Enabled = true
+                return renderer.colorSpace
+            }(),
+            "colour space"
         )
         view.isRenderVisible = false
     }

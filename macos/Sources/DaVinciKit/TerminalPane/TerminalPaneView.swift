@@ -76,11 +76,21 @@ public final class TerminalPaneView: TerminalInputView, TerminalFrameSource, Ter
         fontFamily: String,
         fontSize: Double,
         weight: TerminalFontWeight,
+        face: String = "",
+        lineHeightPercent: Double = 0,
         theme: TerminalThemeVariant
     ) {
         let family = fontFamily
         let size = CGFloat(min(72, max(8, fontSize)))
-        surface.apply(font: TerminalFont(family: family, size: size, weight: weight))
+        surface.apply(
+            font: TerminalFont(
+                family: family,
+                size: size,
+                weight: weight,
+                face: face,
+                lineHeightPercent: CGFloat(lineHeightPercent)
+            )
+        )
         surface.apply(theme: theme)
         onMetricsChanged?()
     }

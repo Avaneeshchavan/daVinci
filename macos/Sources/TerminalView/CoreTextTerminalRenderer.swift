@@ -182,6 +182,26 @@ public final class CoreTextTerminalRenderer {
     /// `terminal.cursor.color = "accent"`: fill the cursor with the accent
     /// instead of the foreground colour.
     public var cursorUsesAccentColor = false
+    /// `terminal.colors.minimumContrast`: lift a cell foreground that falls
+    /// under `Tone.minimumTextContrast` against its own background.
+    public var minimumContrastEnabled = false
+    /// `terminal.colors.displayP3`: interpret palette and program components
+    /// in Display P3. Every CGColor the renderer makes and the view's paper
+    /// use the same space, so a wide-gamut display shows the wider gamut.
+    public var displayP3Enabled = false
+
+    /// The colour space every drawn colour is tagged in.
+    public var colorSpace: CGColorSpace {
+        if displayP3Enabled,
+           let p3 = CGColorSpace(name: CGColorSpace.displayP3) {
+            return p3
+        }
+        return CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+    }
+
+    public func cgColor(_ color: RGBAColor) -> CGColor {
+        color.cgColor(in: colorSpace)
+    }
     /// Plans built since the renderer was created. One frame draws one plan;
     /// the counter lets a test prove the frame is not planned twice.
     public private(set) var planBuilds = 0
@@ -294,16 +314,16 @@ public final class CoreTextTerminalRenderer {
         context.saveGState()
         defer { context.restoreGState() }
 
-        context.setFillColor(plan.background.cgColor)
+        context.setFillColor(cgColor(plan.background))
         context.fill(plan.bounds)
 
         for painted in plan.backgrounds {
-            context.setFillColor(painted.color.cgColor)
+            context.setFillColor(cgColor(painted.color))
             context.fill(painted.rect)
         }
 
         for painted in selections {
-            context.setFillColor(painted.color.cgColor)
+            context.setFillColor(cgColor(painted.color))
             context.fill(painted.rect)
         }
 
@@ -316,12 +336,12 @@ public final class CoreTextTerminalRenderer {
         }
 
         if let cursor = plan.cursor, cursor.placement == .behindText {
-            context.setFillColor(cursor.color.cgColor)
+            context.setFillColor(cgColor(cursor.color))
             context.fill(cursor.rect)
         }
 
         for decoration in plan.decorations {
-            context.setFillColor(decoration.color.cgColor)
+            context.setFillColor(cgColor(decoration.color))
             context.fill(decoration.rect)
         }
 
@@ -331,11 +351,11 @@ public final class CoreTextTerminalRenderer {
 
         if let cursor = plan.cursor, cursor.placement == .aboveText {
             if cursor.stroked {
-                context.setStrokeColor(cursor.color.cgColor)
+                context.setStrokeColor(cgColor(cursor.color))
                 context.setLineWidth(max(1, metrics.cellHeight * 0.08))
                 context.stroke(cursor.rect)
             } else {
-                context.setFillColor(cursor.color.cgColor)
+                context.setFillColor(cgColor(cursor.color))
                 context.fill(cursor.rect)
             }
         }
@@ -492,6 +512,9 @@ public final class CoreTextTerminalRenderer {
         if attributes.contains(.dim) {
             foreground = foreground.dimmed(0.65)
         }
+        if minimumContrastEnabled {
+            foreground = Tone.legibleText(foreground, against: background)
+        }
         return ResolvedStyle(
             foreground: foreground,
             background: background,
@@ -629,9 +652,9 @@ public final class CoreTextTerminalRenderer {
     private func drawImagePlaceholder(in rect: CGRect, context: CGContext) {
         context.saveGState()
         defer { context.restoreGState() }
-        context.setFillColor(RGBAColor(gray: 0.16, alpha: 0.9).cgColor)
+        context.setFillColor(cgColor(RGBAColor(gray: 0.16, alpha: 0.9)))
         context.fill(rect)
-        context.setStrokeColor(RGBAColor(gray: 0.3, alpha: 0.9).cgColor)
+        context.setStrokeColor(cgColor(RGBAColor(gray: 0.3, alpha: 0.9)))
         context.setLineWidth(max(1, metrics.cellHeight * 0.05))
         context.stroke(rect.insetBy(dx: 1, dy: 1))
     }
@@ -681,7 +704,7 @@ public final class CoreTextTerminalRenderer {
                     width: CGFloat(cells[offset]) * metrics.cellWidth,
                     height: metrics.cellHeight
                 )
-                context.setFillColor(run.foreground.cgColor)
+                context.setFillColor(cgColor(run.foreground))
                 TerminalBoxDrawing.draw(scalar, in: rect, context: context, bold: bold)
             } else {
                 if pending.isEmpty { pendingColumn = cell }
@@ -715,7 +738,7 @@ public final class CoreTextTerminalRenderer {
     ) {
         let attributes: [NSAttributedString.Key: Any] = [
             kCTFontAttributeName as NSAttributedString.Key: face,
-            kCTForegroundColorAttributeName as NSAttributedString.Key: run.foreground.cgColor,
+            kCTForegroundColorAttributeName as NSAttributedString.Key: cgColor(run.foreground),
         ]
         let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
 
@@ -761,7 +784,7 @@ public final class CoreTextTerminalRenderer {
                 penX += advances[glyph].width
             }
             // Glyph drawing paints with the context fill, not the attribute.
-            context.setFillColor(run.foreground.cgColor)
+            context.setFillColor(cgColor(run.foreground))
             CTFontDrawGlyphs(runFont, glyphs, positions, count, context)
         }
     }

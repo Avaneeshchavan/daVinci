@@ -74,6 +74,30 @@ enum MetricsChecks {
                 "baseline \(baseline)"
             )
         }
+        // `terminal.font.lineHeight` changes the row, not the advance.
+        let tight = TerminalFont(family: "Menlo", size: 13, lineHeightPercent: -20)
+        let normal = TerminalFont(family: "Menlo", size: 13)
+        let open = TerminalFont(family: "Menlo", size: 13, lineHeightPercent: 50)
+        let tightCell = TerminalMetrics(font: tight, displayScale: 2).cellHeight
+        let normalCell = TerminalMetrics(font: normal, displayScale: 2).cellHeight
+        let openCell = TerminalMetrics(font: open, displayScale: 2).cellHeight
+        check(
+            "metrics: line height scales the row and leaves the column",
+            tightCell < normalCell && normalCell < openCell
+                && TerminalMetrics(font: tight, displayScale: 2).cellWidth
+                    == TerminalMetrics(font: normal, displayScale: 2).cellWidth,
+            "\(tightCell) \(normalCell) \(openCell)"
+        )
+        check(
+            "metrics: line height clamps to its documented bounds",
+            TerminalFont(lineHeightPercent: -100).lineHeightPercent
+                == TerminalLineHeight.minimumPercent
+                && TerminalFont(lineHeightPercent: 400).lineHeightPercent
+                    == TerminalLineHeight.maximumPercent
+                && TerminalLineHeight.clamped(.nan) == 0,
+            "clamp"
+        )
+
         let proportional = TerminalFont(family: "Helvetica", size: 13)
         check(
             "metrics: a proportional family falls back to the monospaced system face",

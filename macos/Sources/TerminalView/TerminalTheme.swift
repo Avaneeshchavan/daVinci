@@ -68,6 +68,84 @@ public enum TerminalFontWeight: String, CaseIterable, Codable, Sendable {
     }
 }
 
+/// The cursor shapes the user can choose. A program's own DECSCUSR request is
+/// drawn unless Force style is on; mirrors only draw, never reply.
+public enum TerminalCursorStyle: String, CaseIterable, Codable, Sendable {
+    case block
+    case bar
+    case underline
+
+    public var title: String {
+        switch self {
+        case .block: "Block"
+        case .bar: "Bar"
+        case .underline: "Underline"
+        }
+    }
+
+    public var shape: CursorShape {
+        switch self {
+        case .block: .block
+        case .bar: .bar
+        case .underline: .underline
+        }
+    }
+}
+
+/// How fast the focused cursor blinks. The pre-settings boolean still loads:
+/// true is Normal and false is Off.
+public enum TerminalCursorBlinkSpeed: String, CaseIterable, Codable, Sendable {
+    case off
+    case slow
+    case normal
+    case fast
+
+    public var title: String {
+        switch self {
+        case .off: "Off"
+        case .slow: "Slow"
+        case .normal: "Normal"
+        case .fast: "Fast"
+        }
+    }
+
+    public var isBlinking: Bool { self != .off }
+
+    /// The on and off periods in seconds. Each speed uses one period for both
+    /// phases so the cursor never looks asymmetric; the values live here with
+    /// the rest of the terminal's drawing tokens.
+    public var periods: (on: TimeInterval, off: TimeInterval) {
+        switch self {
+        case .off: (0, 0)
+        case .slow: (TerminalCursorBlinkTiming.slow, TerminalCursorBlinkTiming.slow)
+        case .normal: (TerminalCursorBlinkTiming.normal, TerminalCursorBlinkTiming.normal)
+        case .fast: (TerminalCursorBlinkTiming.fast, TerminalCursorBlinkTiming.fast)
+        }
+    }
+}
+
+/// The blink periods, in seconds. Normal keeps the system insertion point's
+/// familiar half-second pace; Slow and Fast step around it.
+public enum TerminalCursorBlinkTiming {
+    public static let slow: TimeInterval = 1.0
+    public static let normal: TimeInterval = TerminalTheme.cursorBlinkFallback
+    public static let fast: TimeInterval = 0.25
+}
+
+/// The bounds of `terminal.font.lineHeight`, a percentage adjustment to the
+/// face's own line. Zero is the measured line; negative tightens and positive
+/// opens the row. The PTY is told the resulting rows.
+public enum TerminalLineHeight {
+    public static let minimumPercent: CGFloat = -20
+    public static let maximumPercent: CGFloat = 100
+    public static let defaultPercent: CGFloat = 0
+
+    public static func clamped(_ percent: CGFloat) -> CGFloat {
+        guard percent.isFinite else { return defaultPercent }
+        return min(maximumPercent, max(minimumPercent, percent))
+    }
+}
+
 /// The two themes daVinci ships. They are original palettes: a warm daylight
 /// paper and a cool midnight ink, both checked for readable contrast.
 public enum TerminalThemeVariant: String, CaseIterable, Sendable {
@@ -193,6 +271,34 @@ public enum Tone {
             }
         }
         return lifted(high)
+    }
+
+    /// A cheap per-cell nudge for "Improve text contrast". Unlike
+    /// `keepingTextContrast`, this runs on every painted cell while the option
+    /// is on, so it takes a fixed eight steps toward the ink that reads on the
+    /// cell background instead of a binary search. A colour that already
+    /// passes is returned unchanged.
+    public static func legibleText(
+        _ color: RGBAColor,
+        against background: RGBAColor,
+        minimum: Double = minimumTextContrast
+    ) -> RGBAColor {
+        guard ThemeContrast.ratio(color, background) < minimum else { return color }
+        let lift = ThemeContrast.relativeLuminance(background) < 0.5
+        func step(_ value: CGFloat) -> CGFloat {
+            lift ? value + (1 - value) * 0.25 : value * 0.75
+        }
+        var red = color.red
+        var green = color.green
+        var blue = color.blue
+        for _ in 0..<8 {
+            red = step(red)
+            green = step(green)
+            blue = step(blue)
+            let next = RGBAColor(red: red, green: green, blue: blue, alpha: color.alpha)
+            if ThemeContrast.ratio(next, background) >= minimum { return next }
+        }
+        return RGBAColor(red: red, green: green, blue: blue, alpha: color.alpha)
     }
 }
 

@@ -20,9 +20,17 @@ public struct RGBAColor: Equatable, Hashable, Sendable {
         self.init(red: gray, green: gray, blue: gray, alpha: alpha)
     }
 
-    public var cgColor: CGColor {
+    public var cgColor: CGColor { cgColor(in: nil) }
+
+    /// The same components in a chosen colour space. `nil` is sRGB, the
+    /// renderer's default; `terminal.colors.displayP3` passes Display P3 so
+    /// theme and program values are interpreted, not converted, in the wider
+    /// space.
+    public func cgColor(in colorSpace: CGColorSpace?) -> CGColor {
         CGColor(
-            colorSpace: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
+            colorSpace: colorSpace
+                ?? CGColorSpace(name: CGColorSpace.sRGB)
+                ?? CGColorSpaceCreateDeviceRGB(),
             components: [red, green, blue, alpha]
         ) ?? CGColor(gray: red, alpha: alpha)
     }

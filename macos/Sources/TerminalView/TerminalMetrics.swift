@@ -19,13 +19,23 @@ public struct TerminalFont: @unchecked Sendable {
     public let italic: CTFont
     public let boldItalic: CTFont
     public let weight: TerminalFontWeight
+    /// The face the family supplies for regular text, when one was chosen.
+    /// Empty means the weight setting picks the face.
+    public let face: String
+    /// `terminal.font.lineHeight`: a percentage of the face's own line added
+    /// below and above the glyph. Zero keeps the measured line.
+    public let lineHeightPercent: CGFloat
 
     public init(
         family: String = "",
         size: CGFloat = TerminalFont.defaultSize,
-        weight: TerminalFontWeight = .regular
+        weight: TerminalFontWeight = .regular,
+        face: String = "",
+        lineHeightPercent: CGFloat = TerminalLineHeight.defaultPercent
     ) {
         self.weight = weight
+        self.face = face
+        self.lineHeightPercent = TerminalLineHeight.clamped(lineHeightPercent)
         // A missing or proportional family would spread glyphs across cells
         // sized for its widest letter, so anything else uses the system face.
         let base = family.isEmpty || family == TerminalFont.systemFamilyName
@@ -38,12 +48,57 @@ public struct TerminalFont: @unchecked Sendable {
             self.boldItalic = TerminalFont.system(size: size, weight: weight, bold: true, italic: true)
             return
         }
-        let regular = TerminalFont.weightedFace(family: family, size: size, suffix: weight.faceSuffix) ?? base
+        let chosen = face.isEmpty
+            ? nil
+            : TerminalFont.memberFace(family: family, face: face, size: size)
+        let regular = chosen
+            ?? TerminalFont.weightedFace(family: family, size: size, suffix: weight.faceSuffix)
+            ?? base
         self.regular = regular
         let boldFace = TerminalFont.weightedFace(family: family, size: size, suffix: "Bold")
         self.bold = boldFace ?? TerminalFont.styled(regular, .traitBold) ?? regular
         self.italic = TerminalFont.styled(regular, .traitItalic) ?? regular
         self.boldItalic = TerminalFont.styled(self.bold, .traitItalic) ?? self.bold
+    }
+
+    /// The CSS-style numeric weight of the regular face: 400 for a regular
+    /// face, 700 for a bold one. It reads the font's own weight trait, so a
+    /// named face reports its real weight rather than a label.
+    public var cssWeight: Int {
+        TerminalFont.cssWeight(of: regular)
+    }
+
+    public static func cssWeight(of font: CTFont) -> Int {
+        let descriptor = CTFontCopyFontDescriptor(font)
+        let traits = CTFontDescriptorCopyAttribute(descriptor, kCTFontTraitsAttribute)
+            as? [String: Any]
+        let normalized = (traits?[kCTFontWeightTrait as String] as? NSNumber)?.doubleValue ?? 0
+        let scale: [(weight: Int, value: Double)] = [
+            (100, -0.80), (200, -0.60), (300, -0.40), (400, 0.00),
+            (500, 0.23), (600, 0.30), (700, 0.40), (800, 0.56), (900, 0.62),
+        ]
+        return scale.min {
+            abs($0.value - normalized) < abs($1.value - normalized)
+        }?.weight ?? 400
+    }
+
+    /// A named face of the family, by PostScript name or the face label the
+    /// font panel shows. Only a monospaced face of the same family is accepted,
+    /// so a stale setting can never stretch the grid.
+    static func memberFace(family: String, face: String, size: CGFloat) -> CTFont? {
+        if let members = NSFontManager.shared.availableMembers(ofFontFamily: family) {
+            for member in members where member.count >= 2 {
+                let postScript = member[0] as? String
+                let label = member[1] as? String
+                guard postScript == face || label == face, let postScript else { continue }
+                if let font = NSFont(name: postScript, size: size) {
+                    let typed = font as CTFont
+                    if isMonospaced(typed, family: family) { return typed }
+                }
+            }
+        }
+        let direct = CTFontCreateWithName(face as CFString, size, nil)
+        return isMonospaced(direct, family: family) ? direct : nil
     }
 
     /// Resolves a family by name, then by PostScript name, and accepts it only
@@ -134,7 +189,8 @@ public struct TerminalMetrics: Equatable, Sendable {
         // 12 pt Menlo is a 14 pt cell; the glyph line is centred inside it.
         self.leading = CTFontGetLeading(face)
         let line = ascent + descent + leading
-        self.cellHeight = max(1 / scale, (line * scale).rounded() / scale)
+        let adjusted = line * (1 + font.lineHeightPercent / 100)
+        self.cellHeight = max(1 / scale, (adjusted * scale).rounded() / scale)
     }
 
     public func rowMinY(_ row: Int, in bounds: CGRect) -> CGFloat {

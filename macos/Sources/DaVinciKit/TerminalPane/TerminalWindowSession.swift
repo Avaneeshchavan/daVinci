@@ -525,8 +525,12 @@ public final class TerminalWindowSession: NSObject {
         let dark = theme == .dark
         if let config {
             view.copiesOnSelect = config.copyOnSelect
-            view.surface.cursorBlinkEnabled = config.cursorBlink
+            view.surface.cursorBlinkSpeed = config.cursorBlinkSpeed
+            view.surface.cursorStyleOverride = config.cursorStyle
+            view.surface.cursorForceStyle = config.cursorForceStyle
             view.surface.cursorUsesAccentColor = config.cursorColor == .accent
+            view.surface.minimumContrastEnabled = config.minimumTextContrast
+            view.surface.displayP3Enabled = config.displayP3
             // The pane card paints the paper; the terminal stays clear so the
             // header and the grid cannot composite it twice.
             view.hidesPointerWhileTyping = config.hideMouseWhileTyping
@@ -534,6 +538,8 @@ public final class TerminalWindowSession: NSObject {
                 fontFamily: config.terminalFontFamily,
                 fontSize: config.terminalFontSize,
                 weight: config.terminalFontWeight,
+                face: config.terminalFontStyle,
+                lineHeightPercent: config.terminalFontLineHeight,
                 theme: dark ? .dark : .light
             )
         } else {
