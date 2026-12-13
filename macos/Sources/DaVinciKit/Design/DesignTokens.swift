@@ -483,7 +483,6 @@ public enum DesignTokens {
         /// The dim-amount slider's fixed width, so its value label never moves.
         public static let dimSliderWidth: CGFloat = 220
     }
-    }
 
     // MARK: About
 
