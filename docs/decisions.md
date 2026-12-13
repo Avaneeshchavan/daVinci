@@ -891,6 +891,54 @@ at both edges.
 
 Revisit if the system search field's bezel tone moves away from the measured
 sidebar fill, or if AppKit gains a public way to tint a control's focus ring.
+## D61 — Sidebar icons follow the system icon style, the status fill fits its icon, and both search fields share one height
+
+The owner said the sidebar tiles looked like another app's set and asked for
+our own icons in Apple's style. macOS draws its System Settings sidebar in one
+of two Icon & widget styles. There is no public API for the choice; System
+Settings records it in the global `AppleIconAppearanceTheme` default. The
+sidebar now reads that key, re-reads it when the window becomes active, its
+appearance changes or `AppleInterfaceThemeChangedNotification` arrives, and
+never writes it. A missing key falls back to the colour style. The offscreen
+renders force a style through `DAVINCI_ICON_STYLE`, a process-only override.
+
+- **Our set.** Seven filled SF Symbols, one family colour each: General
+  `gear` (grey), Remote Hosts `network` (blue), Interface
+  `rectangle.split.2x1.fill` (indigo), Terminal `apple.terminal.fill`
+  (graphite), Shortcuts `keyboard.fill` (grey), Notifications
+  `bell.badge.fill` (red), Developer `wrench.and.screwdriver.fill` (teal).
+  The old composed traffic-light window, green prompt, globe, command,
+  bell outline and hammer art are gone, along with their tokens.
+- **Colour style.** A 20 pt continuous squircle ramps the family colour 18 %
+  toward white at the top and 14 % toward black at the bottom, with a 0.5 pt
+  white 18 % rim and a white filled glyph. General uses the neutral system
+  grey blended 11 % toward black, deliberately deeper than the old silver and
+  on the measured #A3A3A8 → #76767B ramp.
+- **Dark style.** The system's near-black tile (#202022 to #151617) with a
+  white 22 %→6 % rim and the family colour's dark-appearance glyph, because
+  the tile is dark in both window appearances. The grey family lifts 55 %
+  toward white; the graphite family is white at 92 %.
+- **Status row.** The owner's rule is that the fill's left gap equals the gap
+  above and below the app icon. `Settings.statusSelectionHeight` is derived as
+  the 28 pt icon plus twice the 5 pt inset difference: 38 pt, with the icon
+  centred and the 40 pt row unchanged.
+- **Search fields.** SwiftUI propagates its environment control size into a
+  hosted AppKit control, which overrode the field's own `.large` and left both
+  fields at 24/26 pt. The large size is now set on the SwiftUI side too, and
+  one token, `searchFieldHeight` (29), serves the sidebar search and the
+  Shortcuts filter. The Shortcuts filter spans the card width, draws a 1 pt
+  `separatorColor` edge, and tracks editing in its delegate to show a 3 pt
+  graphite ring at `filterFocusRingAlpha`; the ring is the same deliberate
+  exception as the recorder's, and focus-ring blue never appears. The sidebar
+  search stays borderless with no ring. Because the filter is a clear row
+  inset to the card edges rather than a section header, it measures one width
+  with the cards.
+- **Divider.** One 0.5 pt line in `separatorColor` replaces the old
+  full-tone rectangle that doubled the split view's line. The line's alpha is
+  a measured token, so it lands on the same #1E1E1E tone as the in-card row
+  separators over the sidebar, with exactly one bright column in both
+  appearances.
+
 ## D59 — Settings icons, chevron targets and the Shortcuts recorder are native
 
 **Accepted.** The Settings sidebar tiles, the navigation rows and the

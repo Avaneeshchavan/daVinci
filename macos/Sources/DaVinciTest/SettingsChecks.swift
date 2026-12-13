@@ -78,6 +78,15 @@ enum SettingsChecks {
                 }
         )
         check(
+            "settings sidebar: the icon set is our own filled SF Symbols",
+            symbols == [
+                "server.rack", "gear", "network",
+                "rectangle.split.2x1.fill", "apple.terminal.fill",
+                "keyboard.fill", "bell.badge.fill",
+                "wrench.and.screwdriver.fill",
+            ]
+        )
+        check(
             "settings sidebar: the window title follows the pane",
             SettingsView.title(for: "machines") == "Remote Hosts"
                 && SettingsView.title(for: "interface") == "Interface"
@@ -142,10 +151,37 @@ enum SettingsChecks {
             DesignTokens.Height.settingsRow == 32
                 && DesignTokens.Settings.selectionHeight == 31
                 && DesignTokens.Settings.searchWidth == 194
-                && DesignTokens.Settings.searchHeight == 27
+                && DesignTokens.Settings.searchFieldHeight == 29
                 && DesignTokens.Settings.searchTop == 64
                 && DesignTokens.Radius.settingsCard == 10
                 && DesignTokens.Space.settingsCard == 16
+        )
+        check(
+            "settings shell: the status fill is the tile plus equal gaps",
+            DesignTokens.Settings.statusSelectionHeight
+                == DesignTokens.Size.settingsStatusTile
+                    + 2 * (DesignTokens.Settings.statusLeading
+                        - DesignTokens.Settings.selectionInset)
+                && DesignTokens.Settings.statusSelectionHeight == 38
+        )
+        check(
+            "settings shell: one search height serves both fields",
+            DesignTokens.Settings.searchFieldHeight == 29
+                && DesignTokens.Settings.filterFocusRing == 3
+        )
+        check(
+            "settings shell: the icon style follows the system default",
+            SettingsIconStyle.resolve(theme: "RegularDark", windowIsDark: false) == .dark
+                && SettingsIconStyle.resolve(theme: "RegularLight", windowIsDark: true) == .colour
+                && SettingsIconStyle.resolve(theme: "ClearDark", windowIsDark: false) == .dark
+                && SettingsIconStyle.resolve(theme: "TintedAutomatic", windowIsDark: true) == .dark
+                && SettingsIconStyle.resolve(theme: "TintedAutomatic", windowIsDark: false) == .colour
+                && SettingsIconStyle.resolve(theme: nil, windowIsDark: true) == .colour
+                && SettingsIconStyle.resolve(
+                    theme: "RegularLight",
+                    windowIsDark: false,
+                    override: "dark"
+                ) == .dark
         )
     }
 
@@ -306,11 +342,12 @@ enum SettingsChecks {
         let shell = source("SettingsShell.swift")
         let view = source("SettingsView.swift")
         check(
-            "settings source: the tiles use one vertical gradient and no old labels",
+            "settings source: the tiles use the two icon-style ramps and no composed art",
             text.contains("LinearGradient(")
-                && shell.contains("tileGradientHighlight")
-                && shell.contains("interfaceWindow")
-                && shell.contains("terminalPrompt")
+                && shell.contains("tileTop(")
+                && shell.contains("tileDarkTop")
+                && !shell.contains("interfaceWindow")
+                && !shell.contains("terminalPrompt")
                 && !text.contains("Always Light")
                 && !text.contains("Always Dark")
                 && !text.contains("Use System")
@@ -433,8 +470,9 @@ enum SettingsChecks {
         let interfaceTile = SettingsPane(rawValue: "interface")
         let terminalTile = SettingsPane(rawValue: "terminal")
         check(
-            "settings tiles: the appearance and terminal rows use the near-black tile",
-            interfaceTile?.tileStyle == .dark && terminalTile?.tileStyle == .dark
+            "settings tiles: Interface is indigo and Terminal is graphite",
+            interfaceTile?.tileStyle == .system(DesignTokens.Color.settingsTileIndigo)
+                && terminalTile?.tileStyle == .graphite
         )
         let neutral = DesignTokens.Settings.Surface.resolve(.content, dark: true, tinted: false)
             .usingColorSpace(.sRGB)
@@ -579,6 +617,29 @@ enum SettingsChecks {
                         == SettingsPane.groups
             )
         }
+        let sources = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("DaVinciKit/Settings")
+        func source(_ name: String) -> String {
+            (try? String(contentsOf: sources.appendingPathComponent(name), encoding: .utf8)) ?? ""
+        }
+        check(
+            "settings search: both fields take the one large search height",
+            source("SettingsShell.swift").contains(".controlSize(.large)")
+                && source("SettingsShell.swift").contains("searchFieldHeight")
+                && source("SettingsComponents.swift").contains("showsFilterChrome: true")
+                && source("SettingsComponents.swift").contains("GeometryReader")
+                && source("SettingsKit.swift").contains("} footer: {")
+        )
+        check(
+            "settings search: the filter ring is graphite and follows editing",
+            source("SettingsShell.swift").contains("controlTextDidBeginEditing")
+                && source("SettingsShell.swift").contains("controlTextDidEndEditing")
+                && source("SettingsShell.swift").contains("filterFocusRingAlpha")
+                && source("SettingsShell.swift").contains("DesignTokens.Settings.controlTint")
+                && !source("SettingsShell.swift").contains(".accentColor")
+        )
     }
 
     private static func terminalCatalogChecks(_ check: (String, Bool) -> Void) {
@@ -1867,7 +1928,7 @@ enum SettingsChecks {
             DesignTokens.Settings.rowInsetVertical == 7
                 && DesignTokens.Settings.systemRowInsetVertical == 10
                 && DesignTokens.Settings.cardRowInset == 10
-                && DesignTokens.Settings.filterFieldHeight == 29
+                && DesignTokens.Settings.searchFieldHeight == 29
         )
         let components = source("SettingsComponents.swift")
         check(

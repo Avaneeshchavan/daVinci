@@ -183,22 +183,23 @@ blended toward `labelColor`, not fixed colours.
 
 ### Settings colours
 
-Sidebar tiles are the only tinted chrome. They use the system category
-colours, so Increase Contrast and the appearance apply automatically.
+Sidebar tiles are the only tinted chrome. Each pane belongs to one colour
+family drawn from a system category colour, so Increase Contrast and the
+appearance apply automatically. The dark icon style draws every family as a
+near-black squircle with the family's glyph, as macOS's own settings icons do.
 
 | Token | Colour | Use |
 |---|---|---|
 | `Color.settingsSelection` | `NSColor.unemphasizedSelectedContentBackgroundColor` | the selected Settings row; quiet grey, never accent blue |
-| `Color.settingsTileBlue` | `NSColor.systemBlue` | a Settings sidebar tile |
-| `Color.settingsTilePurple` | `NSColor.systemPurple` | a Settings sidebar tile |
-| `Color.settingsTileGreen` | `NSColor.systemGreen` | a Settings sidebar tile |
-| `Color.settingsTileOrange` | `NSColor.systemOrange` | a Settings sidebar tile |
-| `Color.settingsTileRed` | `NSColor.systemRed` | a Settings sidebar tile |
-| `Color.settingsTileTeal` | `NSColor.systemTeal` | a Settings sidebar tile |
-| `Color.settingsTileIndigo` | `NSColor.systemIndigo` | a Settings sidebar tile |
-| `Color.settingsTileGrey` | `NSColor.systemGray` | the neutral General, Shortcuts and Developer tiles |
-| `Color.settingsTileDark` | `NSColor(white: 0.13)` | the near-black Interface and Terminal tiles |
-| `Color.settingsTileSymbol` | `NSColor.white` | a symbol on a tinted or near-black tile |
+| `Color.settingsTileGreen` | `NSColor.systemGreen` | a Settings activity state |
+| `Color.settingsTileOrange` | `NSColor.systemOrange` | a Settings activity state |
+| `Color.settingsTileGrey` | `systemGray` blended 11 % toward black | the neutral General and Shortcuts family, deep enough for the measured tile ramp |
+| `Color.settingsTileDark` | `NSColor(white: 0.13)` | the graphite Terminal family |
+| `Color.settingsTileBlue` | `NSColor.systemBlue` | the Remote Hosts family |
+| `Color.settingsTileRed` | `NSColor.systemRed` | the Notifications family |
+| `Color.settingsTileTeal` | `NSColor.systemTeal` | the Developer family |
+| `Color.settingsTileIndigo` | `NSColor.systemIndigo` | the Interface family |
+| `Color.settingsTileSymbol` | `NSColor.white` | the glyph on a colour tile |
 | `Color.settingsStatusConnected` | `NSColor.systemGreen` | a Remote Hosts connected dot |
 | `Color.settingsStatusConnecting` | `NSColor.systemOrange` | a Remote Hosts connecting dot |
 | `Color.settingsStatusFailed` | `NSColor.systemRed` | a Remote Hosts failed dot |
@@ -314,10 +315,11 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | Token | Value | Use |
 |---|---|---|
 | `Settings.searchTop` | 64 | search field top from the window top |
-| `Settings.searchWidth` × `searchHeight` | 194 × 27 | search capsule frame |
+| `Settings.searchWidth` × `searchFieldHeight` | 194 × 29 | search capsule frame; both the sidebar search and the Shortcuts filter share the one native large height |
 | `Settings.searchInset` | 10 | search field inset from each sidebar edge |
 | `Settings.searchToStatus` | 13.5 | search field to Server status row |
 | `Settings.statusRowHeight` | 40 | Server status row, centred at 124 pt |
+| `Settings.statusSelectionHeight` | 38 | the status row's fill: the 28 pt icon plus the equal 5 pt gap above, below and to the left, derived from `Size.settingsStatusTile + 2 × (statusLeading − selectionInset)` |
 | `Settings.statusLeading` | 15 | app icon leading edge |
 | `Settings.statusTextGap` | 8.5 | app icon to the status text at 51.5 pt |
 | `Settings.statusToGroup` | 12 | Server row to the first group |
@@ -327,14 +329,12 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.groupGap` | 13 | gap between two sidebar groups |
 | `Settings.rowTextLeading` | 43.5 | row title leading edge from the sidebar edge |
 | `Settings.rowTileGap` | 7.5 | tile to title |
-| `Settings.tileRadius` × `tileSymbol` | 5 × 13 | tile shape and the 13 pt regular outline glyph, scaled per symbol by `tileSymbolScale` so every glyph reads at one optical size |
-| `Settings.tileStroke` × `tileStrokeAlpha` | 0.5 × 0.18 | the tile's inner hairline, so it separates from the sidebar |
-| `Settings.tileGradientHighlight` / `tileGradientShade` / `tileDarkHighlight` | 0.26 / 0.22 / 0.12 | the white top highlight and black bottom shade over the system tint; the near-black tiles use the quieter highlight |
-| `Settings.tileHighlightFade` | 0.55 | where the top highlight reaches zero, before the bottom shade |
-| `Settings.tileGraphite` / `tileTerminal` | fixed tile tones | the graphite Shortcuts tile and the green-black Terminal tile |
-| `Settings.tileSteel` / `tileOrangeRed` | blended system tints | the Developer and Notifications tile bases, blended from system colours for the current appearance |
-| `Settings.tileDot` × `tileDotGap` | 3.2 × 1.6 | the Interface tile's traffic-light dots |
-| `Settings.tilePanelHeight` / `tilePanelRadius` / `tilePanelGap` / `tilePanelAlpha` | 6.5 / 1.5 / 2 / 0.22 | the Interface tile's two rounded panels |
+| `Settings.tileRadius` × `tileSymbol` | 5 × 13 | tile shape and the filled glyph size, scaled per symbol by `tileSymbolScale` so every glyph's ink box is 12–13 pt in the 20 pt tile |
+| `Settings.tileStroke` × `tileStrokeAlpha` | 0.5 × 0.18 | the colour tile's white inner hairline |
+| `Settings.tileColourLift` / `tileColourShade` | 0.18 / 0.14 | the colour tile's ramp: the top lifts 18 % toward white and the bottom sinks 14 % toward black, so every family keeps a 25–45 level green step |
+| `Settings.tileDarkTop` / `tileDarkBottom` | `NSColor(white: 0.126)` / `NSColor(white: 0.086)` | the dark icon style's fixed near-black ramp, measured from the system's own dark icons at 2× (#202022 → #151617) |
+| `Settings.tileDarkRimTop` / `tileDarkRimBottom` | 0.22 / 0.06 | the dark tile's white rim alpha, top to bottom |
+| `Settings.tileDarkGreyLift` / `tileDarkGraphiteAlpha` | 0.55 / 0.92 | the dark style's grey glyph lift toward white and the graphite glyph alpha |
 | `Settings.chevronTarget` × `chevronGlyph` | 24 × 12 | the circular chevron button and its glyph |
 | `Settings.chevronHover` / `chevronPressed` | `quaternarySystemFill` / `tertiarySystemFill` | the chevron's circular pointer states |
 | `Settings.controlTint` | `NSColor.systemGray` | the Settings window's neutral control tint: switches, segmented selection, sliders and focus are graphite, never accent blue |
@@ -343,7 +343,9 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.cardRowInset` | 10 | row text inset inside a card |
 | `Settings.rowInsetVertical` / `systemRowInsetVertical` | 7 / 10 | the measured one-line row's inset and the system grouped inset each kit row removes |
 | `Settings.rowContentHeight` / `rowContentHeightTwoLine` | 25 / 31 | the measured label block the kit row raises its content to |
-| `Settings.filterFieldHeight` | 29 | the Shortcuts filter field's height, the native search capsule on the content background |
+| `Settings.filterEdge` / `filterFocusRing` | 1 / 3 | the Shortcuts filter's edge and its graphite editing ring |
+| `Settings.filterFocusRingAlpha` | 0.36 | the ring's graphite alpha, so it reads about #4A4A4A on the dark content |
+| `Settings.filterEdgeColour` / `filterFill` | `separatorColor` / `controlBackgroundColor` | the filter's edge and its native field fill |
 | `Settings.formTopCorrection` | 9 | grouped form inset removed to reach `cardTop` |
 | `Settings.sectionHeaderGap` | 18 | section header to its card |
 | `Settings.toolbarControl` | 36 | one trailing toolbar button |
@@ -358,6 +360,7 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.pickerLabelGap` | 4 | group label to tile top; the 6 pt ring leaves 10 pt |
 | `Settings.pickerRingWidth` / `pickerRingGap` | 3 / 3 | selected tile ring and gap |
 | `Settings.sidebarTintAlphaDark` / `Light` | 0.85 / 0.70 | sidebar tint over the behind-window material |
+| `Settings.settingsDividerAlphaDark` / `Light` | 0.15 / 0.40 | the one 0.5 pt sidebar divider line, in `separatorColor`; dark matches the in-card tone, light keeps the same 11-level step on its darker sidebar |
 | `Settings.selectionAlphaDark` / `Light` | 0.033 / 0.055 | selected row overlay |
 | `Settings.selectionAlphaIncreaseContrast` | 0.10 | selected row with Increase Contrast |
 | `Settings.hoverAlphaDark` / `Light` | 0.016 / 0.028 | hover overlay |
@@ -1343,34 +1346,58 @@ or the empty pane paper while the first frame arrives.
   `NSVisualEffectView` (pinned `.active`, no opaque list fill),
   `.toolbar(removing: .sidebarToggle)` and `Size.settingsSidebar` (214) as the
   fixed width. The column overlays the derived sidebar tint at
-  `Settings.sidebarTintAlphaDark` / `Light` and draws one
-  `Line.settingsSeparator` (0.5) line in `separatorColor` at its trailing edge,
-  so the visible edge is the native separator tone, never the blue edge line of
-  the old window. The split view keeps its own untouchable divider beside it.
+  `Settings.sidebarTintAlphaDark` / `Light` and draws exactly one vertical
+  `Divider()` at its trailing edge — the same system separator source a row
+  divider inside a card uses, so the line is dimmer than the old hand-filled
+  rectangle and never doubles the split view's line. A custom
+  `separatorColor` fill is not used here.
 - Search is an `NSSearchField` in a capsule of `Settings.searchField`, inside
   the sidebar frame the native window measures: `Settings.searchWidth` (194)
-  by `Settings.searchHeight` (27), `Settings.searchInset` (10) from each edge
-  and `Settings.searchTop` (64) from the window top, with the placeholder
-  "Search Settings". The field keeps its native text field, delegate and
-  accessibility role; ⌘F focuses it. It filters the sidebar rows and the pane
-  controls as the user types.
+  by `Settings.searchFieldHeight` (29), `Settings.searchInset` (10) from each
+  edge and `Settings.searchTop` (64) from the window top, with the placeholder
+  "Search Settings". The large control size is set on the SwiftUI side and on
+  the AppKit field, because SwiftUI's environment size overrides the field's
+  own. The field keeps its native text field, delegate and accessibility
+  role; ⌘F focuses it. It filters the sidebar rows and the pane controls as
+  the user types. The Shortcuts filter uses the same field and height, spans
+  the card width, draws a 1 pt `separatorColor` edge and a
+  `Settings.controlTint` editing ring at `filterFocusRingAlpha` with no gap;
+  the ring is a deliberate graphite exception to the system accent focus ring,
+  like the recorder's ring.
 - The first sidebar row is the Server status row on
   `Settings.statusRowHeight` (40), centred at 124 pt: daVinci's own
   `NSApp.applicationIconImage` at `Size.settingsStatusTile` (28) with its
   leading edge at 15 pt, "Server" in `Font.body`, the live daemon state in
-  `Font.caption1` and `textSecondary` at a 51.5 pt text leading edge. It
-  observes the same `DaemonStatusModel` the Server pane shows, never a fixed
-  string. Selecting it opens the Server pane, so Server is not repeated in the
-  groups below.
-- Rows carry a `Size.settingsTile` (20) tile whose fill is one system category
-  colour's own gradient (SwiftUI `Color.gradient`) with a white SF Symbol at
-  `Settings.tileSymbol` (12) semibold; the Interface and Terminal rows use the
-  near-black `Color.settingsTileDark` tile with a white or green symbol. A tile
-  starts at 16 pt and the title at 43.5 pt (`Settings.rowTextLeading`), in
-  `Font.body`, semibold when selected, on a `Height.settingsRow` (32) row.
-  Groups are {General, Remote Hosts}, {Interface}, {Terminal, Shortcuts,
-  Notifications} and {Developer}, separated by `Settings.groupGap` (13) and
-  with no headings.
+  `Font.caption1` and `textSecondary` at a 51.5 pt text leading edge. Its
+  selection fill is `Settings.statusSelectionHeight` (38): the icon plus the
+  same 5 pt gap above, below and to the left, so the fill is defined by the
+  icon rather than by the group row. It observes the same `DaemonStatusModel`
+  the Server pane shows, never a fixed string. Selecting it opens the Server
+  pane, so Server is not repeated in the groups below.
+- Rows carry a `Size.settingsTile` (20) tile that follows the system's Icon &
+  widget style. In the colour style the tile ramps one system category colour
+  (`tileColourLift` / `tileColourShade`) and draws the filled SF Symbol in
+  white at `Settings.tileSymbol` (13). In the dark style the tile is the fixed
+  near-black `tileDarkTop` → `tileDarkBottom` squircle with a
+  `tileDarkRimTop` / `tileDarkRimBottom` rim and the family colour's
+  dark-appearance glyph. The seven families and their symbols:
+
+  | Pane | Symbol | Family |
+  |---|---|---|
+  | General | `gear` | grey |
+  | Remote Hosts | `network` | blue |
+  | Interface | `rectangle.split.2x1.fill` | indigo |
+  | Terminal | `apple.terminal.fill` | graphite |
+  | Shortcuts | `keyboard.fill` | grey |
+  | Notifications | `bell.badge.fill` | red |
+  | Developer | `wrench.and.screwdriver.fill` | teal |
+
+  Every glyph is monochrome, has a 12–13 pt ink box and never touches the
+  tile edge. A tile starts at 16 pt and the title at 43.5 pt
+  (`Settings.rowTextLeading`), in `Font.body`, semibold when selected, on a
+  `Height.settingsRow` (32) row. Groups are {General, Remote Hosts},
+  {Interface}, {Terminal, Shortcuts, Notifications} and {Developer},
+  separated by `Settings.groupGap` (13) and with no headings.
 - The selected row is one rounded fill at `Settings.selectionInset` (10) from
   each edge, `Settings.selectionHeight` (31) tall and
   `Settings.selectionRadius` (8) continuous, a white (dark) or black (light)
