@@ -1195,11 +1195,15 @@ or the empty pane paper while the first frame arrives.
   - Themes: one Appearance control (System, Light, Dark) with a preview of the
     effective palette. Appearance is not duplicated in Interface, the View
     menu or anywhere else.
-  - Terminal: the font picker (SF Mono first, then installed fixed-pitch
-    families, each drawn in its own face), font size, font weight, cursor
-    colour, Blink cursor, Hide pointer while typing, Copy on selection, Save
-    terminal history. The preview uses the effective palette, face, size,
-    weight and cursor colour.
+  - Terminal: a Typography card with the family name in its own face and a
+    Choose… capsule that opens the fixed-pitch font panel; one row of four
+    columns (Font style pop-up, Font size stepper, read-only Weight, Line
+    height stepper) split by system dividers; and a three-line preview in the
+    effective palette, face, size and line height that updates live. Colors
+    carries Improve text contrast, Use Display P3 colour space and Cursor
+    colour. Cursor shows a live prompt preview, Cursor style, Blink speed and
+    Force style. Behaviour keeps Hide pointer while typing, Copy on selection
+    and Save terminal history.
   - Shortcuts: a full-width "Filter Shortcuts…" field, a footnote, then one
     card per section in this order: Global, Window, App, Sessions, Panes,
     Terminal, Find, Settings, Custom. Global lists Show or Hide daVinci, New
@@ -1220,15 +1224,6 @@ or the empty pane paper while the first frame arrives.
     Import Shortcuts…, Export Shortcuts… and Open Shortcuts File. The pane has
     no fake controls: every row reads and writes `config.toml` or the
     shortcuts file.
- with the family name in its own face and a
-    Choose… capsule that opens the fixed-pitch font panel; one row of four
-    columns (Font style pop-up, Font size stepper, read-only Weight, Line
-    height stepper) split by system dividers; and a three-line preview in the
-    effective palette, face, size and line height that updates live. Colors
-    carries Improve text contrast, Use Display P3 colour space and Cursor
-    colour. Cursor shows a live prompt preview, Cursor style, Blink speed and
-    Force style. Behaviour keeps Hide pointer while typing, Copy on selection
-    and Save terminal history.
   - Notifications: only the real system-notification permission and the
     finished-command alert behaviour. Show the real state and a link to System
     Settings; do not add fake position, sound or badge controls.
