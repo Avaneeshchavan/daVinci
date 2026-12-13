@@ -547,9 +547,11 @@ public final class TerminalWindowSession: NSObject {
         }
         for workspace in tabWorkspaces.values {
             workspace.view.dimsInactivePanes = config?.paneDimInactive ?? true
+            workspace.view.dimAmount = config.map { CGFloat($0.paneDimAmount) }
             workspace.view.paneMaterial =
                 config?.paneMaterial == .paper ? .paper : .glass
             workspace.view.headerControlsAlways = config?.paneHeaderControls == .always
+            workspace.view.paneGap = config?.paneSpacing.gap
             workspace.view.paneBackgroundColor = view.backgroundColor
         }
     }
@@ -1313,8 +1315,10 @@ public final class TerminalWindowSession: NSObject {
         view.minimumPaneHeight = DesignTokens.Height.paneMinimumHeight
         view.paneBackgroundColor = paneView.backgroundColor
         view.dimsInactivePanes = config?.paneDimInactive ?? true
+        view.dimAmount = config.map { CGFloat($0.paneDimAmount) }
         view.paneMaterial = config?.paneMaterial == .paper ? .paper : .glass
         view.headerControlsAlways = config?.paneHeaderControls == .always
+        view.paneGap = config?.paneSpacing.gap
         view.cardStyle = .standard
         let tabID = tab.daemonTabID
         view.headerProvider = { [weak self] pane in

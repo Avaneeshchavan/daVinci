@@ -521,6 +521,13 @@ final class WorkspacePaneCardView: NSView {
     var dimsInactivePanes = true {
         didSet { updateFocusVeil(animated: false) }
     }
+    /// `pane.dimAmount`: the veil alpha. Nil follows the installed token.
+    var dimAmount: CGFloat? {
+        didSet {
+            guard dimAmount != oldValue else { return }
+            updateFocusVeil(animated: false)
+        }
+    }
     /// The pane surface. Glass lets the system material show through the
     /// paper; Paper paints it opaque. Reduce Transparency and Increase
     /// Contrast force Paper.
@@ -886,7 +893,7 @@ final class WorkspacePaneCardView: NSView {
     /// caller passes `showsFocus` false for a single or zoomed pane.
     private func updateFocusVeil(animated: Bool) {
         let dimmed = dimsInactivePanes && showsFocus && !isFocused
-        let alpha = dimmed ? WorkspaceChrome.current.focusDim : 0
+        let alpha = dimmed ? (dimAmount ?? WorkspaceChrome.current.focusDim) : 0
         guard alpha != veil.alphaValue else { return }
         if animated, window?.isVisible == true, !WorkspaceMotion.reduceMotion {
             NSAnimationContext.runAnimationGroup { context in

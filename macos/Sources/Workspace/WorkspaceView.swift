@@ -99,6 +99,27 @@ public final class SplitWorkspaceView: NSView {
         }
     }
 
+    /// `pane.spacing`: the one gap around and between cards. Nil follows the
+    /// installed tokens; a value keeps the inset, gap and divider equal.
+    public var paneGap: CGFloat? {
+        didSet {
+            guard paneGap != oldValue else { return }
+            refreshHeaderMetrics()
+            updateFrames()
+        }
+    }
+
+    /// `pane.dimAmount`: the veil alpha over an unfocused pane. Nil follows
+    /// the installed token.
+    public var dimAmount: CGFloat? {
+        didSet {
+            guard dimAmount != oldValue else { return }
+            for card in cards.values {
+                card.dimAmount = dimAmount
+            }
+        }
+    }
+
     /// The pre-v2 name for reading the old `pane.translucent` value: true is
     /// Glass, false is Paper. New callers set `paneMaterial`.
     public var translucentPanes: Bool {
@@ -637,6 +658,11 @@ public final class SplitWorkspaceView: NSView {
     /// buttons again, while the cards keep the same gap on every edge.
     private var effectiveCardStyle: WorkspacePaneCardStyle? {
         guard var style = cardStyle else { return nil }
+        if let paneGap {
+            style.outerInset = paneGap
+            style.topInset = paneGap
+            style.gap = paneGap
+        }
         if let centre = measuredHeaderCentre {
             style.headerHeight = centre * 2
         }
@@ -649,7 +675,7 @@ public final class SplitWorkspaceView: NSView {
     private func refreshHeaderMetrics() {
         guard !isFullScreen,
               let buttons = windowButtonsFrame,
-              let style = cardStyle
+              let style = effectiveCardStyle
         else { return }
         measuredHeaderCentre = buttons.midY - style.topInset
     }
@@ -722,9 +748,14 @@ public final class SplitWorkspaceView: NSView {
         if let card = cards[pane.id] {
             return card
         }
-        let card = WorkspacePaneCardView(pane: pane.id, kind: pane.kind, style: cardStyle ?? .standard)
+        let card = WorkspacePaneCardView(
+            pane: pane.id,
+            kind: pane.kind,
+            style: effectiveCardStyle ?? .standard
+        )
         card.paneBackgroundColor = paneBackgroundColor
         card.dimsInactivePanes = dimsInactivePanes
+        card.dimAmount = dimAmount
         card.paneMaterial = paneMaterial
         card.headerControlsAlways = headerControlsAlways
         let id = pane.id
@@ -981,6 +1012,7 @@ public final class SplitWorkspaceView: NSView {
             // must not be painted once at full opacity before that starts.
             card.alphaValue = appearing.contains(placement.pane) ? 0 : 1
             card.dimsInactivePanes = dimsInactivePanes
+            card.dimAmount = dimAmount
             card.paneMaterial = paneMaterial
             card.setFocus(
                 placement.pane == splitLayout.focus,
