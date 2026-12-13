@@ -206,6 +206,7 @@ struct InterfacePane: View {
         DesignTokens.Settings.pickerTileHeight
             + DesignTokens.Settings.pickerCaptionGap
             + DesignTokens.Height.row
+            + DesignTokens.Settings.pickerLabelGap
     }
 
     private var appearanceOptions: [SettingsTilePicker<AppearanceMode>.Option] {
@@ -259,26 +260,27 @@ private struct CustomizePanesPage: View {
     var body: some View {
         SettingsForm(model: model) {
             SettingsSection("Inactive Panes") {
-                LabeledContent {
+                SettingsControlRow(
+                    title: "Dim amount",
+                    detail: "How far a pane without keyboard focus recedes. Zero keeps it at full brightness."
+                ) {
                     HStack(spacing: DesignTokens.Space.m) {
                         Slider(
                             value: dimBinding,
-                            in: AppConfig.paneDimAmountRange,
-                            step: 0.01
+                            in: AppConfig.paneDimAmountRange
                         ) { editing in
                             if !editing { model.commitPaneDimAmount() }
                         }
                         .frame(width: DesignTokens.SettingsInterface.dimSliderWidth)
-                        Text("\(Int((model.paneDimAmount * 100).rounded()))%")
+                        Text("\(Int((model.paneDimAmount * 100).rounded())) %")
                             .font(.body)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
+                            .frame(
+                                width: DesignTokens.SettingsInterface.dimValueWidth,
+                                alignment: .trailing
+                            )
                     }
-                } label: {
-                    SettingsRowLabel(
-                        "Dim amount",
-                        detail: "How far a pane without keyboard focus recedes. Zero keeps it at full brightness."
-                    )
                 }
             }
         }

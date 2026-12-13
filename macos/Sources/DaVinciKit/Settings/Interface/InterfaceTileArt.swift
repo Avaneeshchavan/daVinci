@@ -46,6 +46,7 @@ struct InterfaceTileArt: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+            Color.black.opacity(DesignTokens.SettingsInterface.wallpaperShade)
             DiagonalRay()
                 .fill(Color(nsColor: DesignTokens.SettingsInterface.wallpaperRay))
             DiagonalRay()

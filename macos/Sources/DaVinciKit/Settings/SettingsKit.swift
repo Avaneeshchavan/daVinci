@@ -381,9 +381,14 @@ struct SettingsTilePicker<Value: Hashable>: View {
             ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
                 if index > 0 {
                     Divider()
-                        .frame(height: tileHeight + DesignTokens.Settings.pickerCaptionGap + DesignTokens.Height.row)
+                        .frame(
+                            height: tileHeight
+                                + DesignTokens.Settings.pickerCaptionGap
+                                + DesignTokens.Height.row
+                                + DesignTokens.Settings.pickerLabelGap
+                        )
                 }
-                VStack(alignment: .leading, spacing: DesignTokens.Space.s) {
+                VStack(alignment: .leading, spacing: DesignTokens.Settings.pickerLabelGap) {
                     if let title = group.title {
                         Text(title)
                             .font(.body)
@@ -412,6 +417,8 @@ struct SettingsTilePicker<Value: Hashable>: View {
                     .font(.body.weight(selection == option.value ? .semibold : .regular))
                     .foregroundStyle(selection == option.value ? .primary : .secondary)
                     .lineLimit(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: tileWidth)
             }
         }
         .buttonStyle(.plain)
@@ -477,7 +484,12 @@ struct SettingsTilePicker<Value: Hashable>: View {
 }
 
 /// A native segmented picker whose segments are an icon and a title, the
-/// Settings convention for a small set of exclusive choices.
+/// Settings convention for a small set of exclusive choices. The control is
+/// AppKit's own `NSSegmentedControl` with the automatic segment style, so on
+/// macOS 26 it keeps its translucent glass track and selection. The Settings
+/// root tints every control graphite; a custom tint flattens the glass into an
+/// opaque slab, so this control is deliberately left with the system default
+/// selection appearance instead.
 struct SettingsIconSegmented<Value: Hashable>: View {
     struct Option: Identifiable {
         let value: Value
@@ -491,14 +503,73 @@ struct SettingsIconSegmented<Value: Hashable>: View {
     let options: [Option]
 
     var body: some View {
-        Picker("", selection: $selection) {
-            ForEach(options) { option in
-                Label(option.title, systemImage: option.symbol)
-                    .tag(option.value)
+        SettingsSegmentedControl(
+            titles: options.map(\.title),
+            symbols: options.map(\.symbol),
+            selectedIndex: Binding(
+                get: { options.firstIndex { $0.value == selection } ?? -1 },
+                set: { index in
+                    guard options.indices.contains(index) else { return }
+                    selection = options[index].value
+                }
+            )
+        )
+    }
+}
+
+private struct SettingsSegmentedControl: NSViewRepresentable {
+    let titles: [String]
+    let symbols: [String]
+    @Binding var selectedIndex: Int
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(selectedIndex: $selectedIndex)
+    }
+
+    func makeNSView(context: Context) -> NSSegmentedControl {
+        let control = NSSegmentedControl(
+            labels: titles,
+            trackingMode: .selectOne,
+            target: context.coordinator,
+            action: #selector(Coordinator.changed(_:))
+        )
+        control.segmentStyle = .automatic
+        control.controlSize = .regular
+        for index in titles.indices {
+            control.setLabel(titles[index], forSegment: index)
+            if index < symbols.count {
+                control.setImage(
+                    NSImage(
+                        systemSymbolName: symbols[index],
+                        accessibilityDescription: nil
+                    ),
+                    forSegment: index
+                )
+                control.setImageScaling(.scaleProportionallyDown, forSegment: index)
             }
         }
-        .pickerStyle(.segmented)
-        .labelsHidden()
+        control.selectedSegment = selectedIndex
+        return control
+    }
+
+    func updateNSView(_ control: NSSegmentedControl, context: Context) {
+        context.coordinator.selectedIndex = $selectedIndex
+        if control.selectedSegment != selectedIndex {
+            control.selectedSegment = selectedIndex
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var selectedIndex: Binding<Int>
+
+        init(selectedIndex: Binding<Int>) {
+            self.selectedIndex = selectedIndex
+        }
+
+        @objc func changed(_ sender: NSSegmentedControl) {
+            selectedIndex.wrappedValue = sender.selectedSegment
+        }
     }
 }
 

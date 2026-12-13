@@ -461,16 +461,16 @@ public enum DesignTokens {
 
     /// The Interface page's appearance tiles and the pane sub-page. The art is
     /// drawn in SwiftUI from these values; the mini window is centred on the
-    /// 112 x 84 pt tile the kit already draws.
+    /// 100 x 70 pt tile the kit draws.
     public enum SettingsInterface {
-        public static let miniWindowWidth: CGFloat = 40
-        public static let miniWindowHeight: CGFloat = 30
+        public static let miniWindowWidth: CGFloat = 42
+        public static let miniWindowHeight: CGFloat = 32
         public static let miniWindowRadius: CGFloat = 4
-        public static let miniTitleStrip: CGFloat = 7
+        public static let miniTitleStrip: CGFloat = 8
         public static let miniInset: CGFloat = 4
-        public static let miniBlockGap: CGFloat = 2.5
-        public static let miniBlockHeight: CGFloat = 6
-        public static let miniBlockRadius: CGFloat = 1
+        public static let miniBlockGap: CGFloat = 3
+        public static let miniBlockHeight: CGFloat = 9
+        public static let miniBlockRadius: CGFloat = 1.5
         public static let miniDot: CGFloat = 2.4
         public static let miniDotGap: CGFloat = 1.6
         /// The wallpaper's blue family: a soft diagonal behind every tile, as
@@ -478,6 +478,9 @@ public enum DesignTokens {
         public static var wallpaperTop: NSColor { .systemBlue }
         public static var wallpaperBottom: NSColor { .systemIndigo }
         public static var wallpaperRay: NSColor { .white.withAlphaComponent(0.14) }
+        /// Deepens the system blue-indigo pair toward the target's navy while
+        /// keeping both tones semantic; the rays sit above the shade.
+        public static let wallpaperShade: CGFloat = 0.30
         public static var miniLight: NSColor { .white }
         public static var miniLightStrip: NSColor { NSColor(white: 0.88, alpha: 1) }
         public static var miniDark: NSColor { NSColor(white: 0.16, alpha: 1) }
@@ -491,8 +494,10 @@ public enum DesignTokens {
         public static var glassDisc: NSColor { .white.withAlphaComponent(0.10) }
         public static var glassEdge: NSColor { .white.withAlphaComponent(0.55) }
         public static let glassEdgeWidth: CGFloat = 1.5
-        /// The dim-amount slider's fixed width, so its value label never moves.
+        /// The dim-amount slider's fixed width, so its value label never
+        /// moves, and the fixed width of that monospaced value label.
         public static let dimSliderWidth: CGFloat = 220
+        public static let dimValueWidth: CGFloat = 44
     }
 
     // MARK: About
@@ -774,16 +779,19 @@ public enum DesignTokens {
         public static let statusHeaderIcon: CGFloat = 32
         public static let statusHeaderBadge: CGFloat = 12
         /// The tile picker's tile and its caption. The target's scheme tiles
-        /// are 109 x 82 pt with a 10 pt gap, an 8 pt caption gap and a 14 pt
-        /// gutter either side of the divider between groups.
-        public static let pickerTileWidth: CGFloat = 109
-        public static let pickerTileHeight: CGFloat = 82
-        public static let pickerTileGap: CGFloat = 10
-        public static let pickerGroupGap: CGFloat = 14
+        /// are 100 x 70 pt with a 16 pt gap, an 8 pt caption gap and an 18 pt
+        /// gutter either side of the divider between groups. The selected
+        /// ring adds 6 pt outside the tile, so the group label clears it by
+        /// 10 pt and two neighbouring rings stay 10 pt apart.
+        public static let pickerTileWidth: CGFloat = 100
+        public static let pickerTileHeight: CGFloat = 70
+        public static let pickerTileGap: CGFloat = 16
+        public static let pickerGroupGap: CGFloat = 18
         public static let pickerTileRadius: CGFloat = 12
         public static let pickerRingWidth: CGFloat = 3
         public static let pickerRingGap: CGFloat = 3
         public static let pickerCaptionGap: CGFloat = 8
+        public static let pickerLabelGap: CGFloat = 4
         /// The tile gradient's lift toward white at its top edge.
         public static let tileGradientLift: CGFloat = 0.16
         /// The near-black tile's white value, the same in both appearances.
@@ -939,24 +947,28 @@ public enum DesignTokens {
     public enum SettingsTerminal {
         /// The space either side of a column divider, and between the label
         /// and its control.
-        public static let columnGap: CGFloat = 8
-        public static let columnLabelGap: CGFloat = 6
-        public static let styleWidth: CGFloat = 178
-        public static let sizeWidth: CGFloat = 96
-        public static let weightWidth: CGFloat = 86
-        public static let lineHeightWidth: CGFloat = 130
+        public static let columnGap: CGFloat = 12
+        public static let columnLabelGap: CGFloat = 8
+        public static let styleWidth: CGFloat = 180
+        public static let sizeWidth: CGFloat = 100
+        public static let weightWidth: CGFloat = 88
+        public static let lineHeightWidth: CGFloat = 128
         /// Every column's control sits in a 24 pt slot so the four controls
         /// share one bottom baseline.
         public static let controlHeight: CGFloat = 24
-        /// The cursor pop-ups' width. It is narrower than the font style
-        /// column, as the target's value-and-chevron controls are.
-        public static let cursorPickerWidth: CGFloat = 140
-        /// The stepper field's text width, before its trailing unit.
-        public static let valueFieldWidth: CGFloat = 42
+        /// The bordered value field: its leading glyph, its 1 pt edge and its
+        /// full width including the inner stepper and its text.
+        public static let valueFieldWidth: CGFloat = 80
+        public static let fieldTextWidth: CGFloat = 24
+        public static let fieldGlyph: CGFloat = 11
+        public static let fieldBorderWidth: CGFloat = 1
+        /// The read-only Weight field steps its fill toward the card.
+        public static let disabledFieldOpacity: CGFloat = 0.7
         /// The preview paper inside the typography card: the native grouped
-        /// card radius, a separator border and the card's own inset.
+        /// card radius, a quiet edge and the card's own inset.
         public static let previewRadius: CGFloat = 10
         public static let previewBorder: CGFloat = 1
+        public static let previewBorderAlpha: CGFloat = 0.45
         public static let previewInset: CGFloat = 10
         public static let previewPadding: CGFloat = 10
         /// The preview paper is the Settings content base, stepped darker in
@@ -1009,27 +1021,36 @@ public enum DesignTokens {
     // MARK: Settings — Notifications
 
     /// The Notifications page's measured controls. The position picker is the
-    /// one custom control: a 112 × 64 pt mini screen with two rows of three
-    /// 30 × 16 pt slots that fill it with even gutters, measured from the
-    /// target at 2×. Its fills are the system fill tones and the derived
-    /// Settings surfaces, so a theme or appearance change moves it with the
-    /// rest of the window. The state rows
-    /// use one 24 pt circle with a 12 pt white SF Symbol, the native Settings
-    /// convention the sidebar tiles also follow.
+    /// one custom control: a 112 × 64 pt mini window with a hairline edge,
+    /// three traffic-light dots and two rows of three toast-shaped capsules.
+    /// Its fills are the system fill tones and the derived Settings surfaces,
+    /// so a theme or appearance change moves it with the rest of the window.
+    /// The state rows use a 24 pt continuous squircle with a vertical system
+    /// gradient and a 14 pt white SF Symbol, the native Settings list glyph.
     public enum SettingsNotifications {
         public static let positionWidth: CGFloat = 112
         public static let positionHeight: CGFloat = 64
-        public static let positionRadius: CGFloat = 8
-        public static let positionInset: CGFloat = 6
-        public static let positionSlotWidth: CGFloat = 30
-        public static let positionSlotHeight: CGFloat = 16
-        public static let positionSlotGap: CGFloat = 5
-        public static let positionRowGap: CGFloat = 20
-        public static let positionCheckSymbol: CGFloat = 10
+        public static let positionRadius: CGFloat = 10
+        public static let positionBorderWidth: CGFloat = 1
+        public static let positionInset: CGFloat = 8
+        public static let positionSlotWidth: CGFloat = 28
+        public static let positionSlotHeight: CGFloat = 12
+        public static let positionSlotGap: CGFloat = 6
+        public static let positionRowGap: CGFloat = 12
+        public static let positionTopInset: CGFloat = 18
+        public static let positionCheckSymbol: CGFloat = 9
+        public static let positionDot: CGFloat = 3
+        public static let positionDotGap: CGFloat = 2
+        public static let positionDotInset: CGFloat = 7
+        public static let positionDotOpacity: CGFloat = 0.72
+        /// The selected capsule's standard spring, held still under Reduce
+        /// Motion.
+        public static let positionSelectionResponse: TimeInterval = 0.28
+        public static let positionSelectionDamping: CGFloat = 0.72
         public static let stateGlyph: CGFloat = 24
-        public static let stateSymbol: CGFloat = 12
-        /// The sound pop-up's width on a state page.
-        public static let soundPickerWidth: CGFloat = 160
+        public static let stateGlyphRadius: CGFloat = 6
+        public static let stateSymbol: CGFloat = 14
+        public static let stateGlyphLift: CGFloat = 0.18
         /// How many ticks the native volume slider draws, and its track's
         /// measured width and height.
         public static let volumeMarks: Int = 10
