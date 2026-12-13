@@ -429,9 +429,6 @@ public enum DesignTokens {
         public static var recorderFont: NSFont {
             NSFont.systemFont(ofSize: 13, weight: .medium)
         }
-        /// The custom shortcut sheet's fixed width and label column.
-        public static let sheetWidth: CGFloat = 440
-        public static let sheetLabelWidth: CGFloat = 72
     }
 
     // MARK: Settings general and server
@@ -654,6 +651,14 @@ public enum DesignTokens {
         /// The tile's corner radius and symbol size.
         public static let tileRadius: CGFloat = 5
         public static let tileSymbol: CGFloat = 12
+        /// A near-black tile's hairline inner stroke, so the tile separates
+        /// from the sidebar, and its white alpha.
+        public static let tileStroke: CGFloat = 0.5
+        public static let tileStrokeAlpha: CGFloat = 0.18
+        /// The Settings window's neutral control tint. Switches, segmented
+        /// selections, sliders and keyboard focus are graphite, not the
+        /// accent blue, as the measured window shows.
+        public static var controlTint: NSColor { .systemGray }
         /// The trailing toolbar control's square, and the pane title's offset
         /// from the sidebar edge.
         public static let toolbarControl: CGFloat = 36
@@ -679,9 +684,9 @@ public enum DesignTokens {
         /// The measured label block inside a row: one line and two lines.
         public static let rowContentHeight: CGFloat = 25
         public static let rowContentHeightTwoLine: CGFloat = 31
-        /// The Shortcuts filter field's one row height, the native search
-        /// field's inner height plus its padding.
-        public static let filterFieldHeight: CGFloat = 24
+        /// The Shortcuts filter field's height: the native search field's
+        /// capsule on the measured content background.
+        public static let filterFieldHeight: CGFloat = 29
         /// The distance from a section header's baseline to its card.
         public static let sectionHeaderGap: CGFloat = 18
         /// The help button, its popover width and the copy button.

@@ -327,13 +327,15 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.groupGap` | 13 | gap between two sidebar groups |
 | `Settings.rowTextLeading` | 43.5 | row title leading edge from the sidebar edge |
 | `Settings.rowTileGap` | 7.5 | tile to title |
-| `Settings.tileRadius` × `tileSymbol` | 5 × 12 | tile shape and symbol |
+| `Settings.tileRadius` × `tileSymbol` | 5 × 12 | tile shape and symbol, scaled per symbol by `tileSymbolScale` so every glyph reads at one optical size |
+| `Settings.tileStroke` × `tileStrokeAlpha` | 0.5 × 0.18 | the near-black tile's inner hairline, so it separates from the sidebar |
+| `Settings.controlTint` | `NSColor.systemGray` | the Settings window's neutral control tint: switches, segmented selection, sliders and focus are graphite, never accent blue |
 | `Settings.cardTop` | 64 | first card top |
 | `Settings.cardLeading` / `cardTrailing` | 21 / 20 | card insets from the sidebar and the window |
 | `Settings.cardRowInset` | 10 | row text inset inside a card |
 | `Settings.rowInsetVertical` / `systemRowInsetVertical` | 7 / 10 | the measured one-line row's inset and the system grouped inset each kit row removes |
 | `Settings.rowContentHeight` / `rowContentHeightTwoLine` | 25 / 31 | the measured label block the kit row raises its content to |
-| `Settings.filterFieldHeight` | 24 | the Shortcuts filter field's inner height |
+| `Settings.filterFieldHeight` | 29 | the Shortcuts filter field's height, the native search capsule on the content background |
 | `Settings.formTopCorrection` | 9 | grouped form inset removed to reach `cardTop` |
 | `Settings.sectionHeaderGap` | 18 | section header to its card |
 | `Settings.toolbarControl` | 36 | one trailing toolbar button |
@@ -377,6 +379,25 @@ the dark frame. With
 grouped tones (`windowBackgroundColor`, `controlBackgroundColor`) and the
 sidebar keeps its material with no tint, so the chrome follows macOS without
 the terminal palette.
+
+The window is resizable, keeps the sidebar at a fixed 214 pt and never enters
+full screen. The sidebar draws no hover fill and no focus effect: only the
+selected row carries the continuous 8 pt fill, and the column's focus ring is
+disabled for every focus state. The search is one native `NSSearchField` with
+its rounded bezel; it owns its fill, magnifier, centred placeholder and caret,
+and no shape or glyph is drawn behind it. Every tile is a 20 pt continuous
+squircle with a visible fill; the near-black tiles add the
+`tileStroke`/`tileStrokeAlpha` hairline and each symbol applies its
+`tileSymbolScale` so all glyphs read at one size.
+
+Every bordered button and every hover affordance in Settings is a capsule or
+a circle, set once by the root's capsule border shape. Chevron rows take the
+native grouped-form pressed highlight, a continuous rounded fill inside the
+card, with no hover fill. The window's controls use `controlTint`: switch
+tracks, segmented selection, sliders and keyboard focus are graphite, not the
+accent blue. On macOS 26 and later the detail view asks for the system soft
+scroll edge effect above the unified toolbar, so scrolled cards stay legible
+under the title and the Back/Forward capsule.
 
 ### Interface tiles
 
@@ -591,18 +612,19 @@ the same 24 pt size as a native status glyph.
 
 | Token | Value | Use |
 |---|---|---|
-| `SettingsShortcuts.recorderWidth` | 160 | the recorder pill's width on a shortcut row |
-| `SettingsShortcuts.recorderHeight` | 24 | the recorder pill's height, at `Radius.control` (6) |
-| `SettingsShortcuts.recorderFill` | `quaternarySystemFill` | a bound chord's fill, one step above the card |
+| `SettingsShortcuts.recorderWidth` | 160 | the recorder capsule's width on a shortcut row |
+| `SettingsShortcuts.recorderHeight` | 24 | the recorder capsule's height, fully rounded |
+| `SettingsShortcuts.recorderFill` | `quaternarySystemFill` | a bound chord's fill, one step above the card; a recording uses it too |
 | `SettingsShortcuts.recorderUnboundFill` | `tertiarySystemFill` | an unbound row's quieter fill |
-| `SettingsShortcuts.recorderRing` | 1.5 | the accent ring while recording |
+| `SettingsShortcuts.recorderRing` | 1.5 | the neutral `separatorColor` ring while recording; never the accent |
 | `SettingsShortcuts.recorderFont` | 13 pt medium | the chord glyphs; one fixed size, matching the 13 pt row title |
-| `SettingsShortcuts.sheetWidth` | 440 | the custom-shortcut sheet's width |
-| `SettingsShortcuts.sheetLabelWidth` | 72 | the sheet's trailing-aligned label column |
 
 The recorder is the page's only measured control. The grouped form supplies
 every other size, fill and separator, so the page follows the native card
-metrics above.
+metrics above. The filter field is a native `NSSearchField` with its rounded
+bezel sitting on the content background outside any card. The page has no
+custom-shortcut section; old files that still contain `[[custom]]` rows load,
+and their rows are ignored.
 
 ### About
 

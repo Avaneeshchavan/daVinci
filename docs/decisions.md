@@ -854,3 +854,40 @@ app applies through the config store, so nothing on the page is a placeholder.
 This gives up a session-row activity indicator: the main window has no session
 sidebar, so the sidebar channel has nothing to draw on. Revisit if the window
 gains one.
+
+## D56 — Settings shell: one native sidebar, capsule controls and a neutral tint
+
+**Accepted.** The Settings window keeps its measured frame and fixed 214 pt
+sidebar but is now resizable and never collapsible; the split's visibility is
+constant, the zoom button is active and the panes reflow in the detail column.
+The sidebar draws the selection fill only, with no hover fill and no focus
+effect, because the system focus ring on the whole column read as a blue band
+at both edges.
+
+- **One search field.** The sidebar and the Shortcuts filter both use a native
+  `NSSearchField` with `roundedBezel`; the extra SwiftUI magnifier, the capsule
+  shape and the unbordered field are gone. The field owns its fill and focus
+  look, so the placeholder and caret sit where AppKit puts them.
+- **Native controls.** The Settings root sets `.buttonBorderShape(.capsule)`,
+  so every bordered button in every pane is a capsule. Switches, pop-ups and
+  pickers stay system controls; a two-line row centres the trailing control on
+  the row through one kit `ToggleStyle`, never on the title's first line.
+  Chevron rows show only the native pressed highlight in the selection tone.
+- **Neutral tint.** `Settings.controlTint` (`systemGray`) is applied once at the
+  root, so switch tracks, segmented selection, slider fills and keyboard focus
+  are graphite rather than accent blue.
+- **Tiles.** Every row is a 20 pt continuous squircle. Tinted tiles keep the
+  category colour's gradient; near-black tiles add a hairline inner stroke so
+  they read on the sidebar, and a per-symbol optical scale keeps every glyph
+  the same size.
+- **Shortcuts.** The page loses the custom-shortcut section and its sheet.
+  Old shortcuts files still load; custom rows are parsed for compatibility but
+  no longer registered or run. A recorder owns the chord while it listens: the
+  app-wide dispatcher and the global hot keys pass events through, and function
+  keys are valid bindings without a modifier.
+- **Menu.** On macOS 26 and later the app menu's Settings item carries the
+  system gear; macOS 27's automatic image hiding is overridden with the item's
+  `preferredImageVisibility`.
+
+Revisit if the system search field's bezel tone moves away from the measured
+sidebar fill, or if AppKit gains a public way to tint a control's focus ring.
