@@ -11,6 +11,7 @@ enum RenameSheetChecks {
         sheetChecks(check)
         panelChecks(check)
         panelRefusalChecks(check)
+        longFieldChecks(check)
     }
 
     /// A key window for the field editor without a sheet or a visible frame.
@@ -361,6 +362,48 @@ enum RenameSheetChecks {
         check(
             "rename panel: the corrected name is accepted",
             panel.activateSelected() == "vega" && confirmed == ["taken", "vega"]
+        )
+    }
+
+    /// A long value must scroll with the caret in every glass modal field, as
+    /// the find bar does, instead of clipping at the field's edge. The panels
+    /// share `BorderlessSearchField`, so the field carries the check.
+    private static func longFieldChecks(_ check: (String, Bool) -> Void) {
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 320, height: 80),
+            styleMask: [.titled],
+            backing: .buffered,
+            defer: false
+        )
+        let field = BorderlessSearchField(frame: NSRect(x: 10, y: 20, width: 200, height: 24))
+        window.contentView?.addSubview(field)
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(field)
+        defer { window.orderOut(nil) }
+
+        check(
+            "glass field: the cell scrolls on one line instead of wrapping",
+            field.cell?.isScrollable == true
+                && field.cell?.wraps == false
+                && field.cell?.usesSingleLineMode == true
+        )
+        guard let editor = field.currentEditor() as? NSTextView else {
+            check("glass field: a long value has a field editor", false)
+            return
+        }
+        for _ in 0..<12 {
+            editor.insertText(
+                "long-value-",
+                replacementRange: NSRange(
+                    location: (editor.string as NSString).length,
+                    length: 0
+                )
+            )
+        }
+        window.displayIfNeeded()
+        check(
+            "glass field: a long value scrolls with the caret",
+            editor.superview?.bounds.minX ?? 0 > 0
         )
     }
 }

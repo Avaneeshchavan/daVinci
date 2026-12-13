@@ -18,6 +18,15 @@ public final class BorderlessSearchField: NSSearchField {
         super.init(frame: frameRect)
         isBordered = false
         drawsBackground = false
+        // A fixed-width field scrolls with the caret, as the find bar does:
+        // the newest characters stay visible and the start slides out instead
+        // of the value clipping at the field's edge.
+        if let cell = cell as? NSSearchFieldCell {
+            cell.isScrollable = true
+            cell.wraps = false
+            cell.usesSingleLineMode = true
+            cell.lineBreakMode = .byClipping
+        }
     }
 
     @available(*, unavailable)
