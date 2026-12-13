@@ -740,3 +740,24 @@ the existing session apply path; none is a preview-only control.
 - **Costs.** The line height costs one multiply per font application, and the
   contrast pass runs only while the option is on. Both stay off the daemon's
   protocol, so old configs and old daemons keep working.
+
+## D50 — Remote Hosts rows read the live connection and write the agent choice
+
+**Accepted.** The Remote Hosts page shows the saved hosts in `machines.toml`,
+one row each, with the drag handle, globe, live status dot and the last real
+connection result. The row's status text reuses the toast's failure causes
+(network, authentication, host key) instead of a generic "Failed", so the page
+and the toast never disagree. Rows reorder by drag and the new order is
+rewritten in `machines.toml`; Edit… writes the same file and Remove… asks with
+a native `NSAlert`.
+
+- **SSH agent.** `ssh.agent` is `"system"`, `"none"` or `"custom"`, with the
+  socket in `ssh.agentSocket`. The app applies the choice to its own
+  environment, which every ssh child inherits, so new connections use it
+  without a protocol change. The launchd socket is remembered so System can
+  restore it. The live footnote runs `ssh-add -l` off the main thread with a
+  timeout and keeps only the key count; no key text is read into the UI or a
+  log.
+- **Not a fake page.** Every row and control drives a real saved host, the
+  machine controller or a config key. There is no install-on-other-devices
+  card; other devices are reached over SSH, as the product already does.

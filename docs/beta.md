@@ -39,7 +39,7 @@ or redefining a setting therefore fails the app-shell test until
 `ConfigLoader.schemaVersion` and this table are updated together. Deleting the
 file still restores every default.
 
-Fifteen more keys are accepted, documented in the default file and additive, so
+These more keys are accepted, documented in the default file and additive, so
 an older file without them still loads:
 
 | Key | Values | Default | Effect |
@@ -58,6 +58,8 @@ an older file without them still loads:
 | `terminal.cursor.forceStyle` | `true` / `false` | `false` | keep the chosen shape when a program asks for another; drawing only |
 | `terminal.colors.minimumContrast` | `true` / `false` | `false` | lift a cell foreground that fails the readable-contrast floor |
 | `terminal.colors.displayP3` | `true` / `false` | `false` | interpret theme and program colours in Display P3 instead of sRGB |
+| `ssh.agent` | `"system"` / `"none"` / `"custom"` | `"system"` | where ssh finds keys: the launchd agent, none, or the custom socket |
+| `ssh.agentSocket` | an absolute socket path | `""` | the socket used when `ssh.agent = "custom"` |
 
 The saved-layout schema (`src/persist/snapshot.zig`) and the client C ABI
 (`include/davinci_client.h`) remain version 1 and keep their existing tests.

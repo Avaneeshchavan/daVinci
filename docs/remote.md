@@ -12,6 +12,7 @@ The other Mac runs the same per-user daemon. Programs live there, so they contin
 ## Decisions
 
 - **SSH is the only transport.** We add no listener, account, relay or password store. The system `ssh` supplies keys, agent, host checks, jump hosts and `~/.ssh/config`.
+- **Agent choice.** Settings › Remote Hosts chooses where `ssh` finds keys: System (the socket launchd gave the app), None (key files only) or a custom socket. The choice becomes `SSH_AUTH_SOCK` for new ssh processes. The live footnote reports only the agent's key count, never key text.
 - **Same protocol.** `davincid bridge` copies bytes between SSH's stdin/stdout and the local socket. It parses nothing and prints nothing else to stdout.
 - **A window belongs to one machine.** Its tabs, splits and new shells are there. The title shows the machine. Layout is stored by that machine's daemon.
 - **Mac to Mac only** for now.

@@ -130,7 +130,7 @@ enum SettingsChecks {
                 && DesignTokens.Size.settingsSidebar == 214
                 && DesignTokens.Size.settingsTile == 20
                 && DesignTokens.Size.settingsStatusTile == 28
-                && DesignTokens.Size.settingsStatusDot == 8
+                && DesignTokens.Size.settingsStatusDot == 7
         )
         check(
             "settings shell: rows, cards and their spacing use the contract",
@@ -338,7 +338,8 @@ enum SettingsChecks {
         check(
             "settings source: no section heading repeats its pane title",
             !source("SettingsRemoteHostsPane.swift").contains("Text(\"Remote Hosts\")")
-                && source("SettingsRemoteHostsPane.swift").contains("Text(\"Saved Hosts\")")
+                && source("SettingsRemoteHostsPane.swift").contains("SettingsSection(")
+                && source("SettingsRemoteHostsPane.swift").contains("\"SSH\"")
                 && !source("SettingsDeveloperPane.swift").contains("Text(\"Developer\")")
                 && source("SettingsDeveloperPane.swift").contains("Text(\"Developer Mode\")")
         )
@@ -1240,20 +1241,126 @@ enum SettingsChecks {
                 MachineListModel.remove(first, from: url)
                     && SavedMachineStore.load(from: url) == [SavedMachine(host: second)]
             )
+
+            SavedMachineStore.save(SavedMachine(host: first), to: url)
+            SavedMachineStore.save(SavedMachine(host: second), to: url)
+            let ordered = MachineListModel(url: url)
+            ordered.reload()
+            _ = waitUntil(2) { ordered.machines.count == 2 }
+            ordered.move(second, relativeTo: first, after: false)
+            _ = waitUntil(2) {
+                SavedMachineStore.load(from: url) == [
+                    SavedMachine(host: second), SavedMachine(host: first),
+                ]
+            }
+            check(
+                "settings machines: moving a row keeps the new order in machines.toml",
+                SavedMachineStore.load(from: url) == [
+                    SavedMachine(host: second), SavedMachine(host: first),
+                ]
+            )
+
+            ordered.update(
+                SavedMachine(host: first),
+                to: SavedMachine(host: first, identityFile: "/tmp/id_new")
+            )
+            _ = waitUntil(2) {
+                SavedMachineStore.load(from: url) == [
+                    SavedMachine(host: second),
+                    SavedMachine(host: first, identityFile: "/tmp/id_new"),
+                ]
+            }
+            check(
+                "settings machines: an edit keeps its row and writes the new key",
+                SavedMachineStore.load(from: url) == [
+                    SavedMachine(host: second),
+                    SavedMachine(host: first, identityFile: "/tmp/id_new"),
+                ]
+            )
         }
 
         check(
-            "settings machines: the status labels are the four states",
+            "settings machines: the status labels are the live causes",
             RemoteHostStatus.connected.label == "Connected"
                 && RemoteHostStatus.connecting.label == "Connecting\u{2026}"
-                && RemoteHostStatus.failed.label == "Failed"
-                && RemoteHostStatus.idle.label == "Idle"
+                && RemoteHostStatus.failed(.network).label == "Couldn't reach the host."
+                && RemoteHostStatus.idle.label == "Not connected"
         )
         check(
-            "settings machines: a disconnected machine reads as failed",
-            RemoteHostStatus(state: .disconnected(reason: .authentication)) == .failed
+            "settings machines: a disconnected machine keeps its reason",
+            RemoteHostStatus(state: .disconnected(reason: .authentication))
+                == .failed(.authentication)
                 && RemoteHostStatus(state: .suspended) == .connecting
                 && RemoteHostStatus(state: nil) == .idle
+        )
+        check(
+            "settings machines: the agent environment follows the choice",
+            SSHAgentEnvironment.environment(
+                ["SSH_AUTH_SOCK": "/tmp/system.sock", "PATH": "/usr/bin"],
+                choice: .system,
+                socket: "/tmp/custom.sock",
+                systemValue: "/tmp/system.sock"
+            ) == ["SSH_AUTH_SOCK": "/tmp/system.sock", "PATH": "/usr/bin"]
+                && SSHAgentEnvironment.environment(
+                    ["SSH_AUTH_SOCK": "/tmp/system.sock"],
+                    choice: .none,
+                    socket: "/tmp/custom.sock",
+                    systemValue: "/tmp/system.sock"
+                ) == [:]
+                && SSHAgentEnvironment.environment(
+                    ["SSH_AUTH_SOCK": "/tmp/system.sock"],
+                    choice: .custom,
+                    socket: "/tmp/custom.sock",
+                    systemValue: "/tmp/system.sock"
+                ) == ["SSH_AUTH_SOCK": "/tmp/custom.sock"]
+        )
+        check(
+            "settings machines: a custom socket must be one absolute path",
+            SSHAgentEnvironment.isValidSocketPath("/tmp/agent.sock")
+                && !SSHAgentEnvironment.isValidSocketPath("agent.sock")
+                && !SSHAgentEnvironment.isValidSocketPath("/tmp/agent\n.sock")
+                && !SSHAgentEnvironment.isValidSocketPath("")
+        )
+        withTemporaryConfig { config in
+            _ = ConfigWriter.write([], to: config)
+            let model = SettingsModel(url: config, config: .default)
+            model.sshAgent = .custom
+            model.sshAgentSocket = "/tmp/agent.sock"
+            model.commitSSHAgent()
+            _ = waitUntil(2) { !model.isSaving }
+            let saved = (try? Data(contentsOf: config))
+                .flatMap { try? ConfigLoader.parse($0) }
+            check(
+                "settings machines: the agent choice writes both keys",
+                saved?.sshAgent == .custom
+                    && saved?.sshAgentSocket == "/tmp/agent.sock"
+                    && model.saveError == nil
+            )
+            model.sshAgentSocket = "relative.sock"
+            model.commitSSHAgent()
+            check(
+                "settings machines: an invalid socket is refused",
+                model.saveError != nil
+                    && model.sshAgentSocket == "/tmp/agent.sock"
+            )
+            SSHAgentEnvironment.apply(.system, socket: "")
+        }
+
+        let sshConfig = try? ConfigLoader.parse(Data("""
+        ssh.agent = "custom"
+        ssh.agentSocket = "/tmp/agent.sock"
+        """.utf8))
+        let badSocket = try? ConfigLoader.parse(Data("""
+        ssh.agent = "custom"
+        ssh.agentSocket = "agent.sock"
+        """.utf8))
+        check(
+            "settings machines: the ssh agent keys parse and validate",
+            sshConfig?.sshAgent == .custom
+                && sshConfig?.sshAgentSocket == "/tmp/agent.sock"
+                && badSocket == nil
+                && AppConfig.default.sshAgent == .system
+                && AppConfig.default.sshAgentSocket == ""
         )
     }
 
@@ -1346,7 +1453,7 @@ enum SettingsChecks {
             SettingsView.controls(in: "developer").contains("developerMode")
                 && SettingsView.controls(in: "server").isEmpty
                 && SettingsView.controls(in: "notifications").isEmpty
-                && SettingsView.controls(in: "machines").isEmpty
+                && SettingsView.controls(in: "machines") == ["sshAgent"]
         )
         withTemporaryConfig { config in
             let directory = config.deletingLastPathComponent()
@@ -1412,6 +1519,7 @@ private final class RecordingRemoteHostWorkspace: RemoteHostWorkspace {
     var remoteMachines: [Machine] = []
     var added = 0
     var connected: [MachineHost] = []
+    var disconnected: [MachineHost] = []
 
     func addRemoteHost(from parent: NSWindow?) {
         added += 1
@@ -1421,5 +1529,9 @@ private final class RecordingRemoteHostWorkspace: RemoteHostWorkspace {
     func connect(to host: MachineHost) -> NSWindow {
         connected.append(host)
         return NSWindow()
+    }
+
+    func disconnect(_ host: MachineHost) {
+        disconnected.append(host)
     }
 }

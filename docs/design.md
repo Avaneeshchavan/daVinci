@@ -300,7 +300,7 @@ Every header in every row uses the same height.
 | `settingsSidebar` | 214 | Settings sidebar width, measured to the separator |
 | `settingsTile` | 20 | a Settings sidebar row's colored symbol tile |
 | `settingsStatusTile` | 28 | the Server status row's colored symbol tile |
-| `settingsStatusDot` | 8 | the connection dot in a Remote Hosts row |
+| `settingsStatusDot` | 7 | the connection dot in a Remote Hosts row, measured at 2× |
 | `paneMinimumWidth` | 280 | a pane's layout slot's minimum width |
 | `windowDefault` | 1440 × 860 | the window's default content size |
 | `windowMinimum` | 640 × 420 | the smallest a window may be dragged |
@@ -355,6 +355,30 @@ grouped look from the light palette background with `lightContentBlacken`
 the sidebar at `#131313` and the card at `#161616`, the sampled native tones.
 The card's native grouped fill composites over the derived base; the sampled
 result stays within three levels of the card tone.
+
+### Settings — Remote Hosts
+
+The host rows follow the native grouped-form list: one card with a row per
+saved host, a 10 pt text inset and a separator inset to the text. The 2x
+capture measures a 52 pt two-line row (a 32 pt text block and 10 pt either
+side); the drag handle, globe and dot share that leading edge.
+
+| Token | Value | Use |
+|---|---|---|
+| `SettingsRemoteHosts.statusDot` | 7 | the connection dot at the globe's top-right (`Size.settingsStatusDot`) |
+| `SettingsRemoteHosts.globeSymbol` / `globeFrame` | 20 / 20 | the globe glyph and its box |
+| `SettingsRemoteHosts.dragSymbol` | 16 | the reorder handle's `line.3.horizontal` |
+| `SettingsRemoteHosts.rowHeight` | 52 | one two-line host row, measured from the 2× frame |
+| `SettingsRemoteHosts.actionPadding` | 10 | the Retry/Connect capsule's horizontal inset |
+| `SettingsRemoteHosts.actionFillAlpha` | 0.15 | the Retry capsule's tint share over the card |
+| `SettingsRemoteHosts.pulsePeriod` / `pulseLowOpacity` | 0.9 / 0.35 | the connecting dot's pulse, off under Reduce Motion |
+| `SettingsRemoteHosts.infoPopoverWidth` | 260 | the host info popover |
+| `SettingsRemoteHosts.editSheetWidth` | 420 | the native edit sheet |
+
+The Retry capsule is `systemOrange` text on the same colour at
+`actionFillAlpha`; Connect and Disconnect use the derived field tone and the
+label colour. The status dot is functional: connected is `systemGreen`,
+connecting `systemOrange`, failed `systemRed`, and idle draws no dot.
 
 ### Settings — Terminal
 
@@ -1248,10 +1272,26 @@ or the empty pane paper while the first frame arrives.
   - Notifications: only the real system-notification permission and the
     finished-command alert behaviour. Show the real state and a link to System
     Settings; do not add fake position, sound or badge controls.
-  - Remote Hosts: a globe empty state with one caption and Add Remote Host…,
-    then saved SSH host rows with a status dot, host, user, key path and
-    connect/remove, and an SSH agent section that says the system agent and
-    key files are used. Adding opens the quick-connect panel.
+  - Remote Hosts: one card with a row per saved host in file order. A row is a
+    16 pt drag handle, a 20 pt globe with a 7 pt live status dot, the host
+    name in `Font.body`, and `<user@host:port> · <live status>` in
+    `Font.subheadline` and `textSecondary`. The status text is the last real
+    connection result, not a fixed string. Failed rows offer a Retry capsule
+    (`systemOrange` text on the same colour at `actionFillAlpha`) and
+    connected rows Disconnect; idle rows Connect. Every row has a 20 pt
+    `info.circle` popover with host, user, port, identity, status, the last
+    connected time, and Edit…/Remove…, plus a context menu with Connect,
+    Duplicate…, Edit… and Remove…. Rows reorder by dragging the handle and
+    the order is written back to `machines.toml`. Add Remote Host… is a
+    right-aligned capsule under the card and opens the quick-connect panel.
+    The empty state is a globe, "No remote hosts", one caption and the same
+    add action. The SSH card has one row, SSH agent, with the description
+    "Where ssh finds keys for ssh:// hosts." and a native pop-up: System,
+    None or Custom…. The choice writes `ssh.agent` (and `ssh.agentSocket`)
+    and sets `SSH_AUTH_SOCK` for new ssh connections. A footnote with
+    `info.circle` reports the live agent: the key count only, or that ssh
+    uses key files; it never prints a key. There is no install-on-other-
+    devices card.
   - Developer: Developer Mode, an Experimental Features card that says this
     build has none, the configuration file (path with a copy control, Open,
     Reveal in Finder and Reload, and the live parse state) and the local socket
