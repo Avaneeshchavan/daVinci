@@ -315,6 +315,7 @@ struct ThemeGalleryRow: View {
                 }
             }
         }
+        .padding(.bottom, DesignTokens.SettingsThemes.labelToRow)
     }
 
     private func move(_ direction: MoveCommandDirection) {
