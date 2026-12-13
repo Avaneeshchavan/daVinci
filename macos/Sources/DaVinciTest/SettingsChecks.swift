@@ -53,9 +53,9 @@ enum SettingsChecks {
             SettingsView.controls(in: $0).contains("appearance")
         }
         check(
-            "settings sidebar: appearance is only in Themes",
-            appearanceSections == ["themes"]
-                && !SettingsView.controls(in: "interface").contains("appearance")
+            "settings sidebar: appearance is only in Interface",
+            appearanceSections == ["interface"]
+                && !SettingsView.controls(in: "themes").contains("appearance")
         )
         let controlCounts = Dictionary(grouping: sections.flatMap {
             SettingsView.controls(in: $0).map { $0 }
@@ -96,7 +96,7 @@ enum SettingsChecks {
             "settings search: a control keyword keeps its pane",
             SettingsView.matches("material", section: "interface")
                 && SettingsView.matches("font", section: "terminal")
-                && SettingsView.matches("appearance", section: "themes")
+                && SettingsView.matches("appearance", section: "interface")
                 && SettingsView.matches("socket", section: "server")
                 && SettingsView.matches("ssh", section: "machines")
         )
@@ -336,6 +336,12 @@ enum SettingsChecks {
                 && !text.contains("detail header")
         )
         check(
+            "settings source: the appearance control lives in Interface alone",
+            source("SettingsInterfacePane.swift").contains("commitAppearance")
+                && !source("SettingsThemesPane.swift").contains("commitAppearance")
+                && source("SettingsInterfacePane.swift").contains("InterfaceTileArt")
+        )
+        check(
             "settings source: no section heading repeats its pane title",
             !source("SettingsRemoteHostsPane.swift").contains("Text(\"Remote Hosts\")")
                 && source("SettingsRemoteHostsPane.swift").contains("SettingsSection(")
@@ -393,6 +399,13 @@ enum SettingsChecks {
             themeTile?.tileStyle == .dark
                 && terminalTile?.tileStyle == .dark
                 && themeTile?.tileRendering == .multicolor
+        )
+        let neutral = DesignTokens.Settings.Surface.resolve(.content, dark: true, tinted: false)
+            .usingColorSpace(.sRGB)
+        check(
+            "settings surface: tinting off leaves the palette for the system base",
+            neutral != nil && dark != nil
+                && abs(neutral!.redComponent - dark!.redComponent) > 0.02
         )
         let names = (try? FileManager.default.contentsOfDirectory(
             atPath: URL(fileURLWithPath: #filePath)
@@ -673,11 +686,20 @@ enum SettingsChecks {
             AppConfig.default.paneMaterial == .glass
                 && AppConfig.default.paneTranslucent
                 && AppConfig.default.paneHeaderControls == .focused
+                && AppConfig.default.tintWithTheme
+                && AppConfig.default.paneSpacing == .comfortable
+                && AppConfig.default.paneDimAmount == Double(DesignTokens.Focus.inactiveDim)
         )
         check(
             "settings interface: the glass and paper values are the file vocabulary",
             PaneMaterial.allCases.map(\.rawValue) == ["glass", "paper"]
                 && PaneHeaderControls.allCases.map(\.rawValue) == ["focused", "always"]
+        )
+        check(
+            "settings interface: compact spacing keeps the one-gap rule",
+            PaneSpacing.allCases.map(\.rawValue) == ["comfortable", "compact"]
+                && PaneSpacing.comfortable.gap == DesignTokens.Space.paneGap
+                && PaneSpacing.compact.gap == DesignTokens.Space.paneGapCompact
         )
         check(
             "settings interface: an invalid material is rejected on its line",
@@ -686,6 +708,16 @@ enum SettingsChecks {
         check(
             "settings interface: an invalid header mode is rejected on its line",
             parseError("appearance = \"system\"\npane.headerControls = \"hover\"\n")?.line == 2
+        )
+        check(
+            "settings interface: an invalid spacing is rejected on its line",
+            parseError("pane.spacing = \"wide\"\n")?.line == 1
+        )
+        check(
+            "settings interface: the dim amount stays inside its range",
+            (try? ConfigLoader.parse(Data("pane.dimAmount = 0.4\n".utf8)))?.paneDimAmount == 0.4
+                && parseError("pane.dimAmount = 0.9\n")?.line == 1
+                && parseError("pane.dimAmount = -0.1\n")?.line == 1
         )
     }
 
@@ -739,6 +771,15 @@ enum SettingsChecks {
             model.paneHeaderControls = .always
             model.commitPaneHeaderControls()
             _ = waitUntil(2) { !model.isSaving }
+            model.paneSpacing = .compact
+            model.commitPaneSpacing()
+            _ = waitUntil(2) { !model.isSaving }
+            model.paneDimAmount = 0.35
+            model.commitPaneDimAmount()
+            _ = waitUntil(2) { !model.isSaving }
+            model.tintWithTheme = false
+            model.commit(.tintWithTheme)
+            _ = waitUntil(2) { !model.isSaving }
             model.cursorBlink = false
             model.commit(.cursorBlink)
             _ = waitUntil(2) { !model.isSaving }
@@ -769,6 +810,9 @@ enum SettingsChecks {
                 final.paneDimInactive == false
                     && final.paneMaterial == .paper
                     && final.paneHeaderControls == .always
+                    && final.paneSpacing == .compact
+                    && final.paneDimAmount == 0.35
+                    && final.tintWithTheme == false
             )
             check(
                 "settings round trip: the cursor controls write their keys",

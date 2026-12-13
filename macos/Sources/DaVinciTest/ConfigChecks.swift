@@ -247,6 +247,9 @@ enum ConfigChecks {
                 && ConfigLoader.defaultFile.contains("# pane.dimInactive =")
                 && ConfigLoader.defaultFile.contains("# pane.material =")
                 && ConfigLoader.defaultFile.contains("# pane.headerControls =")
+                && ConfigLoader.defaultFile.contains("# pane.spacing =")
+                && ConfigLoader.defaultFile.contains("# pane.dimAmount =")
+                && ConfigLoader.defaultFile.contains("# window.tintWithTheme =")
                 && ConfigLoader.defaultFile.contains("# terminal.cursor.color =")
                 && ConfigLoader.defaultFile.contains("# terminal.cursor.blink =")
                 && ConfigLoader.defaultFile.contains("# terminal.mouse.hideWhileTyping =")
@@ -262,6 +265,9 @@ enum ConfigChecks {
                 && defaults.paneMaterial == .glass
                 && defaults.paneTranslucent
                 && defaults.paneHeaderControls == .focused
+                && defaults.paneSpacing == .comfortable
+                && defaults.paneDimAmount == Double(DesignTokens.Focus.inactiveDim)
+                && defaults.tintWithTheme
                 && defaults.cursorColor == .text
                 && defaults.cursorBlink
                 && defaults.hideMouseWhileTyping
@@ -271,6 +277,9 @@ enum ConfigChecks {
         pane.dimInactive = false
         pane.material = "paper"
         pane.headerControls = "always"
+        pane.spacing = "compact"
+        pane.dimAmount = 0.4
+        window.tintWithTheme = false
         terminal.cursor.color = "accent"
         terminal.cursor.blink = false
         terminal.mouse.hideWhileTyping = false
@@ -284,6 +293,9 @@ enum ConfigChecks {
                     && config.paneMaterial == .paper
                     && !config.paneTranslucent
                     && config.paneHeaderControls == .always
+                    && config.paneSpacing == .compact
+                    && config.paneDimAmount == 0.4
+                    && !config.tintWithTheme
                     && config.cursorColor == .accent
                     && !config.cursorBlink
                     && !config.hideMouseWhileTyping
@@ -319,6 +331,9 @@ enum ConfigChecks {
             (.boolean("pane.dimInactive", false), { !$0.paneDimInactive }),
             (.string("pane.material", "paper"), { $0.paneMaterial == .paper }),
             (.string("pane.headerControls", "always"), { $0.paneHeaderControls == .always }),
+            (.string("pane.spacing", "compact"), { $0.paneSpacing == .compact }),
+            (.number("pane.dimAmount", 0.4), { $0.paneDimAmount == 0.4 }),
+            (.boolean("window.tintWithTheme", false), { !$0.tintWithTheme }),
             (.string("terminal.cursor.color", "accent"), { $0.cursorColor == .accent }),
             (.boolean("terminal.cursor.blink", false), { !$0.cursorBlink }),
             (.boolean("terminal.mouse.hideWhileTyping", false), { !$0.hideMouseWhileTyping }),
