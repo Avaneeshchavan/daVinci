@@ -140,7 +140,9 @@ struct MachinesPane: View {
                     HStack {
                         Spacer()
                         Button("Add Remote Host\u{2026}", action: addHost)
+                            .buttonStyle(.bordered)
                             .buttonBorderShape(.capsule)
+                            .controlSize(.regular)
                     }
                 }
             }
@@ -280,6 +282,8 @@ private struct RemoteHostRow: View {
                 Text(machine.host.displayName)
                     .font(.body)
                     .foregroundStyle(.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
                 Text(subtitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -290,19 +294,11 @@ private struct RemoteHostRow: View {
             Spacer(minLength: DesignTokens.Space.m)
 
             if status.isFailure {
-                RemoteHostActionButton(
-                    title: "Retry",
-                    tint: DesignTokens.Color.settingsStatusConnecting,
-                    action: connect
-                )
+                RemoteHostActionButton(title: "Retry", action: connect)
             } else if status.isConnected {
-                RemoteHostActionButton(
-                    title: "Disconnect",
-                    tint: nil,
-                    action: connect
-                )
+                RemoteHostActionButton(title: "Disconnect", action: connect)
             } else if !status.isConnecting {
-                RemoteHostActionButton(title: "Connect", tint: nil, action: connect)
+                RemoteHostActionButton(title: "Connect", action: connect)
             }
 
             RemoteHostInfoButton(
@@ -336,36 +332,17 @@ private struct RemoteHostRow: View {
     }
 }
 
-/// A small capsule action whose tint states the result: orange for Retry,
-/// the field tone for Connect and Disconnect.
+/// The row's one action, a regular bordered capsule so it matches every other
+/// Settings button and needs no fill or hover of its own.
 private struct RemoteHostActionButton: View {
     let title: String
-    let tint: NSColor?
     let action: () -> Void
-    @Environment(\.settingsSurface) private var surface
 
     var body: some View {
-        Button(action: action) {
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(
-                    tint.map { Color(nsColor: $0) } ?? Color(nsColor: .labelColor)
-                )
-                .padding(.horizontal, DesignTokens.SettingsRemoteHosts.actionPadding)
-                .frame(height: DesignTokens.Height.paneControl)
-                .background(Capsule().fill(fill))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-    }
-
-    private var fill: Color {
-        if let tint {
-            return Color(nsColor: tint)
-                .opacity(DesignTokens.SettingsRemoteHosts.actionFillAlpha)
-        }
-        return surface.control
+        Button(title, action: action)
+            .buttonStyle(.bordered)
+            .buttonBorderShape(.capsule)
+            .controlSize(.regular)
     }
 }
 

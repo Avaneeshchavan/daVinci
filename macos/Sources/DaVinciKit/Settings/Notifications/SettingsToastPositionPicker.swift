@@ -2,9 +2,10 @@ import AppKit
 import SwiftUI
 
 /// The six-corner toast position control. It is a 112 × 64 pt mini screen:
-/// two rows of three 26 × 12 pt capsules, the selected one filled a step
-/// lighter with a checkmark. Clicking a capsule chooses that corner; the arrow
-/// keys move the choice and VoiceOver reads each label.
+/// two rows of three 30 × 16 pt capsules that fill it evenly, the selected one
+/// filled a step lighter with a larger checkmark. Clicking a capsule chooses
+/// that corner; the arrow keys move the choice, Space keeps it, and VoiceOver
+/// reads each label.
 struct SettingsToastPositionPicker: View {
     @Binding var selection: ToastPosition
     @Environment(\.settingsSurface) private var surface
@@ -41,6 +42,7 @@ struct SettingsToastPositionPicker: View {
         .focusable()
         .focused($isFocused)
         .onMoveCommand(perform: move)
+        .onKeyPress(.space) { .handled }
         .onTapGesture { isFocused = true }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Toast position")

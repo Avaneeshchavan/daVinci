@@ -34,12 +34,15 @@ struct NotificationsPane: View {
         SettingsForm(model: model) {
             if showsPosition {
                 SettingsSection("In-App Notifications") {
-                    SettingsControlRow(
-                        title: "Toast position",
-                        detail: "Shown \(model.notifications.position.words)"
-                    ) {
+                    HStack(alignment: .center, spacing: DesignTokens.Space.l) {
+                        SettingsRowLabel(
+                            "Toast position",
+                            detail: "Shown \(model.notifications.position.words)"
+                        )
+                        Spacer(minLength: DesignTokens.Space.l)
                         SettingsToastPositionPicker(selection: positionBinding)
                     }
+                    .settingsRowChrome(twoLine: true)
                 }
             }
 
@@ -180,9 +183,15 @@ struct NotificationsPane: View {
     @ViewBuilder private var permissionButton: some View {
         if permission == .notDetermined {
             Button("Allow\u{2026}", action: request)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.regular)
                 .disabled(requesting)
         } else {
             Button("Open System Settings\u{2026}", action: openSystemSettings)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.regular)
         }
     }
 

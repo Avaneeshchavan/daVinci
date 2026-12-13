@@ -199,29 +199,27 @@ struct ServerPane: View {
             }
 
             SettingsSection("Diagnostics") {
-                SettingsControlRow(
+                ServerDiagnosticRow(
                     title: "Log",
                     detail: daemon.logExists
                         ? displayPath(daemon.logURL.path)
-                        : "No log file yet."
+                        : "No log file yet.",
+                    actionTitle: "Open Log",
+                    isEnabled: daemon.logExists
                 ) {
-                    Button("Open Log") {
-                        NSWorkspace.shared.open(daemon.logURL)
-                    }
-                    .disabled(!daemon.logExists)
+                    NSWorkspace.shared.open(daemon.logURL)
                 }
-                SettingsControlRow(
+                ServerDiagnosticRow(
                     title: "Runtime folder",
                     detail: daemon.hasRuntimeFiles
                         ? displayPath(daemon.stateDirectory.path)
-                        : "No server files yet."
+                        : "No server files yet.",
+                    actionTitle: "Reveal in Finder",
+                    isEnabled: daemon.socketExists
                 ) {
-                    Button("Reveal Socket in Finder") {
-                        NSWorkspace.shared.activateFileViewerSelecting([
-                            URL(fileURLWithPath: daemon.socketPath)
-                        ])
-                    }
-                    .disabled(!daemon.socketExists)
+                    NSWorkspace.shared.activateFileViewerSelecting([
+                        URL(fileURLWithPath: daemon.socketPath)
+                    ])
                 }
             }
         }
@@ -287,24 +285,30 @@ private struct ServerStatusRow: View {
             VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
                 Text("daVinci Server")
                     .font(Font(DesignTokens.Font.headline))
-                Text(subtitle)
-                    .font(Font(DesignTokens.Font.caption1))
-                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                HStack(spacing: DesignTokens.Space.xxs) {
+                    Text(subtitle)
+                        .font(Font(DesignTokens.Font.caption1))
+                        .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                    SettingsHelpButton(
+                        text: helpText,
+                        symbolSize: DesignTokens.Settings.helpSymbolInline
+                    )
+                }
             }
             Spacer(minLength: DesignTokens.Space.l)
-            SettingsHelpButton(text: helpText)
             if !daemon.isRunning {
                 if starting {
                     ProgressView()
                         .controlSize(.small)
                 } else {
                     Button("Start Server", action: start)
+                        .buttonStyle(.bordered)
                         .buttonBorderShape(.capsule)
+                        .controlSize(.regular)
                 }
             }
         }
-        .padding(.vertical, DesignTokens.Space.xs)
-        .settingsRowChrome()
+        .settingsRowChrome(twoLine: true)
     }
 
     private var subtitle: String {
@@ -342,7 +346,10 @@ private struct ServerInstalledRow: View {
             Spacer(minLength: DesignTokens.Space.l)
             Text(version)
                 .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
-            SettingsHelpButton(text: helpText)
+            SettingsHelpButton(
+                text: helpText,
+                symbolSize: DesignTokens.Settings.helpSymbolInline
+            )
         }
         .settingsRowChrome(twoLine: true)
     }
@@ -362,6 +369,7 @@ private struct ServerCompatibilityRow: View {
     var body: some View {
         HStack(spacing: DesignTokens.Space.s) {
             Image(systemName: compatible ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .font(.system(size: DesignTokens.SettingsGeneral.statusGlyph))
                 .foregroundStyle(
                     Color(
                         nsColor: compatible
@@ -377,9 +385,47 @@ private struct ServerCompatibilityRow: View {
             )
             Spacer(minLength: DesignTokens.Space.l)
             if let releases {
-                Link("What's New", destination: releases)
+                Button("What's New") {
+                    NSWorkspace.shared.open(releases)
+                }
+                .buttonStyle(.borderless)
+                .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                .accessibilityHint("Opens the releases page")
             }
         }
         .settingsRowChrome()
+    }
+}
+
+/// A diagnostic row: the name and its live path above a capsule action, the
+/// same row shape the Configuration File card uses.
+private struct ServerDiagnosticRow: View {
+    let title: String
+    let detail: String
+    let actionTitle: String
+    let isEnabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.l) {
+            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Text(verbatim: detail)
+                    .font(.subheadline)
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            Button(actionTitle, action: action)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .controlSize(.regular)
+                .disabled(!isEnabled)
+        }
+        .settingsRowChrome(twoLine: true)
     }
 }
