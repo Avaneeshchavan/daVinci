@@ -298,7 +298,6 @@ enum SettingsChecks {
                 && !text.contains("Always Light")
                 && !text.contains("Always Dark")
                 && !text.contains("Use System")
-                && !text.contains("Record Shortcut")
                 && !text.contains("Translucent panes")
         )
         let shell = source("SettingsShell.swift")
@@ -518,12 +517,12 @@ enum SettingsChecks {
 
     private static func shortcutDisplayChecks(_ check: (String, Bool) -> Void) {
         check(
-            "settings shortcuts: an unbound action shows None",
-            ShortcutRecorderDisplay.title(for: nil, isRecording: false) == "None"
+            "settings shortcuts: an unbound action asks to record",
+            ShortcutRecorderDisplay.title(for: nil, isRecording: false) == "Record Shortcut"
         )
         check(
             "settings shortcuts: clicking asks for a chord",
-            ShortcutRecorderDisplay.title(for: nil, isRecording: true) == "Type Shortcut\u{2026}"
+            ShortcutRecorderDisplay.title(for: nil, isRecording: true) == "Type shortcut\u{2026}"
         )
         let chord = ShortcutBinding([.command, .shift], .d)
         check(

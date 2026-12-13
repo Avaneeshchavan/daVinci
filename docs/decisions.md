@@ -597,3 +597,44 @@ This gives up the system glass's dynamic edge on pane cards and spends one
 behind-window material per card. Revisit if AppKit exposes a glass state that
 keeps one uniform edge and one inactive tone, or if the material's cost shows
 up in a budget.
+
+## D54 — Shortcuts page: catalogue, global keys and custom shortcuts
+
+**Accepted.** The owner asked for a settings page that looks like the target
+captures and holds more than the menu can express: 50+ working shortcuts, keys
+that work from any app, and shortcuts the user creates. The page keeps the
+native grouped form and adds three real layers.
+
+- **Catalogue.** The existing `ShortcutAction` catalogue stays the one list of
+  built-in commands. Every action reaches a menu item or a Settings section,
+  and the page groups them as Window, App, Sessions, Panes, Terminal, Find and
+  Settings to match the target's order. Defaults keep macOS conventions and
+  are checked for duplicates.
+- **Global keys.** `[global]` in a `shortcuts.toml` beside `config.toml` maps
+  Show or Hide daVinci, New Window and Command Palette to chords registered
+  with Carbon's public `RegisterEventHotKey`. The API needs no accessibility
+  trust and no event tap; registrations are replaced on every change and
+  removed at quit. They ship unbound, so the app never claims a system-wide
+  chord the user did not record.
+- **Custom shortcuts.** `[[custom]]` rows hold a name, a key, a kind and text.
+  Send Text goes through the existing paste path, so the daemon still encodes
+  it and AGENTS rule 11 holds. Run Command opens the chosen session or split
+  and types the command through the login shell. Open URL accepts only http,
+  https and mailto; Open File opens an existing path. The file is untrusted:
+  bytes, row count, name and text lengths are bounded, unknown fields are
+  reported and skipped, duplicate chords are refused, and malformed data keeps
+  the valid rows.
+- **One namespace.** Catalogue, global and custom chords share the recorder's
+  conflict check. Recording a used chord shows "Used by <action>. Replace?"
+  with Replace and Cancel; Replace clears the other owner first. ⌘Q, ⌘⇥ and
+  ⌘Space are refused with the system reason.
+
+The recorder stays one small `NSButton` inside the system form: 160 x 24
+points at `Radius.control`, the system fill for its on/off state, the accent
+ring while recording, and a hover clear control. No new `NSView` subclass and
+no second search field: the page's field filters rows by name and by typed key,
+while ⌘F still focuses the window's search.
+
+This gives up a single flat list and one file for every shortcut. Revisit if a
+future protocol can start a program in a new pane directly; Run Command would
+then stop typing through the shell.

@@ -357,6 +357,23 @@ Increase Contrast uses the one separator hairline above, without an accent.
 | `Icon.toast` | 20 | the warning or spinner at a toast's leading edge; the triangle is about as tall as the title plus half the detail line |
 | `About.icon` | 136 | the app icon in the About window's left column |
 
+### Shortcuts
+
+| Token | Value | Use |
+|---|---|---|
+| `SettingsShortcuts.recorderWidth` | 160 | the recorder pill's width on a shortcut row |
+| `SettingsShortcuts.recorderHeight` | 24 | the recorder pill's height, at `Radius.control` (6) |
+| `SettingsShortcuts.recorderFill` | `quaternarySystemFill` | a bound chord's fill, one step above the card |
+| `SettingsShortcuts.recorderUnboundFill` | `tertiarySystemFill` | an unbound row's quieter fill |
+| `SettingsShortcuts.recorderRing` | 1.5 | the accent ring while recording |
+| `SettingsShortcuts.recorderFont` | 13 pt medium | the chord glyphs; one fixed size, matching the 13 pt row title |
+| `SettingsShortcuts.sheetWidth` | 440 | the custom-shortcut sheet's width |
+| `SettingsShortcuts.sheetLabelWidth` | 72 | the sheet's trailing-aligned label column |
+
+The recorder is the page's only measured control. The grouped form supplies
+every other size, fill and separator, so the page follows the native card
+metrics above.
+
 ### About
 
 | Token | Value | Use |
@@ -1053,10 +1070,26 @@ or the empty pane paper while the first frame arrives.
     colour, Blink cursor, Hide pointer while typing, Copy on selection, Save
     terminal history. The preview uses the effective palette, face, size,
     weight and cursor colour.
-  - Shortcuts: a search field, grouped rows as
-    `LabeledContent(action) { recorder }`, "None" in secondary text for an
-    unbound action, click to record, Escape cancels, Delete clears, a
-    restore-defaults action and conflict rejection.
+  - Shortcuts: a full-width "Filter Shortcuts…" field, a footnote, then one
+    card per section in this order: Global, Window, App, Sessions, Panes,
+    Terminal, Find, Settings, Custom. Global lists Show or Hide daVinci, New
+    Window and Command Palette; they work from any app while daVinci is in the
+    background and are unbound until recorded. Each catalogue row is the
+    command title and description with a 160 x 24 recorder pill at the
+    trailing edge: a bound chord shows its key glyphs, an unbound row reads
+    "Record Shortcut", and a recording row draws the accent ring and "Type
+    shortcut…". Escape cancels, Delete clears, hover shows a clear control and
+    the context menu offers Reset to Default and Clear. The filter matches the
+    action name, its description and a typed key (`cmd+k`, `⌘K` and
+    `ctrl shift d` all match). A key already used by another action shows
+    "Used by <action>. Replace?" with Replace and Cancel; the system's own
+    chords (⌘Q, ⌘⇥, ⌘Space) are refused with a reason. Custom holds the user's
+    shortcuts and a trailing "Add Custom Shortcut…" capsule that opens a
+    native sheet (Name, Action, Text/Command/URL/Path, Open In, recorder,
+    Cancel/Save). The toolbar's "…" menu offers Restore Default Shortcuts…,
+    Import Shortcuts…, Export Shortcuts… and Open Shortcuts File. The pane has
+    no fake controls: every row reads and writes `config.toml` or the
+    shortcuts file.
   - Notifications: only the real system-notification permission and the
     finished-command alert behaviour. Show the real state and a link to System
     Settings; do not add fake position, sound or badge controls.
@@ -1164,9 +1197,24 @@ or the empty pane paper while the first frame arrives.
     Front. AppKit appends the window list.
   - Help: daVinci Help ⇧⌘/, Keyboard Shortcuts and Diagnostics.
 - The shortcut catalogue covers every real command: at least **80 actions**
-  in the groups App, Window, Sessions, Panes, View, Terminal, Settings, Remote
-  and Help. Every action has a menu item in the menu where it belongs and a
-  catalogue row. Defaults are unique across the catalogue.
+  in the groups Window, App, Sessions, Panes, Terminal, Find and Settings.
+  Every action has a menu item in the menu where it belongs, or a Settings
+  section it opens, and a catalogue row. Defaults are unique across the
+  catalogue.
+- The Shortcuts page adds two groups the menu cannot express. Global chords
+  live in `shortcuts.toml` under `[global]` and are registered with Carbon's
+  `RegisterEventHotKey`, so they work with daVinci in the background; they are
+  unbound until recorded and are unregistered on change and at quit. The
+  user's own shortcuts live under `[[custom]]` with a name, key, kind and
+  text: Send Text uses the paste path to the focused pane, Run Command opens
+  the chosen session or split and types the command through the login shell,
+  and Open URL / Open File hand a validated URL or existing path to the
+  system. Both tables are parsed defensively; a malformed line is reported and
+  skipped, and the standard `shortcut.<action>` lines stay in `config.toml`.
+- One namespace covers catalogue, global and custom chords. Recording a used
+  chord offers Replace or Cancel, and Replace clears the other owner before
+  the new binding applies. ⌘Q, ⌘⇥ and ⌘Space are refused with the system
+  reason.
 - Every command item carries its action's raw value as its identifier, so
   `MainMenuBuilder.applyShortcuts` can set its key equivalent from
   `ShortcutRegistry` at install and after every config reload. A recorded

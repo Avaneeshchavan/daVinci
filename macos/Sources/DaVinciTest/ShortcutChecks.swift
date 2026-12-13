@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import DaVinciKit
 import Foundation
 
@@ -14,6 +15,7 @@ enum ShortcutChecks {
         configChecks(check)
         finderChecks(check)
         dispatcherChecks(check)
+        preferencesChecks(check)
         settingsPaneChecks(check)
     }
 
@@ -46,10 +48,14 @@ enum ShortcutChecks {
             ShortcutAction.Group.allCases.allSatisfy { !$0.actions.isEmpty }
         )
         check(
-            "shortcut: the catalogue has app, window, session, pane, view, terminal, settings, remote and help groups",
-            Set(ShortcutAction.Group.allCases) == [
-                .app, .window, .session, .pane, .view, .terminal, .settings, .remote, .help,
+            "shortcut: the page groups are Window, App, Sessions, Panes, Terminal, Find and Settings",
+            ShortcutAction.Group.allCases == [
+                .window, .app, .session, .pane, .terminal, .find, .settings,
             ]
+        )
+        check(
+            "shortcut: at least 60 actions can be bound",
+            ShortcutAction.allCases.count >= 60
         )
         check(
             "shortcut: a session number maps to its numbered action",
@@ -498,12 +504,12 @@ enum ShortcutChecks {
         model.setShortcut(.splitRight, to: nil)
         waitForSave(model)
         check(
-            "shortcut settings: clearing a chord shows None and frees it",
+            "shortcut settings: clearing a chord shows the recorder and frees it",
             model.currentShortcut(for: .splitRight) == nil
                 && ShortcutRecorderDisplay.title(
                     for: model.currentShortcut(for: .splitRight),
                     isRecording: false
-                ) == "None"
+                ) == "Record Shortcut"
         )
 
         model.restoreDefaultShortcut(.splitRight)
@@ -565,6 +571,187 @@ enum ShortcutChecks {
                 return SettingsView.sectionNames.contains(section)
             }
         )
+    }
+
+    // MARK: Global and custom shortcuts
+
+    private static func preferencesChecks(_ check: (String, Bool) -> Void) {
+        let global = ShortcutBinding([.command, .shift], .space)
+        let custom = CustomShortcut(
+            name: "Build",
+            binding: ShortcutBinding([.command, .shift], .b),
+            kind: .runCommand,
+            text: "make test",
+            target: .splitRight
+        )
+        let preferences = ShortcutPreferences(
+            global: [.toggleVisibility: global],
+            custom: [custom]
+        )
+        let data = ShortcutPreferencesFile.render(preferences)
+        let parsed = ShortcutPreferencesFile.parse(data)
+        check(
+            "shortcut file: global keys and custom rows round-trip",
+            parsed.errors.isEmpty && parsed.preferences == preferences
+        )
+
+        let malformed = """
+        [global]
+        toggle-visibility = "cmd+shift+space"
+        nope = "cmd+x"
+        [[custom]]
+        name = "Run"
+        key = "banana"
+        kind = "send-text"
+        text = "hi"
+        [[custom]]
+        name = "Second"
+        key = "cmd+shift+b"
+        kind = "send-text"
+        text = "again"
+        [[custom]]
+        name = "Third"
+        key = "cmd+shift+b"
+        kind = "send-text"
+        text = "clash"
+        """
+        let result = ShortcutPreferencesFile.parse(Data(malformed.utf8))
+        check(
+            "shortcut file: a malformed file still loads its valid rows",
+            result.preferences.global[.toggleVisibility] == global
+                && result.preferences.custom.count == 1
+                && result.preferences.custom.first?.name == "Second"
+        )
+        check(
+            "shortcut file: an unknown global action is reported",
+            result.errors.contains { $0.reason.contains("unknown global action") }
+        )
+        check(
+            "shortcut file: an invalid custom key is reported",
+            result.errors.contains { $0.reason.contains("invalid key") }
+        )
+        check(
+            "shortcut file: a duplicate custom key is reported",
+            result.errors.contains { $0.reason.contains("already used by Second") }
+        )
+        check(
+            "shortcut file: binary data never crashes the parser",
+            ShortcutPreferencesFile.parse(Data([0xFF, 0x00, 0xFE])).preferences == .empty
+        )
+
+        check(
+            "shortcut text: only the documented escapes expand",
+            CustomShortcutText.expand("a\\nb\\ec") == "a\nb\u{1B}c"
+                && CustomShortcutText.expand("100%") == "100%"
+        )
+        check(
+            "shortcut text: a command ends with Return",
+            CustomShortcutText.command("ls") == "ls\r"
+        )
+
+        let shiftD = ShortcutBinding([.control, .shift], .d)
+        check(
+            "shortcut search: cmd+k matches a Command-K binding",
+            ShortcutSearch.matches(
+                "cmd+k",
+                title: "Command Palette",
+                binding: ShortcutBinding(.command, .k)
+            )
+        )
+        check(
+            "shortcut search: the glyph form matches too",
+            ShortcutSearch.matches(
+                "\u{2318}K",
+                title: "Command Palette",
+                binding: ShortcutBinding(.command, .k)
+            )
+        )
+        check(
+            "shortcut search: ctrl shift d matches the same chord",
+            ShortcutSearch.matches("ctrl shift d", title: "Test", binding: shiftD)
+        )
+        check(
+            "shortcut search: a different chord does not match",
+            !ShortcutSearch.matches("cmd+j", title: "Test", binding: shiftD)
+        )
+
+        check(
+            "shortcut: the system keys are reserved with a reason",
+            ShortcutReserved.isReserved(ShortcutBinding(.command, .q))
+                && ShortcutReserved.isReserved(ShortcutBinding(.command, .tab))
+                && ShortcutReserved.isReserved(ShortcutBinding(.command, .space))
+                && !ShortcutReserved.isReserved(ShortcutBinding(.command, .k))
+        )
+        check(
+            "shortcut: a reserved reason names the key",
+            ShortcutReserved.reason(for: ShortcutBinding(.command, .space))?
+                .contains("Spotlight") == true
+        )
+
+        let id = UUID()
+        var fired: [UUID] = []
+        let dispatcher = ShortcutDispatcher()
+        dispatcher.customBindings = [ShortcutBinding([.control, .option], .j): id]
+        dispatcher.customHandler = { fired.append($0) }
+        let customEvent = event(keyCode: 0x26, characters: "j", flags: [.control, .option])
+        check("shortcut: a custom chord is consumed", dispatcher.handle(customEvent))
+        check("shortcut: a custom chord runs its shortcut", fired == [id])
+        check(
+            "shortcut: a custom repeat is consumed without firing twice",
+            dispatcher.handle(
+                event(
+                    keyCode: 0x26,
+                    characters: "j",
+                    flags: [.control, .option],
+                    isARepeat: true
+                )
+            ) && fired == [id]
+        )
+        check(
+            "shortcut: an unrelated chord is not consumed by the customs",
+            !dispatcher.handle(event(keyCode: 0x00, characters: "a", flags: [.command]))
+        )
+
+        check(
+            "shortcut: Carbon receives the same modifiers",
+            GlobalHotkeyController.carbonModifiers([.command, .shift])
+                == UInt32(cmdKey) | UInt32(shiftKey)
+        )
+
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("davinci-shortcut-store-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent(ShortcutPreferencesFile.fileName)
+        let store = ShortcutPreferencesStore(fileURL: file)
+        store.add(custom)
+        store.setGlobal(.toggleVisibility, to: global)
+        waitForShortcutsFile(file, contains: "Build")
+        let reloaded = ShortcutPreferencesStore(fileURL: file)
+        check(
+            "shortcut store: a custom shortcut and a global key persist",
+            reloaded.preferences.custom == [custom]
+                && reloaded.preferences.global[.toggleVisibility] == global
+        )
+        store.remove(custom)
+        waitForShortcutsFile(file, contains: "[[custom]]", inverted: true)
+        check(
+            "shortcut store: deleting a custom shortcut reaches the file",
+            ShortcutPreferencesFile.load(at: file).preferences.custom.isEmpty
+        )
+    }
+
+    private static func waitForShortcutsFile(
+        _ url: URL,
+        contains needle: String,
+        inverted: Bool = false
+    ) {
+        let deadline = Date().addingTimeInterval(3)
+        while Date() < deadline {
+            let text = (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+            if text.contains(needle) != inverted { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
+        }
     }
 
     private static func waitForSave(_ model: SettingsModel) {
