@@ -320,10 +320,23 @@ enum SettingsChecks {
                 && shell.contains("SidebarMaterial()")
         )
         check(
-            "settings source: the search is the native sidebar search field",
+            "settings source: the search is one native search field",
             text.contains("SettingsSearchField")
-                && shell.contains("placeholderString = \"Search Settings\"")
+                && shell.contains("placeholderString = placeholder")
+                && !shell.contains("Capsule().fill(surface.searchField)")
                 && shell.contains("keyboardShortcut(\"f\", modifiers: .command)")
+        )
+        check(
+            "settings source: the sidebar has no hover fill",
+            !shell.contains(".onHover")
+                && !shell.contains("showsHover")
+                && !shell.contains("surface.hover")
+        )
+        check(
+            "settings source: every tile reads at one optical size",
+            SettingsPane.allCases.allSatisfy { $0.tileSymbolScale > 0 }
+                && shell.contains("pane.tileSymbolScale")
+                && shell.contains("tileStrokeAlpha")
         )
         check(
             "settings source: Back and Forward sit in the navigation toolbar",
@@ -1604,7 +1617,7 @@ enum SettingsChecks {
             DesignTokens.Settings.rowInsetVertical == 7
                 && DesignTokens.Settings.systemRowInsetVertical == 10
                 && DesignTokens.Settings.cardRowInset == 10
-                && DesignTokens.Settings.filterFieldHeight == 24
+                && DesignTokens.Settings.filterFieldHeight == 29
         )
         let components = source("SettingsComponents.swift")
         check(

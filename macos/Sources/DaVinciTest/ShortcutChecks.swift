@@ -1,6 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
-import DaVinciKit
+@testable import DaVinciKit
 import Foundation
 
 @MainActor
@@ -688,28 +688,40 @@ enum ShortcutChecks {
                 .contains("Spotlight") == true
         )
 
-        let id = UUID()
-        var fired: [UUID] = []
+        // The pane's recorder must receive a chord even while the app-wide
+        // dispatcher is installed, and function keys are valid on their own.
+        let recorder = ShortcutRecorder.Coordinator()
         let dispatcher = ShortcutDispatcher()
-        dispatcher.customBindings = [ShortcutBinding([.control, .option], .j): id]
-        dispatcher.customHandler = { fired.append($0) }
-        let customEvent = event(keyCode: 0x26, characters: "j", flags: [.control, .option])
-        check("shortcut: a custom chord is consumed", dispatcher.handle(customEvent))
-        check("shortcut: a custom chord runs its shortcut", fired == [id])
+        dispatcher.start()
+        var recorded: ShortcutBinding?
+        var recording = false
+        recorder.onChange = { recorded = $0 }
+        recorder.onRecordingChange = { recording = $0 }
+        recorder.actionTitle = "Split Right"
+        recorder.toggle(NSButton())
+        check("shortcut recorder: a click starts recording", recording)
+        let customEvent = event(keyCode: 0x26, characters: "j", flags: [.command, .option])
         check(
-            "shortcut: a custom repeat is consumed without firing twice",
-            dispatcher.handle(
-                event(
-                    keyCode: 0x26,
-                    characters: "j",
-                    flags: [.control, .option],
-                    isARepeat: true
-                )
-            ) && fired == [id]
+            "shortcut recorder: the dispatcher passes a chord through while recording",
+            !dispatcher.handle(customEvent)
         )
+        check("shortcut recorder: the chord is consumed", recorder.handle(customEvent))
         check(
-            "shortcut: an unrelated chord is not consumed by the customs",
-            !dispatcher.handle(event(keyCode: 0x00, characters: "a", flags: [.command]))
+            "shortcut recorder: Command-Option-J is recorded",
+            recorded == ShortcutBinding([.command, .option], .j)
+        )
+        check("shortcut recorder: recording stops after a chord", !recording)
+        dispatcher.stop()
+
+        let f5 = ShortcutBinding([], .f5)
+        check(
+            "shortcut recorder: a function key is accepted without a modifier",
+            ShortcutRecording.outcome(for: f5) == .record(f5)
+        )
+        let shiftA = ShortcutBinding([.shift], .a)
+        check(
+            "shortcut recorder: shift alone with a letter stays rejected",
+            ShortcutRecording.outcome(for: shiftA) == .reject
         )
 
         check(

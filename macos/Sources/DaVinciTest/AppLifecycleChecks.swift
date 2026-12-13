@@ -92,9 +92,9 @@ enum AppLifecycleChecks {
                 && window.styleMask.contains(.fullSizeContentView)
         )
         check(
-            "app lifecycle: Settings dims minimise and zoom",
-            !window.styleMask.contains(.miniaturizable)
-                && !window.styleMask.contains(.resizable)
+            "app lifecycle: Settings can minimise and resize, not full screen",
+            window.styleMask.contains(.miniaturizable)
+                && window.styleMask.contains(.resizable)
         )
         check(
             "app lifecycle: Settings uses the unified toolbar",

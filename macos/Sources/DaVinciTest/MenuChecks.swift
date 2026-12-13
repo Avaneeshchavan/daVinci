@@ -358,6 +358,20 @@ enum MenuChecks {
                 "menu: macOS 26 custom items carry their symbol",
                 custom.allSatisfy { shortcut(named: $0, in: menu)?.image != nil }
             )
+            let settings = menu.items.first?.submenu?.items
+                .first { $0.title == "Settings\u{2026}" }
+            check(
+                "menu: Settings shows the gear on macOS 26 and later",
+                settings?.image != nil
+            )
+            #if compiler(>=6.4)
+            if #available(macOS 27.0, *) {
+                check(
+                    "menu: Settings asks AppKit to keep its image visible",
+                    settings?.preferredImageVisibility == .visible
+                )
+            }
+            #endif
         }
         #endif
     }
