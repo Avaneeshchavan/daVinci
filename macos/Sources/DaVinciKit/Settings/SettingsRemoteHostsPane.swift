@@ -467,7 +467,7 @@ private struct RemoteHostDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         guard let dragging, dragging != target else { return false }
-        let after = info.location.y > DesignTokens.SettingsRemoteHosts.rowHeight / 2
+        let after = info.location.y > DesignTokens.Height.settingsRow / 2
         move(dragging, after)
         return true
     }
