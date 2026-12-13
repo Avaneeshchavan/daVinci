@@ -45,8 +45,11 @@ an older file without them still loads:
 | Key | Values | Default | Effect |
 |---|---|---|---|
 | `pane.dimInactive` | `true` / `false` | `true` | dim unfocused panes while two or more are visible |
+| `pane.dimAmount` | `0`–`0.6` | `0.2` | how far an unfocused pane recedes |
 | `pane.material` | `"glass"` / `"paper"` | `"glass"` | draw pane paper over the window material, or opaque |
 | `pane.headerControls` | `"focused"` / `"always"` | `"focused"` | show pane controls on the focused pane and hover, or always |
+| `pane.spacing` | `"comfortable"` / `"compact"` | `"comfortable"` | the one gap around and between pane cards |
+| `window.tintWithTheme` | `true` / `false` | `true` | tint the chrome with the terminal palette background, or use neutral system tones |
 | `pane.translucent` | `true` / `false` | `false` | the pre-v2 spelling; read as `pane.material` (true is glass) |
 | `terminal.cursor.color` | `"text"` / `"accent"` | `"text"` | fill the cursor with the text colour or the accent |
 | `terminal.cursor.blink` | `"off"` / `"slow"` / `"normal"` / `"fast"`, or the old `true` / `false` | `"normal"` | blink speed, unless a program changes it; true is normal, false is off |

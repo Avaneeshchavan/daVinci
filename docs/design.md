@@ -254,6 +254,7 @@ logic switches off.
 | Token | Value | Use |
 |---|---|---|
 | `Space.paneGap` | 6 | the one gap from a window edge to a card and between two cards |
+| `Space.paneGapCompact` | 2 | `pane.spacing = compact`: the same one gap at the smallest step |
 | `Space.paneInset` | `paneGap` | the same value, for callers that name the window edge |
 | `Space.panePadding` | 12 | header and grid padding at the sides and bottom; the header mark aligns with column 0 |
 | `Space.paneContentGap` | 2 | header to terminal grid |
@@ -354,7 +355,47 @@ grouped look from the light palette background with `lightContentBlacken`
 `lightControlBlacken` (0.080). In dark this lands the content at `#0f0f0f`,
 the sidebar at `#131313` and the card at `#161616`, the sampled native tones.
 The card's native grouped fill composites over the derived base; the sampled
-result stays within three levels of the card tone.
+result stays within three levels of the card tone. With
+`window.tintWithTheme = false` the surface resolves to the neutral system
+grouped tones (`windowBackgroundColor`, `controlBackgroundColor`) and the
+sidebar keeps its material with no tint, so the chrome follows macOS without
+the terminal palette.
+
+### Interface tiles
+
+The Interface page's appearance tiles are drawn in SwiftUI from
+`DesignTokens.SettingsInterface`; they are never an image asset. The 112 × 84
+tile, its 12 pt radius and the 3 pt selected ring come from the kit. Each tile
+carries the same soft diagonal wallpaper in the system blue family. The colour
+scheme tiles centre a 40 × 30 mini window with a 4 pt radius, a 7 pt title
+strip, three 2.4 pt traffic-light dots and two 6 pt content blocks; Auto splits
+one window corner to corner into the light and dark schemes. The pane style
+tiles centre a 30 pt disc: Paper is the near-black solid, Glass a translucent
+disc with a 1.5 pt highlight edge. A 1 pt divider in `separatorColor` separates
+the two groups. The tokens:
+
+| Token | Value | Use |
+|---|---|---|
+| `SettingsInterface.miniWindowWidth` × `miniWindowHeight` | 40 × 30 | mini window in the scheme tiles |
+| `SettingsInterface.miniWindowRadius` | 4 | mini window continuous corner |
+| `SettingsInterface.miniTitleStrip` | 7 | title strip under the dots |
+| `SettingsInterface.miniInset` | 4 | strip and block inset |
+| `SettingsInterface.miniBlockGap` / `miniBlockHeight` | 2.5 / 6 | the two content blocks |
+| `SettingsInterface.miniDot` / `miniDotGap` | 2.4 / 1.6 | traffic-light dots |
+| `SettingsInterface.wallpaperTop` / `Bottom` | system blue / system indigo | the diagonal wallpaper |
+| `SettingsInterface.wallpaperRay` | white at 0.14 | the wallpaper's light rays |
+| `SettingsInterface.miniLight` / `miniDark` | white / white 0.16 | the scheme's window fill |
+| `SettingsInterface.miniLightStrip` / `miniDarkStrip` | white 0.88 / 0.24 | title strips |
+| `SettingsInterface.miniBlockLight` / `miniBlockDark` | white 0.72 / 0.34 | content blocks |
+| `SettingsInterface.miniEdge` | black at 0.28 | mini window hairline |
+| `SettingsInterface.discSize` | 30 | Paper and Glass disc |
+| `SettingsInterface.paperDisc` | white 0.13 | the opaque material |
+| `SettingsInterface.glassDisc` / `glassEdge` | white 0.10 / 0.55 | the translucent material and its edge |
+| `SettingsInterface.glassEdgeWidth` | 1.5 | glass disc highlight |
+| `SettingsInterface.dimSliderWidth` | 220 | Dim amount slider |
+
+The tile art's colours are decorative: they picture a scheme and a material, so
+they stay fixed in both appearances, like the near-black sidebar tile.
 
 ### Settings — Remote Hosts
 
@@ -1259,12 +1300,23 @@ or the empty pane paper while the first frame arrives.
     adds an Open Login Items Settings… button. There is no App Icon section and
     no client label because the app has no such setting. No update channel:
     this build has one signed feed and no beta feed.
-  - Interface: Dim inactive panes, Pane material (Glass/Paper; Reduce
-    Transparency forces Paper and disables the control with a footnote),
-    Pane header controls, and Restore window size and position.
-  - Themes: one Appearance control (System, Light, Dark) with a preview of the
-    effective palette. Appearance is not duplicated in Interface, the View
+  - Interface: one Appearance card with two tile groups, Color scheme (Auto,
+    Light, Dark) and Pane style (Paper, Glass), separated by the measured
+    divider; Color scheme writes `appearance` and Pane style writes
+    `pane.material`. Reduce Transparency forces Paper and disables the pane
+    style group with a footnote. The card also carries Tint with theme
+    (`window.tintWithTheme`): on, the chrome derives from the terminal palette;
+    off, the neutral system grouped tones and the untinted sidebar material.
+    Under it, the Panes card has Pane spacing (Comfortable, Compact;
+    `pane.spacing`, one gap value), Pane header controls (`pane.headerControls`)
+    and Dim inactive panes (`pane.dimInactive`), then a Customize panes
+    sub-page with the Dim amount slider (`pane.dimAmount`, 0 through 0.6).
+    The Window card has Restore window size and position
+    (`window.restoreFrames`). Appearance is not duplicated in Themes, the View
     menu or anywhere else.
+  - Themes: a preview of the effective palette and the two palettes daVinci
+    ships. The colour scheme itself is the Appearance card's Color scheme
+    group on Interface.
   - Terminal: a Typography card with the family name in its own face and a
     Choose… capsule that opens the fixed-pitch font panel; one row of four
     columns (Font style pop-up, Font size stepper, read-only Weight, Line

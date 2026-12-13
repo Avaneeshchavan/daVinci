@@ -712,6 +712,34 @@ This gives up the system sidebar divider and the stock list selection in
 exchange for the measured sidebar and one derived palette. Revisit if AppKit
 exposes a way to style the split divider or if the grouped form gains a card
 background that follows an environment tone.
+## D51 — Interface carries the appearance tiles and live pane options
+
+**Accepted.** The owner asked for the Interface page of the native Settings
+layout: one Appearance card with the colour scheme and the pane style shown as
+picture tiles, then the real pane and window options. Appearance moves from
+Themes to Interface and is shown exactly once; Themes keeps only the effective
+palette and the two shipped palettes.
+
+- **Tiles.** The two groups use the shell's `SettingsTilePicker` at 112 × 84 pt
+  with one `SettingsInterface` divider between them. Their art is SwiftUI drawn
+  from `DesignTokens.SettingsInterface`, never an image asset: one blue
+  wallpaper, a 40 × 30 mini window in the light, dark or split scheme, and a
+  Paper or Glass disc. Reduce Transparency keeps the pane style group visible
+  but disabled and names Paper in the footnote.
+- **Real keys.** Color scheme writes `appearance`; Pane style writes
+  `pane.material`; Tint with theme adds `window.tintWithTheme` (default true,
+  neutral system surfaces when off); Pane spacing adds `pane.spacing`
+  (`comfortable` is `Space.paneGap`, `compact` is `Space.paneGapCompact`, and
+  inset, gap and divider stay one value); Dim amount adds `pane.dimAmount`
+  (0 through 0.6, default `Focus.inactiveDim`) behind the Customize panes
+  sub-page. Restore window size and position keeps `window.restoreFrames`.
+- **Live.** The Settings surface resolves with the tint flag, the workspace
+  takes the gap and veil alpha from `AppConfig` on every config change, and a
+  drag of the slider saves once on release.
+- **Not built.** There is no sessions sidebar in the main window, so a Sidebar
+  position or Show sidebar control would be fake; neither is added. Full
+  screen is AppKit's native mode, so no switch is added.
+
 ## D53 — Terminal settings drive the renderer, not a preview
 
 **Accepted.** The Terminal page gained line height, font style, cursor shape,

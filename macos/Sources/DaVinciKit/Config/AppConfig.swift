@@ -59,6 +59,21 @@ public enum SSHAgentChoice: String, CaseIterable, Sendable {
     }
 }
 
+/// How wide the one gap around and between pane cards is. `comfortable` is the
+/// shipped token; `compact` keeps the same single-gap rule at a smaller step.
+public enum PaneSpacing: String, CaseIterable, Sendable {
+    case comfortable
+    case compact
+
+    /// The one gap the card edges and dividers share.
+    public var gap: CGFloat {
+        switch self {
+        case .comfortable: DesignTokens.Space.paneGap
+        case .compact: DesignTokens.Space.paneGapCompact
+        }
+    }
+}
+
 /// The app-owned preferences in `config.toml`. Every property is optional on
 /// disk; `default` is what an absent file means.
 public struct AppConfig: Equatable, Sendable {
@@ -76,8 +91,14 @@ public struct AppConfig: Equatable, Sendable {
     public var showWindowOnLaunch: Bool
     public var copyOnSelect: Bool
     public var paneDimInactive: Bool
+    /// How far an inactive pane recedes, from 0 through 0.6.
+    public var paneDimAmount: Double
     public var paneMaterial: PaneMaterial
     public var paneHeaderControls: PaneHeaderControls
+    public var paneSpacing: PaneSpacing
+    /// Tint the chrome with the active terminal theme's background. Off uses
+    /// the neutral system surfaces instead.
+    public var tintWithTheme: Bool
     public var cursorColor: CursorColorMode
     public var cursorStyle: TerminalCursorStyle
     public var cursorBlinkSpeed: TerminalCursorBlinkSpeed
@@ -104,6 +125,10 @@ public struct AppConfig: Equatable, Sendable {
     /// `paneMaterial`.
     public var paneTranslucent: Bool { paneMaterial == .glass }
 
+    /// The accepted `pane.dimAmount` range: no veil through a strong one, kept
+    /// below half so inactive text never loses its contrast.
+    public static let paneDimAmountRange: ClosedRange<Double> = 0...0.6
+
     public static let `default` = AppConfig(
         appearance: .system,
         restoreWindowFrames: true,
@@ -116,8 +141,11 @@ public struct AppConfig: Equatable, Sendable {
         showWindowOnLaunch: true,
         copyOnSelect: false,
         paneDimInactive: true,
+        paneDimAmount: Double(DesignTokens.Focus.inactiveDim),
         paneMaterial: .glass,
         paneHeaderControls: .focused,
+        paneSpacing: .comfortable,
+        tintWithTheme: true,
         cursorColor: .text,
         cursorStyle: .block,
         cursorBlinkSpeed: .normal,
@@ -144,8 +172,11 @@ public struct AppConfig: Equatable, Sendable {
         showWindowOnLaunch: Bool = true,
         copyOnSelect: Bool = false,
         paneDimInactive: Bool = true,
+        paneDimAmount: Double = Double(DesignTokens.Focus.inactiveDim),
         paneMaterial: PaneMaterial = .glass,
         paneHeaderControls: PaneHeaderControls = .focused,
+        paneSpacing: PaneSpacing = .comfortable,
+        tintWithTheme: Bool = true,
         cursorColor: CursorColorMode = .text,
         cursorStyle: TerminalCursorStyle = .block,
         cursorBlinkSpeed: TerminalCursorBlinkSpeed = .normal,
@@ -170,8 +201,11 @@ public struct AppConfig: Equatable, Sendable {
         self.showWindowOnLaunch = showWindowOnLaunch
         self.copyOnSelect = copyOnSelect
         self.paneDimInactive = paneDimInactive
+        self.paneDimAmount = paneDimAmount
         self.paneMaterial = paneMaterial
         self.paneHeaderControls = paneHeaderControls
+        self.paneSpacing = paneSpacing
+        self.tintWithTheme = tintWithTheme
         self.cursorColor = cursorColor
         self.cursorStyle = cursorStyle
         self.cursorBlinkSpeed = cursorBlinkSpeed

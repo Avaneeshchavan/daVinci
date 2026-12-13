@@ -82,6 +82,17 @@ public enum ConfigLoader {
     # ("focused", default) or on every pane ("always").
     # pane.headerControls = "focused"
 
+    # Space between pane cards: "comfortable" (default) or "compact".
+    # pane.spacing = "comfortable"
+
+    # How far an inactive pane recedes, from 0 through 0.6 (default 0.2).
+    # Zero keeps the unfocused pane at full brightness.
+    # pane.dimAmount = 0.2
+
+    # Tint the window and Settings chrome with the active terminal theme's
+    # background (default true). False uses the neutral system surfaces.
+    # window.tintWithTheme = true
+
     # Terminal cursor colour: "text" uses the terminal text colour (default);
     # "accent" uses the system accent colour.
     # terminal.cursor.color = "text"
@@ -377,6 +388,30 @@ public enum ConfigLoader {
 
             case "pane.dimInactive":
                 config.paneDimInactive = try boolean(value, key: key, line: lineNumber)
+
+            case "pane.dimAmount":
+                guard let amount = Double(value), amount.isFinite,
+                      AppConfig.paneDimAmountRange.contains(amount)
+                else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "pane.dimAmount must be a number from 0 through 0.6"
+                    )
+                }
+                config.paneDimAmount = amount
+
+            case "pane.spacing":
+                let name = try string(value, key: key, line: lineNumber)
+                guard let spacing = PaneSpacing(rawValue: name) else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "pane.spacing must be \"comfortable\" or \"compact\""
+                    )
+                }
+                config.paneSpacing = spacing
+
+            case "window.tintWithTheme":
+                config.tintWithTheme = try boolean(value, key: key, line: lineNumber)
 
             case "pane.material":
                 let name = try string(value, key: key, line: lineNumber)

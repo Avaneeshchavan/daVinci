@@ -214,6 +214,8 @@ public enum DesignTokens {
         /// The one gap between a pane card and the window edge, and between
         /// two cards. Every side of every card and the split divider use it.
         public static let paneGap: CGFloat = s
+        /// `pane.spacing = compact`: the same single gap at the smallest step.
+        public static let paneGapCompact: CGFloat = xxs
         /// Inset from the window edge to the first pane card. It is the same
         /// token as `paneGap`, so the four window edges and the dividers keep
         /// one rhythm.
@@ -442,6 +444,45 @@ public enum DesignTokens {
         public static var badgeFont: NSFont {
             NSFont.systemFont(ofSize: badge, weight: .semibold)
         }
+    }
+
+    // MARK: Interface
+
+    /// The Interface page's appearance tiles and the pane sub-page. The art is
+    /// drawn in SwiftUI from these values; the mini window is centred on the
+    /// 112 x 84 pt tile the kit already draws.
+    public enum SettingsInterface {
+        public static let miniWindowWidth: CGFloat = 40
+        public static let miniWindowHeight: CGFloat = 30
+        public static let miniWindowRadius: CGFloat = 4
+        public static let miniTitleStrip: CGFloat = 7
+        public static let miniInset: CGFloat = 4
+        public static let miniBlockGap: CGFloat = 2.5
+        public static let miniBlockHeight: CGFloat = 6
+        public static let miniBlockRadius: CGFloat = 1
+        public static let miniDot: CGFloat = 2.4
+        public static let miniDotGap: CGFloat = 1.6
+        /// The wallpaper's blue family: a soft diagonal behind every tile, as
+        /// the native appearance picker draws one picture per choice.
+        public static var wallpaperTop: NSColor { .systemBlue }
+        public static var wallpaperBottom: NSColor { .systemIndigo }
+        public static var wallpaperRay: NSColor { .white.withAlphaComponent(0.14) }
+        public static var miniLight: NSColor { .white }
+        public static var miniLightStrip: NSColor { NSColor(white: 0.88, alpha: 1) }
+        public static var miniDark: NSColor { NSColor(white: 0.16, alpha: 1) }
+        public static var miniDarkStrip: NSColor { NSColor(white: 0.24, alpha: 1) }
+        public static var miniBlockLight: NSColor { NSColor(white: 0.72, alpha: 1) }
+        public static var miniBlockDark: NSColor { NSColor(white: 0.34, alpha: 1) }
+        public static var miniEdge: NSColor { .black.withAlphaComponent(0.28) }
+        /// The Paper and Glass discs at the centre of their tiles.
+        public static let discSize: CGFloat = 30
+        public static var paperDisc: NSColor { NSColor(white: 0.13, alpha: 1) }
+        public static var glassDisc: NSColor { .white.withAlphaComponent(0.10) }
+        public static var glassEdge: NSColor { .white.withAlphaComponent(0.55) }
+        public static let glassEdgeWidth: CGFloat = 1.5
+        /// The dim-amount slider's fixed width, so its value label never moves.
+        public static let dimSliderWidth: CGFloat = 220
+    }
     }
 
     // MARK: About
@@ -710,8 +751,11 @@ public enum DesignTokens {
             }
 
             /// A resolved tone. Selection and hover are overlays and carry
-            /// their own alpha.
-            public static func resolve(_ tone: Tone, dark: Bool) -> NSColor {
+            /// their own alpha. `tinted` false follows `window.tintWithTheme =
+            /// false`: the neutral system grouped surfaces replace the
+            /// palette-derived tones.
+            public static func resolve(_ tone: Tone, dark: Bool, tinted: Bool = true) -> NSColor {
+                guard tinted else { return neutral(tone) }
                 let base = contentBase(dark: dark)
                 let increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
                 switch tone {
@@ -743,6 +787,20 @@ public enum DesignTokens {
                 case .hover:
                     return (dark ? NSColor.white : NSColor.black)
                         .withAlphaComponent(dark ? hoverAlphaDark : hoverAlphaLight)
+                }
+            }
+
+            /// The system grouped look, used when theme tinting is off.
+            private static func neutral(_ tone: Tone) -> NSColor {
+                switch tone {
+                case .content: .windowBackgroundColor
+                case .sidebar: .underPageBackgroundColor
+                case .card: .controlBackgroundColor
+                case .selection: .unemphasizedSelectedContentBackgroundColor
+                case .hover: .quaternarySystemFill
+                case .searchField: .controlBackgroundColor
+                case .field: .textBackgroundColor
+                case .control: .controlBackgroundColor
                 }
             }
 
