@@ -1171,3 +1171,46 @@ Every future control reuses these tokens rather than adding a size.
   into the row. The frame now wraps the whole field container; the modifier
   glyphs stay leading-aligned and truncate, and the clear button stays inside
   the trailing edge.
+
+## D65 — Vouch-gated pull requests, actionable issues and Discussions for ideas
+
+**Accepted.** daVinci now accepts pull requests only from vouched accounts.
+Generated code made plausible-looking but low-effort pull requests cheap to
+produce, and one maintainer cannot review every one of them. Trust is earned
+first: a newcomer opens a Vouch request issue, and a maintainer adds the handle
+to `.github/VOUCHED.td` when they agree. The file keeps the plain-text vouch
+format so the list stays compatible with the vouch tool (MIT). A handle is one
+GitHub login per line, optionally prefixed `github:`, with a leading `-` for a
+denounced account and a free-text note after the first space. The bot reads the
+list from `main`; maintainers change it by pull request. Repository owners,
+members, collaborators and bot accounts are allowed without being listed.
+Denounced accounts still may not open issues or pull requests, and the list is
+public so other projects can reuse it.
+
+`scripts/vouch` applies the list. The workflow runs it on a 15-minute schedule
+and on `workflow_dispatch`, and checks new issues on the `issues` event. It
+cannot run on `pull_request_target`: GitHub blocks that event by default in
+public repositories since 2026-12-02 and every run here ends in
+`startup_failure` (#392). A plain `pull_request` run from a fork gets a
+read-only token, so it cannot close the pull request. A schedule runs from
+`main` with a normal token, never checks out pull request code, and only acts
+on numeric IDs and logins read back from the API. The workflow uses the pinned
+first-party checkout action and the repository token with `contents: read`,
+`issues: write` and `pull-requests: write`; it uses no third-party action and no
+other secret. The policy starts at 2026-12-14T00:00:00Z. Pull requests opened
+before that time are skipped and never touched. Vouching is a one-line pull
+request to `.github/VOUCHED.td`, so it follows the same review and `check` gate
+as any other change. A comment command such as a maintainer typing `!vouch`
+would need a GitHub App token and a ruleset bypass, because `main` requires a
+pull request and a passing `check`. That design is deliberately not built.
+
+The issue tracker now holds only work that is understood and ready to start.
+Bug reports qualify when the template is complete; things to discuss live in
+Discussions. Ideas go to the Ideas category and are turned into issues once
+agreed, and questions go to Q&A because an issue is not a support channel.
+`blank_issues_enabled` stays false, the issue chooser links to both categories,
+and the feature-request template is removed so the tracker has one path to a
+planned change. The code of conduct file is removed as well: a project with one
+maintainer had a process it could not run. `CONTRIBUTING.md` now carries the
+conduct that matters in practice, and the review section keeps only the
+security-reporting pointer.
