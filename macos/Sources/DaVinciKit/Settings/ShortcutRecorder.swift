@@ -10,6 +10,7 @@ struct ShortcutRecorder: NSViewRepresentable {
     let title: String
     let binding: ShortcutBinding?
     let onChange: (ShortcutBinding?) -> Void
+    var onRecordingChange: ((Bool) -> Void)? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -17,7 +18,8 @@ struct ShortcutRecorder: NSViewRepresentable {
         let button = NSButton(title: "", target: context.coordinator, action: #selector(Coordinator.toggle(_:)))
         button.isBordered = false
         button.setButtonType(.pushOnPushOff)
-        button.font = DesignTokens.Font.body
+        button.font = DesignTokens.SettingsShortcuts.recorderFont
+        button.alignment = .center
         button.setContentHuggingPriority(.required, for: .horizontal)
         context.coordinator.button = button
         return button
@@ -27,6 +29,7 @@ struct ShortcutRecorder: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.binding = binding
         coordinator.onChange = onChange
+        coordinator.onRecordingChange = onRecordingChange
         coordinator.actionTitle = title
         coordinator.refresh()
     }
@@ -40,6 +43,7 @@ struct ShortcutRecorder: NSViewRepresentable {
         weak var button: NSButton?
         var binding: ShortcutBinding?
         var onChange: (ShortcutBinding?) -> Void = { _ in }
+        var onRecordingChange: ((Bool) -> Void)?
         var actionTitle = ""
         private var monitor: Any?
         private var resignObserver: NSObjectProtocol?
@@ -53,13 +57,13 @@ struct ShortcutRecorder: NSViewRepresentable {
         func refresh() {
             guard let button else { return }
             let text = ShortcutRecorderDisplay.title(for: binding, isRecording: isRecording)
-            let color = binding == nil && !isRecording
-                ? NSColor.secondaryLabelColor
+            let color = binding == nil || isRecording
+                ? NSColor.tertiaryLabelColor
                 : NSColor.labelColor
             button.attributedTitle = NSAttributedString(
                 string: text,
                 attributes: [
-                    .font: DesignTokens.Font.body,
+                    .font: DesignTokens.SettingsShortcuts.recorderFont,
                     .foregroundColor: color,
                 ]
             )
@@ -86,14 +90,17 @@ struct ShortcutRecorder: NSViewRepresentable {
                 }
             }
             refresh()
+            onRecordingChange?(true)
         }
 
         func stop() {
+            let wasRecording = isRecording
             if let monitor { NSEvent.removeMonitor(monitor) }
             monitor = nil
             if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
             resignObserver = nil
             refresh()
+            if wasRecording { onRecordingChange?(false) }
         }
 
         /// True when the event was consumed.
@@ -120,8 +127,8 @@ struct ShortcutRecorder: NSViewRepresentable {
 /// without events.
 public enum ShortcutRecorderDisplay {
     public static func title(for binding: ShortcutBinding?, isRecording: Bool) -> String {
-        if isRecording { return "Type Shortcut\u{2026}" }
-        return binding?.display ?? "None"
+        if isRecording { return "Type shortcut\u{2026}" }
+        return binding?.display ?? "Record Shortcut"
     }
 }
 

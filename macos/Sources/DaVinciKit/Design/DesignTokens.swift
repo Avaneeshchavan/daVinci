@@ -394,6 +394,30 @@ public enum DesignTokens {
         public static let findBarControl: CGFloat = 11
     }
 
+    // MARK: Shortcuts
+
+    /// The Shortcuts page's recorder and sheet. The recorder is the one
+    /// measured control on the page: the target's grouped form draws it 160 x
+    /// 24 points at a 6 point radius. The key glyphs are a fixed 13 point
+    /// medium, so the chord reads as one block and lines up with the native
+    /// 13 point row title.
+    public enum SettingsShortcuts {
+        public static let recorderWidth: CGFloat = 160
+        public static let recorderHeight: CGFloat = 24
+        /// A bound chord on the grouped card.
+        public static var recorderFill: NSColor { .quaternarySystemFill }
+        /// An unbound row stays one step quieter than a bound one.
+        public static var recorderUnboundFill: NSColor { .tertiarySystemFill }
+        /// The accent ring while a chord is being recorded.
+        public static let recorderRing: CGFloat = 1.5
+        public static var recorderFont: NSFont {
+            NSFont.systemFont(ofSize: 13, weight: .medium)
+        }
+        /// The custom shortcut sheet's fixed width and label column.
+        public static let sheetWidth: CGFloat = 440
+        public static let sheetLabelWidth: CGFloat = 72
+    }
+
     // MARK: About
 
     /// The About window's fixed metrics, measured from the standard macOS
