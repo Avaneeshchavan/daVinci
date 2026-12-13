@@ -87,6 +87,12 @@ public struct AppConfig: Equatable, Sendable {
     public var terminalFontStyle: String
     /// A percentage adjustment to the face's own line, −20 through +100.
     public var terminalFontLineHeight: Double
+    /// The theme that paints the light appearance. A custom theme name is
+    /// resolved against the themes directory; a missing name falls back to
+    /// the shipped Daylight palette.
+    public var themeLight: String
+    /// The theme that paints the dark appearance. The fallback is Midnight.
+    public var themeDark: String
     public var historySave: Bool
     public var showWindowOnLaunch: Bool
     public var copyOnSelect: Bool
@@ -137,6 +143,8 @@ public struct AppConfig: Equatable, Sendable {
         terminalFontWeight: .regular,
         terminalFontStyle: "",
         terminalFontLineHeight: 0,
+        themeLight: BuiltInThemes.defaultLightName,
+        themeDark: BuiltInThemes.defaultDarkName,
         historySave: true,
         showWindowOnLaunch: true,
         copyOnSelect: false,
@@ -168,6 +176,8 @@ public struct AppConfig: Equatable, Sendable {
         terminalFontWeight: TerminalFontWeight = .regular,
         terminalFontStyle: String = "",
         terminalFontLineHeight: Double = 0,
+        themeLight: String = BuiltInThemes.defaultLightName,
+        themeDark: String = BuiltInThemes.defaultDarkName,
         historySave: Bool = true,
         showWindowOnLaunch: Bool = true,
         copyOnSelect: Bool = false,
@@ -197,6 +207,8 @@ public struct AppConfig: Equatable, Sendable {
         self.terminalFontWeight = terminalFontWeight
         self.terminalFontStyle = terminalFontStyle
         self.terminalFontLineHeight = terminalFontLineHeight
+        self.themeLight = themeLight
+        self.themeDark = themeDark
         self.historySave = historySave
         self.showWindowOnLaunch = showWindowOnLaunch
         self.copyOnSelect = copyOnSelect

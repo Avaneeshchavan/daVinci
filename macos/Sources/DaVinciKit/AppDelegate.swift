@@ -1,6 +1,7 @@
 import AppKit
 import CDavinci
 import Darwin
+import TerminalView
 
 @MainActor
 public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSMenuDelegate,
@@ -10,6 +11,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     private var settingsWindowController: SettingsWindowController?
     private var aboutWindowController: AboutWindowController?
     private var configStore: ConfigStore?
+    private var themeStore: ThemeStore?
     private var themeController: SystemThemeController?
     private var hideDelegate: WindowHideDelegate?
     private var windowMenuController: WindowMenuController?
@@ -866,6 +868,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             FinderPanelController.shared.shortcuts = config.shortcuts
             self?.machines?.shortcuts = config.shortcuts
             self?.settingsModel?.applyExternal(config)
+            self?.reloadThemes()
             self?.applyChromeConfig(config)
         }
         store.onError = { [weak self] error in
@@ -890,6 +893,21 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             store.config.sshAgent,
             socket: store.config.sshAgentSocket
         )
+        let themeStore = ThemeStore(directory: ThemeStore.defaultDirectory())
+        self.themeStore = themeStore
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(themeLibraryDidChange),
+            name: ThemeStore.didChange,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(themeSelectionDidChange),
+            name: TerminalThemeSelection.didChange,
+            object: nil
+        )
+        reloadThemes()
         applyShortcutPreferences(preferences.preferences)
         store.start()
     }
@@ -1016,6 +1034,31 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
             self?.deliver(text, to: session, from: previous, attempt: attempt + 1)
         }
+    }
+
+    /// Re-read the themes folder off the main thread, then install the config
+    /// names and the library together. The selection posts its own change
+    /// only when something differs, so this cannot repaint twice.
+    private func reloadThemes() {
+        guard let themeStore else { return }
+        Task { [weak self] in
+            let themes = await Task.detached { themeStore.load() }.value
+            guard let self else { return }
+            let config = self.configStore?.config ?? .default
+            TerminalThemeSelection.configure(
+                lightName: config.themeLight,
+                darkName: config.themeDark,
+                customThemes: themes
+            )
+        }
+    }
+
+    @objc private func themeLibraryDidChange() {
+        reloadThemes()
+    }
+
+    @objc private func themeSelectionDidChange() {
+        applyChromeConfig(configStore?.config ?? .default)
     }
 
     private func startLaunchAgent() {

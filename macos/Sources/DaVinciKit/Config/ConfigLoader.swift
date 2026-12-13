@@ -53,6 +53,11 @@ public enum ConfigLoader {
     # A percentage adjustment to the face's own line, from -20 through 100
     # (default 0). Positive opens each row; the program is told the new rows.
     # terminal.font.lineHeight = 0
+    # The terminal theme that paints each appearance, by the name shown in
+    # Settings > Themes. A custom theme joins the gallery of the appearance
+    # its background matches. Absent values use Daylight and Midnight.
+    # theme.light = "Daylight"
+    # theme.dark = "Midnight"
 
     # Save terminal text between runs so a pane can restore its screen and
     # scrollback (default true). Saved history can contain secrets that were
@@ -377,6 +382,12 @@ public enum ConfigLoader {
                 }
                 config.terminalFontLineHeight = percent
 
+            case "theme.light":
+                config.themeLight = try themeName(value, key: key, line: lineNumber)
+
+            case "theme.dark":
+                config.themeDark = try themeName(value, key: key, line: lineNumber)
+
             case "history.save":
                 config.historySave = try boolean(value, key: key, line: lineNumber)
 
@@ -670,6 +681,24 @@ public enum ConfigLoader {
             throw ConfigError(line: line, reason: "\(key) ends with an incomplete escape")
         }
         return result
+    }
+
+    /// A theme name is a display string, not a path. The file may name a
+    /// custom theme that is added later, so existence is checked when the
+    /// library loads, not here.
+    private static func themeName(_ value: String, key: String, line: Int) throws -> String {
+        let name = try string(value, key: key, line: line)
+        guard !name.isEmpty else {
+            throw ConfigError(line: line, reason: "\(key) must not be empty")
+        }
+        guard name.utf8.count <= 128 else {
+            throw ConfigError(line: line, reason: "\(key) is longer than 128 bytes")
+        }
+        guard !name.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F })
+        else {
+            throw ConfigError(line: line, reason: "\(key) contains a control character")
+        }
+        return name
     }
 
     private static func stripComment(_ value: String) -> String {

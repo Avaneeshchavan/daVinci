@@ -33,6 +33,8 @@ public final class SettingsModel: ObservableObject {
     @Published public var fontWeight: TerminalFontWeight
     @Published public var fontStyle: String
     @Published public var fontLineHeight: Double
+    @Published public var themeLight: String
+    @Published public var themeDark: String
     @Published public var appearance: AppearanceMode
     @Published public var restoreWindowFrames: Bool
     @Published public var historySave: Bool
@@ -97,6 +99,8 @@ public final class SettingsModel: ObservableObject {
         self.fontWeight = config.terminalFontWeight
         self.fontStyle = config.terminalFontStyle
         self.fontLineHeight = config.terminalFontLineHeight
+        self.themeLight = config.themeLight
+        self.themeDark = config.themeDark
         self.appearance = config.appearance
         self.restoreWindowFrames = config.restoreWindowFrames
         self.historySave = config.historySave
@@ -137,6 +141,8 @@ public final class SettingsModel: ObservableObject {
         if fontLineHeight == previous.terminalFontLineHeight {
             fontLineHeight = next.terminalFontLineHeight
         }
+        if themeLight == previous.themeLight { themeLight = next.themeLight }
+        if themeDark == previous.themeDark { themeDark = next.themeDark }
         if appearance == previous.appearance { appearance = next.appearance }
         if restoreWindowFrames == previous.restoreWindowFrames {
             restoreWindowFrames = next.restoreWindowFrames
@@ -266,6 +272,36 @@ public final class SettingsModel: ObservableObject {
         var updated = lastSaved
         updated.terminalFontLineHeight = percent
         save([.number("terminal.font.lineHeight", percent)], updated: updated)
+    }
+
+    public func commitThemeLight() {
+        let name = themeLight
+        guard validateThemeName(name, key: "theme.light") else { return }
+        guard name != lastSaved.themeLight else { return }
+        var updated = lastSaved
+        updated.themeLight = name
+        save([.string("theme.light", name)], updated: updated)
+    }
+
+    public func commitThemeDark() {
+        let name = themeDark
+        guard validateThemeName(name, key: "theme.dark") else { return }
+        guard name != lastSaved.themeDark else { return }
+        var updated = lastSaved
+        updated.themeDark = name
+        save([.string("theme.dark", name)], updated: updated)
+    }
+
+    private func validateThemeName(_ name: String, key: String) -> Bool {
+        guard !name.isEmpty, name.utf8.count <= 128,
+              !name.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F })
+        else {
+            saveError = "\(key) must be a theme name of at most 128 bytes"
+            themeLight = lastSaved.themeLight
+            themeDark = lastSaved.themeDark
+            return false
+        }
+        return true
     }
 
     public func commitAppearance() {
@@ -592,6 +628,8 @@ public final class SettingsModel: ObservableObject {
                     self.fontWeight = previous.terminalFontWeight
                     self.fontStyle = previous.terminalFontStyle
                     self.fontLineHeight = previous.terminalFontLineHeight
+                    self.themeLight = previous.themeLight
+                    self.themeDark = previous.themeDark
                     self.appearance = previous.appearance
                     self.restoreWindowFrames = previous.restoreWindowFrames
                     self.historySave = previous.historySave
