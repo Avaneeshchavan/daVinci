@@ -831,6 +831,7 @@ public enum DesignTokens {
                 )
             }
         }
+    }
 
     // MARK: Settings Themes
 
