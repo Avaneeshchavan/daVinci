@@ -59,6 +59,7 @@ struct WorkspaceTestsMain {
         paneFocusChecks(reporter)
         chromePixelChecks(reporter)
         paneGapChecks(reporter)
+        startupGapChecks(reporter)
         structuralMotionChecks(reporter)
 
         if reporter.failures == 0 {
@@ -2038,6 +2039,121 @@ struct WorkspaceTestsMain {
         } else {
             reporter.check("gaps odd window size: cards exist", false)
         }
+    }
+
+    /// A workspace built before its gap and window-button frame are known
+    /// must keep every card and divider on the gap in effect, and settle on
+    /// the frames a workspace gets when the values arrive first.
+    @MainActor
+    private static func startupGapChecks(_ reporter: Reporter) {
+        let saved = WorkspaceChrome.current
+        defer { WorkspaceChrome.current = saved }
+        WorkspaceChrome.current = .fallback
+
+        let a = id(1)
+        let b = id(2)
+        let c = id(3)
+        var layout = SplitLayout(pane: a)
+        _ = try! layout.split(a, direction: .right, newPane: b, splitID: id(101))
+        _ = try! layout.split(b, direction: .down, newPane: c, splitID: id(102))
+        try! layout.focus(a)
+
+        let size = NSSize(width: 1_180, height: 780)
+        let buttons = NSRect(x: 12, y: 8, width: 62, height: 14)
+
+        func makeView() -> (SplitWorkspaceView, NSWindow) {
+            let view = SplitWorkspaceView(
+                frame: NSRect(origin: .zero, size: size),
+                splitLayout: layout
+            )
+            view.isAutomaticResizeDraining = false
+            view.minimumPaneWidth = 280
+            view.minimumPaneHeight = 160
+            view.headerProvider = { _ in WorkspacePaneHeader(title: "pane") }
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: size),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.contentView = view
+            return (view, window)
+        }
+
+        func checkGaps(_ label: String, _ view: SplitWorkspaceView, want: CGFloat) {
+            guard let frames = cardFrames(view) else {
+                reporter.check("startup \(label): cards exist", false)
+                return
+            }
+            let edges = [
+                frames[a]!.minX,
+                frames[a]!.minY,
+                view.bounds.width - frames[b]!.maxX,
+                view.bounds.height - frames[c]!.maxY,
+                frames[b]!.minX - frames[a]!.maxX,
+                frames[c]!.minY - frames[b]!.maxY,
+            ]
+            reporter.check(
+                "startup \(label): every edge keeps gap \(want)",
+                edges.allSatisfy { abs($0 - want) <= 0.5 },
+                edges.map { String(format: "%.2f", $0) }.joined(separator: ", ")
+            )
+        }
+
+        let (startup, startupWindow) = makeView()
+        startup.cardStyle = .standard
+        for pane in layout.paneIDs {
+            startup.setContentView(NSView(), for: pane)
+        }
+        startup.layoutSubtreeIfNeeded()
+        checkGaps("before values", startup, want: WorkspaceChrome.current.paneGap)
+
+        startup.paneGap = 6
+        startup.windowButtonsFrame = buttons
+        startup.layoutSubtreeIfNeeded()
+        checkGaps("comfortable", startup, want: 6)
+
+        startup.paneGap = 2
+        startup.layoutSubtreeIfNeeded()
+        checkGaps("compact", startup, want: 2)
+        let settled = cardFrames(startup)
+
+        let (ready, readyWindow) = makeView()
+        ready.paneGap = 2
+        ready.windowButtonsFrame = buttons
+        ready.cardStyle = .standard
+        for pane in layout.paneIDs {
+            ready.setContentView(NSView(), for: pane)
+        }
+        ready.layoutSubtreeIfNeeded()
+        checkGaps("values first", ready, want: 2)
+        let reference = cardFrames(ready)
+        defer {
+            startupWindow.close()
+            readyWindow.close()
+        }
+
+        guard let settled, let reference else {
+            reporter.check("startup: both workspaces have cards", false)
+            return
+        }
+        let same = layout.paneIDs.allSatisfy { pane in
+            guard let one = settled[pane], let other = reference[pane] else { return false }
+            return abs(one.minX - other.minX) < 0.01
+                && abs(one.minY - other.minY) < 0.01
+                && abs(one.width - other.width) < 0.01
+                && abs(one.height - other.height) < 0.01
+        }
+        reporter.check(
+            "startup: late values settle on the ready frames",
+            same,
+            settled.keys.sorted { $0.description < $1.description }.map {
+                let one = settled[$0]!
+                let other = reference[$0]!
+                return "\($0.shortPrefix): \(Int(one.minX)),\(Int(one.minY)),\(Int(one.width)),\(Int(one.height)) vs \(Int(other.minX)),\(Int(other.minY)),\(Int(other.width)),\(Int(other.height))"
+            }.joined(separator: "; ")
+        )
     }
 
     @MainActor
