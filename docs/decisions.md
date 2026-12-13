@@ -999,3 +999,54 @@ hover of its own.
   open the daemon log and copy the socket path. The flag is observed through
   the Settings model, so a hand edit and the switch both apply without a
   relaunch, and the key still round-trips through the config writer.
+
+## D60 — Interface tiles, segmented control and notification controls match the native form
+
+**Accepted.** The last Interface, Terminal and Notifications controls follow
+the native grouped-form measurements instead of the earlier approximations.
+Every future control reuses these tokens rather than adding a size.
+
+- **Appearance tiles.** Five 100 × 70 pt tiles in 12 pt continuous corners,
+  16 pt apart in a group, with the vertical divider in an 18 pt gutter either
+  side. The group label clears the selected ring by 10 pt, the caption follows
+  the tile by 8 pt, and the divider spans the whole group. The ring is the
+  measured 3 pt of `secondaryLabelColor` set 3 pt outside the tile, so its
+  corners stay concentric. Every caption is present; the Dark caption had lost
+  its width to the tile's flexible label and now takes the tile's width. All
+  five tiles centre their art at one scale: a 42 × 32 mini window with traffic
+  lights and two panes, or a 38 pt Paper or Glass disc, over one deep
+  blue-indigo wallpaper shaded toward navy. The wallpaper and art stay
+  decorative and fixed in both appearances, like the sidebar tiles.
+- **Pane spacing.** The picker is AppKit's own `NSSegmentedControl` with the
+  automatic segment style, an icon and a title per segment, and no selected
+  bezel colour. The Settings root's graphite tint flattened the macOS 26 glass
+  into an opaque slab, so this one control keeps the system selection
+  appearance; on macOS 14 and 15 it is the standard segmented control.
+- **Menu pop-ups.** No menu picker has a fixed width. Each sizes to its
+  content after the row's spacer, so the chevron's trailing edge sits on the
+  row's trailing inset, the same x as a switch, for every value. The Cursor
+  style and Blink speed rows and every activity Sound row follow this; the
+  `cursorPickerWidth` and `soundPickerWidth` tokens are gone.
+- **Terminal typography.** Four columns with 1 pt system dividers: a bordered
+  Font style pop-up filling 180 pt, then one 80 × 24 pt bordered field each for
+  Font size, Weight and Line height. Each field holds a small secondary glyph,
+  the value and, where it steps, AppKit's mini `NSStepper` inside its trailing
+  edge; the unit sits outside in the secondary label colour. Weight is
+  read-only and steps its fill toward the card. Typing commits on Return with
+  the existing clamps. The preview keeps our own three monochrome sample lines
+  at the configured face, size and line height, on a near-black paper with a
+  1 pt `separatorColor` edge at 45% so it reads as an edge, not a frame.
+- **Customize panes.** The Dim amount row is the kit's two-line control row
+  with the slider centred on the text block, no drawn tick marks and a fixed
+  44 pt monospaced value label.
+- **Toast position.** The 112 × 64 pt control is a mini window: a continuous
+  10 pt corner, a hairline `separatorColor` edge, three muted traffic lights
+  and two rows of three 28 × 12 pt toast capsules. Unselected is
+  `tertiarySystemFill`, hover one step stronger, and the selection is the
+  solid label colour with an inverse checkmark; the change animates with the
+  standard spring and holds still under Reduce Motion. Tab focuses, the arrow
+  keys move and VoiceOver reads "Toast position, <corner>, selected".
+- **Activity glyphs.** The rows use a 24 pt continuous squircle with a vertical
+  gradient of the state's system colour (18% toward white at the top, 18%
+  toward black at the bottom) and a white 14 pt symbol: `ellipsis` on blue,
+  `exclamationmark.triangle.fill` on red and `checkmark` on green.

@@ -351,10 +351,11 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.infoSymbol` / `infoSymbolInline` | 16 / 12 | `info.circle`, body sized, and the caption size inside a subtitle |
 | `Settings.helpPopoverWidth` | 240 | help popover text width |
 | `Settings.copyButtonWidth` × `copyButtonHeight` | 36 × 24 | the bordered copy capsule |
-| `Settings.pickerTileWidth` × `pickerTileHeight` | 109 × 82 | tile picker tile |
-| `Settings.pickerTileGap` | 10 | between two tiles in one group |
-| `Settings.pickerGroupGap` | 14 | the gutter either side of the group divider |
+| `Settings.pickerTileWidth` × `pickerTileHeight` | 100 × 70 | tile picker tile |
+| `Settings.pickerTileGap` | 16 | between two tiles in one group |
+| `Settings.pickerGroupGap` | 18 | the gutter either side of the group divider |
 | `Settings.pickerCaptionGap` | 8 | tile bottom to its caption |
+| `Settings.pickerLabelGap` | 4 | group label to tile top; the 6 pt ring leaves 10 pt |
 | `Settings.pickerRingWidth` / `pickerRingGap` | 3 / 3 | selected tile ring and gap |
 | `Settings.sidebarTintAlphaDark` / `Light` | 0.85 / 0.70 | sidebar tint over the behind-window material |
 | `Settings.selectionAlphaDark` / `Light` | 0.033 / 0.055 | selected row overlay |
@@ -413,34 +414,44 @@ Every bordered button and every hover affordance in Settings is a capsule or
 a circle, set once by the root's capsule border shape. A navigation row is
 plain content; only its trailing 24 pt chevron is a button, and only that
 circle takes the pointer fill. The window's controls use `controlTint`: switch
-tracks, segmented selection, sliders and keyboard focus are graphite, not the
-accent blue. On macOS 26 and later the detail view asks for the system soft
+tracks, sliders and keyboard focus are graphite, not the accent blue. The one
+segmented control (Pane spacing) asks for the system's own selection look
+instead, because a custom tint makes the macOS 26 control paint an opaque
+slab and hide that it is a glass track; on macOS 14 and 15 it is the standard
+segmented control. Every menu pop-up sizes to its content after the row's
+spacer and sits on the row's trailing inset, so its chevron shares one x with
+the switches. On macOS 26 and later the detail view asks for the system soft
 scroll edge effect above the unified toolbar, so scrolled cards stay legible
 under the title and the Back/Forward capsule.
 
 ### Interface tiles
 
 The Interface page's appearance tiles are drawn in SwiftUI from
-`DesignTokens.SettingsInterface`; they are never an image asset. The 112 × 84
-tile, its 12 pt radius and the 3 pt selected ring come from the kit. Each tile
-carries the same soft diagonal wallpaper in the system blue family. The colour
-scheme tiles centre a 40 × 30 mini window with a 4 pt radius, a 7 pt title
-strip, three 2.4 pt traffic-light dots and two 6 pt content blocks; Auto splits
-one window corner to corner into the light and dark schemes. The pane style
-tiles centre a 30 pt disc: Paper is the near-black solid, Glass a translucent
-disc with a 1.5 pt highlight edge. A 1 pt divider in `separatorColor` separates
-the two groups. The tokens:
+`DesignTokens.SettingsInterface`; they are never an image asset. Each tile is
+100 × 70 pt with a 12 pt continuous radius, 16 pt from its neighbour, and the
+group divider sits in an 18 pt gutter either side. The group label clears the
+6 pt selected ring by 10 pt and the caption follows the tile by 8 pt. Every
+caption is present, including Dark, and is semibold only while selected. Each
+tile carries the same deep diagonal wallpaper in the system blue-indigo family,
+shaded toward navy. The colour scheme tiles centre one 42 × 32 mini window at
+the same scale in all five tiles, with a 4 pt radius, an 8 pt title strip,
+three 2.4 pt traffic-light dots and two 9 pt panes; Auto splits one window
+corner to corner into the light and dark schemes. The pane style tiles centre a
+38 pt disc: Paper is the near-black solid, Glass a translucent disc with a
+1.5 pt highlight edge. A 1 pt divider in `separatorColor` separates the two
+groups and spans the group. The tokens:
 
 | Token | Value | Use |
 |---|---|---|
-| `SettingsInterface.miniWindowWidth` × `miniWindowHeight` | 40 × 30 | mini window in the scheme tiles |
+| `SettingsInterface.miniWindowWidth` × `miniWindowHeight` | 42 × 32 | mini window in the scheme tiles |
 | `SettingsInterface.miniWindowRadius` | 4 | mini window continuous corner |
-| `SettingsInterface.miniTitleStrip` | 7 | title strip under the dots |
+| `SettingsInterface.miniTitleStrip` | 8 | title strip under the dots |
 | `SettingsInterface.miniInset` | 4 | strip and block inset |
-| `SettingsInterface.miniBlockGap` / `miniBlockHeight` | 2.5 / 6 | the two content blocks |
+| `SettingsInterface.miniBlockGap` / `miniBlockHeight` | 3 / 9 | the two content panes |
 | `SettingsInterface.miniDot` / `miniDotGap` | 2.4 / 1.6 | traffic-light dots |
 | `SettingsInterface.wallpaperTop` / `Bottom` | system blue / system indigo | the diagonal wallpaper |
 | `SettingsInterface.wallpaperRay` | white at 0.14 | the wallpaper's light rays |
+| `SettingsInterface.wallpaperShade` | 0.30 | deepens the system pair toward navy |
 | `SettingsInterface.miniLight` / `miniDark` | white / white 0.16 | the scheme's window fill |
 | `SettingsInterface.miniLightStrip` / `miniDarkStrip` | white 0.88 / 0.24 | title strips |
 | `SettingsInterface.miniBlockLight` / `miniBlockDark` | white 0.72 / 0.34 | content blocks |
@@ -450,6 +461,7 @@ the two groups. The tokens:
 | `SettingsInterface.glassDisc` / `glassEdge` | white 0.10 / 0.55 | the translucent material and its edge |
 | `SettingsInterface.glassEdgeWidth` | 1.5 | glass disc highlight |
 | `SettingsInterface.dimSliderWidth` | 220 | Dim amount slider |
+| `SettingsInterface.dimValueWidth` | 44 | the slider's fixed trailing value label |
 
 The tile art's colours are decorative: they picture a scheme and a material, so
 they stay fixed in both appearances, like the near-black sidebar tile.
@@ -479,23 +491,32 @@ connecting `systemOrange`, failed `systemRed`, and idle draws no dot.
 ### Settings — Terminal
 
 The four typography columns are the macOS System Settings grouped-form
-convention: a 13 pt secondary label above a native control, with the system
-divider between columns. The widths are measured from the 2× target at the
-default window size.
+convention: a 13 pt secondary label above a native control, one shared centre
+line and the system divider between columns. Font style is the native bordered
+pop-up button filling its column. Font size, Weight and Line height are one
+80 pt bordered field each: a small secondary glyph, the value and, where it
+steps, a mini stepper inside the field's trailing edge; the unit sits outside
+in the secondary label colour. Weight is read-only and steps its fill toward
+the card. The widths are measured from the 2× target at the default window
+size.
 
 | Token | Value | Use |
 |---|---|---|
-| `SettingsTerminal.columnGap` | 8 | between a column and its divider |
-| `SettingsTerminal.columnLabelGap` | 6 | a column label to its control |
-| `SettingsTerminal.styleWidth` | 178 | the Font style pop-up's column |
-| `SettingsTerminal.sizeWidth` | 96 | the Font size stepper's column |
-| `SettingsTerminal.weightWidth` | 86 | the read-only Weight field's column |
-| `SettingsTerminal.lineHeightWidth` | 130 | the Line height stepper's column |
-| `SettingsTerminal.controlHeight` | 24 | every column control's shared baseline slot |
-| `SettingsTerminal.valueFieldWidth` | 42 | the stepper text field, before its unit |
-| `SettingsTerminal.cursorPickerWidth` | 140 | the Cursor style and Blink speed pop-ups |
+| `SettingsTerminal.columnGap` | 12 | between a column and its divider |
+| `SettingsTerminal.columnLabelGap` | 8 | a column label to its control |
+| `SettingsTerminal.styleWidth` | 180 | the bordered Font style pop-up's column |
+| `SettingsTerminal.sizeWidth` | 100 | the Font size field and its unit |
+| `SettingsTerminal.weightWidth` | 88 | the read-only Weight field's column |
+| `SettingsTerminal.lineHeightWidth` | 128 | the Line height field and its unit |
+| `SettingsTerminal.controlHeight` | 24 | every column control's shared centre line |
+| `SettingsTerminal.valueFieldWidth` | 80 | one bordered value field, stepper included |
+| `SettingsTerminal.fieldTextWidth` | 24 | the editable value inside the field |
+| `SettingsTerminal.fieldGlyph` | 11 | the field's leading glyph |
+| `SettingsTerminal.fieldBorderWidth` | 1 | the field's `separatorColor` edge |
+| `SettingsTerminal.disabledFieldOpacity` | 0.7 | the read-only Weight field's fill |
 | `SettingsTerminal.previewRadius` | 10 | the preview paper's grouped-card radius |
-| `SettingsTerminal.previewBorder` | 1 | the preview's `separatorColor` hairline |
+| `SettingsTerminal.previewBorder` | 1 | the preview's edge |
+| `SettingsTerminal.previewBorderAlpha` | 0.45 | the quiet edge, `separatorColor` at 45% |
 | `SettingsTerminal.previewInset` | 10 | the preview's inset inside the card |
 | `SettingsTerminal.previewPadding` | 10 | text inset inside the preview paper |
 | `SettingsTerminal.previewDarkStep` | 0.012 | the dark preview paper's step below the content base, 3 levels at the measured card tone |
@@ -503,6 +524,10 @@ default window size.
 | `SettingsTerminal.cursorBarWidth` | 2 | the bar cursor in the preview |
 | `SettingsTerminal.cursorUnderlineHeight` | 2 | the underline cursor in the preview |
 | `SettingsTerminal.cursorPreviewPadding` | 12 | the cursor preview's inner inset |
+
+The preview sample is our own three lines in one monochrome palette tone: a
+prompt with a path and a branch, a build warning, and a bold "Build complete"
+with an italic duration. No ANSI colour is used in chrome.
 
 ### Pane header
 
@@ -581,21 +606,30 @@ AppKit draws its bezel, hover and pressed state.
 ### Settings — Notifications
 
 The page's one custom control is measured from the target at 2×; its fills are
-the system fill tones and the derived Settings surfaces. The state circles use
-the same 24 pt size as a native status glyph.
+the system fill tones and the derived Settings surfaces. It is a mini window:
+three muted traffic lights and two rows of three toast-shaped capsules, with
+the selected capsule in the solid label colour and an inverse checkmark. The
+state rows use the native Settings list squircle: a 24 pt continuous tile with
+a vertical system-colour gradient and a white SF Symbol.
 
 | Token | Value | Use |
 |---|---|---|
-| `SettingsNotifications.positionWidth` × `positionHeight` | 112 × 64 | the toast-position mini screen |
-| `SettingsNotifications.positionRadius` | 8 | the mini screen's continuous corner |
-| `SettingsNotifications.positionInset` | 6 | slot inset from the mini screen's edge |
-| `SettingsNotifications.positionSlotWidth` × `positionSlotHeight` | 30 × 16 | one corner capsule |
-| `SettingsNotifications.positionSlotGap` | 5 | between two capsules in a row |
-| `SettingsNotifications.positionRowGap` | 20 | between the top and bottom rows |
-| `SettingsNotifications.positionCheckSymbol` | 10 | the selected corner's checkmark |
-| `SettingsNotifications.stateGlyph` | 24 | an activity state's circular glyph |
-| `SettingsNotifications.stateSymbol` | 12 | the white symbol inside it |
-| `SettingsNotifications.soundPickerWidth` | 160 | the sound pop-up on a state page |
+| `SettingsNotifications.positionWidth` × `positionHeight` | 112 × 64 | the toast-position mini window |
+| `SettingsNotifications.positionRadius` | 10 | the mini window's continuous corner |
+| `SettingsNotifications.positionBorderWidth` | 1 | its `separatorColor` hairline |
+| `SettingsNotifications.positionInset` | 8 | slot inset from the window's edges |
+| `SettingsNotifications.positionTopInset` | 18 | room below the traffic lights |
+| `SettingsNotifications.positionDot` / `positionDotGap` | 3 / 2 | the three traffic lights |
+| `SettingsNotifications.positionDotInset` / `positionDotOpacity` | 7 / 0.72 | the lights' inset and mute |
+| `SettingsNotifications.positionSelectionResponse` / `Damping` | 0.28 / 0.72 | the selection spring, off under Reduce Motion |
+| `SettingsNotifications.positionSlotWidth` × `positionSlotHeight` | 28 × 12 | one toast capsule |
+| `SettingsNotifications.positionSlotGap` | 6 | between two capsules in a row |
+| `SettingsNotifications.positionRowGap` | 12 | between the top and bottom rows |
+| `SettingsNotifications.positionCheckSymbol` | 9 | the selected capsule's checkmark |
+| `SettingsNotifications.stateGlyph` | 24 | an activity state's squircle |
+| `SettingsNotifications.stateGlyphRadius` | 6 | its continuous corner |
+| `SettingsNotifications.stateSymbol` | 14 | the white symbol inside it, about 60% |
+| `SettingsNotifications.stateGlyphLift` | 0.18 | how far each gradient end moves from the system tone |
 | `SettingsNotifications.volumeMarks` | 10 | tick marks on the native volume slider |
 | `SettingsNotifications.volumeSliderWidth` × `volumeSliderHeight` | 150 × 24 | the volume slider's frame |
 

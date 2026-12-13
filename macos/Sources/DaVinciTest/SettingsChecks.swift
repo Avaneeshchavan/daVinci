@@ -30,6 +30,7 @@ enum SettingsChecks {
         notificationPermissionChecks(check)
         developerChecks(check)
         consistencyChecks(check)
+        parityChecks(check)
     }
 
     private static func sidebarChecks(_ check: (String, Bool) -> Void) {
@@ -1749,6 +1750,88 @@ enum SettingsChecks {
     /// header and one row chrome, so the same element measures the same on
     /// every page. The measured row is the target's 38 pt one-line and 45 pt
     /// two-line row; the system grouped row starts ten points taller.
+    /// The batch19 parity tokens: the Interface tile rhythm, the native
+    /// segmented control, the Terminal value fields, the toast mini window and
+    /// the activity squircles. Values are the ones measured for D60.
+    private static func parityChecks(_ check: (String, Bool) -> Void) {
+        func source(_ name: String) -> String {
+            let directory = URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("DaVinciKit/Settings")
+            return (try? String(
+                contentsOf: directory.appendingPathComponent(name),
+                encoding: .utf8
+            )) ?? ""
+        }
+
+        check(
+            "settings parity: the appearance tiles keep the measured rhythm",
+            DesignTokens.Settings.pickerTileWidth == 100
+                && DesignTokens.Settings.pickerTileHeight == 70
+                && DesignTokens.Settings.pickerTileGap == 16
+                && DesignTokens.Settings.pickerGroupGap == 18
+                && DesignTokens.Settings.pickerLabelGap == 4
+                && DesignTokens.Settings.pickerRingWidth == 3
+                && DesignTokens.Settings.pickerRingGap == 3
+        )
+        check(
+            "settings parity: every scheme tile keeps its caption",
+            source("SettingsInterfacePane.swift").contains("AppearanceMode.dark.settingsTitle")
+                && source("SettingsKit.swift").contains(".frame(width: tileWidth)")
+        )
+        check(
+            "settings parity: the segmented control is the native AppKit one",
+            source("SettingsKit.swift").contains("NSSegmentedControl(")
+                && source("SettingsKit.swift").contains("control.segmentStyle = .automatic")
+        )
+        check(
+            "settings parity: menu pop-ups have no fixed width",
+            !source("SettingsTerminalPane.swift").contains("cursorPickerWidth")
+                && !source("Notifications/SettingsActivityStatePage.swift")
+                    .contains("soundPickerWidth")
+                && source("SettingsTerminalPane.swift").contains(".fixedSize()")
+        )
+        check(
+            "settings parity: one bordered field per value, steppers inside",
+            source("SettingsTerminalPane.swift").contains("TerminalValueField(")
+                && source("SettingsTerminalPane.swift").contains("TerminalMiniStepper(")
+                && source("SettingsTerminalPane.swift").contains("TerminalStylePopUp(")
+                && DesignTokens.SettingsTerminal.valueFieldWidth == 80
+        )
+        check(
+            "settings parity: the preview edge is quiet and monochrome",
+            DesignTokens.SettingsTerminal.previewBorderAlpha < 0.6
+                && source("SettingsTerminalPane.swift")
+                    .contains("DesignTokens.SettingsTerminal.previewBorderAlpha")
+                && source("SettingsTerminalPane.swift")
+                    .contains(".foregroundStyle(palette.foreground.swiftUIColor)")
+        )
+        check(
+            "settings parity: the toast picker reads as a mini window",
+            DesignTokens.SettingsNotifications.positionRadius == 10
+                && source("Notifications/SettingsToastPositionPicker.swift")
+                    .contains("positionDot")
+                && source("Notifications/SettingsToastPositionPicker.swift")
+                    .contains("checkmark")
+                && source("Notifications/SettingsToastPositionPicker.swift")
+                    .contains("accessibilityReduceMotion")
+        )
+        check(
+            "settings parity: activity glyphs are gradient squircles",
+            DesignTokens.SettingsNotifications.stateGlyphRadius == 6
+                && source("Notifications/SettingsActivityGlyph.swift")
+                    .contains("LinearGradient(")
+                && source("Notifications/SettingsActivityGlyph.swift")
+                    .contains("stateGlyphLift")
+        )
+        check(
+            "settings parity: the dim slider has no drawn ticks",
+            source("SettingsInterfacePane.swift").contains("dimValueWidth")
+                && !source("SettingsInterfacePane.swift").contains("step: 0.01")
+        )
+    }
+
     private static func consistencyChecks(_ check: (String, Bool) -> Void) {
         let settingsDirectory = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
