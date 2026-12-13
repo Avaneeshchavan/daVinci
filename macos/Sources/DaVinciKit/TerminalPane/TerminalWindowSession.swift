@@ -291,6 +291,10 @@ public final class TerminalWindowSession: NSObject {
         containerView.addSubview(firstRunView)
         paneView.frame = contentView.bounds
         paneView.autoresizingMask = [.width, .height]
+        // A pane is only shown inside a workspace card. Until the first
+        // workspace exists the window shows its base, so no edge-to-edge
+        // terminal can flash with a smaller inset than the pane gap.
+        paneView.isHidden = true
         contentView.addSubview(paneView)
         firstRunView.isHidden = true
 
@@ -1401,6 +1405,9 @@ public final class TerminalWindowSession: NSObject {
             guard attach(view, paneID: paneID) else { return nil }
         }
         workspace.view.setContentView(view, for: workspaceID)
+        // The card is the pane's only presentation; reveal it once placed so
+        // the window's first pane frame already carries the card gap.
+        view.isHidden = false
         return view
     }
 
