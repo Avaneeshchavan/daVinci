@@ -48,6 +48,8 @@ public final class SettingsModel: ObservableObject {
     @Published public var minimumContrast: Bool
     @Published public var displayP3: Bool
     @Published public var hideMouseWhileTyping: Bool
+    @Published public var sshAgent: SSHAgentChoice
+    @Published public var sshAgentSocket: String
     @Published public var developerMode: Bool
     @Published public var shortcutText: [ShortcutAction: String]
 
@@ -106,6 +108,8 @@ public final class SettingsModel: ObservableObject {
         self.minimumContrast = config.minimumTextContrast
         self.displayP3 = config.displayP3
         self.hideMouseWhileTyping = config.hideMouseWhileTyping
+        self.sshAgent = config.sshAgent
+        self.sshAgentSocket = config.sshAgentSocket
         self.developerMode = config.developerMode
         self.shortcutText = Self.texts(for: config.shortcuts)
         shortcutObserver = shortcutPreferences?.objectWillChange.sink { [weak self] _ in
@@ -143,6 +147,8 @@ public final class SettingsModel: ObservableObject {
         if cursorBlinkSpeed == previous.cursorBlinkSpeed {
             cursorBlinkSpeed = next.cursorBlinkSpeed
         }
+        if sshAgent == previous.sshAgent { sshAgent = next.sshAgent }
+        if sshAgentSocket == previous.sshAgentSocket { sshAgentSocket = next.sshAgentSocket }
 
         let oldTexts = Self.texts(for: previous.shortcuts)
         let newTexts = Self.texts(for: next.shortcuts)
@@ -311,6 +317,32 @@ public final class SettingsModel: ObservableObject {
         var updated = lastSaved
         updated.cursorBlinkSpeed = speed
         save([.string("terminal.cursor.blink", speed.rawValue)], updated: updated)
+    }
+
+    /// Saves the SSH agent choice and, when it is custom, its socket. The
+    /// environment changes at once so the next ssh process uses it.
+    public func commitSSHAgent() {
+        let choice = sshAgent
+        let socket = sshAgentSocket.trimmingCharacters(in: .whitespaces)
+        if choice == .custom, !SSHAgentEnvironment.isValidSocketPath(socket) {
+            saveError = "ssh.agentSocket must be an absolute socket path"
+            sshAgent = lastSaved.sshAgent
+            sshAgentSocket = lastSaved.sshAgentSocket
+            return
+        }
+        guard choice != lastSaved.sshAgent || socket != lastSaved.sshAgentSocket else {
+            SSHAgentEnvironment.apply(choice, socket: socket)
+            return
+        }
+        var updated = lastSaved
+        updated.sshAgent = choice
+        updated.sshAgentSocket = socket
+        var edits = [ConfigEdit.string("ssh.agent", choice.rawValue)]
+        if !socket.isEmpty {
+            edits.append(.string("ssh.agentSocket", socket))
+        }
+        SSHAgentEnvironment.apply(choice, socket: socket)
+        save(edits, updated: updated)
     }
 
     /// Saves one of the plain on/off settings that need no validation.
@@ -493,6 +525,12 @@ public final class SettingsModel: ObservableObject {
                         self[keyPath: flag.model] = previous[keyPath: flag.config]
                     }
                     self.cursorBlinkSpeed = previous.cursorBlinkSpeed
+                    self.sshAgent = previous.sshAgent
+                    self.sshAgentSocket = previous.sshAgentSocket
+                    SSHAgentEnvironment.apply(
+                        previous.sshAgent,
+                        socket: previous.sshAgentSocket
+                    )
                     self.shortcutText = Self.texts(for: previous.shortcuts)
                 }
             }

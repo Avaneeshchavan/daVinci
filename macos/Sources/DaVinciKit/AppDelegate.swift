@@ -857,6 +857,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         }
         store.onChange = { [weak self] config in
             NSApp.appearance = config.appearance.nsAppearance
+            SSHAgentEnvironment.apply(config.sshAgent, socket: config.sshAgentSocket)
             self?.shortcuts?.registry = config.shortcuts
             if let menu = NSApp.mainMenu {
                 MainMenuBuilder.applyShortcuts(config.shortcuts, to: menu)
@@ -883,6 +884,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             url: store.fileURL,
             config: store.config,
             shortcutPreferences: preferences
+        )
+        SSHAgentEnvironment.apply(
+            store.config.sshAgent,
+            socket: store.config.sshAgentSocket
         )
         applyShortcutPreferences(preferences.preferences)
         store.start()

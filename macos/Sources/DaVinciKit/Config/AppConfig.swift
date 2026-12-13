@@ -41,6 +41,24 @@ public enum PaneHeaderControls: String, CaseIterable, Sendable {
     case always
 }
 
+/// Where `ssh` finds keys. `system` keeps the socket launchd handed the app,
+/// `none` removes the agent so only key files are used, and `custom` uses one
+/// socket path. The choice becomes `SSH_AUTH_SOCK` for every ssh process the
+/// app starts.
+public enum SSHAgentChoice: String, CaseIterable, Sendable {
+    case system
+    case none
+    case custom
+
+    public var settingsTitle: String {
+        switch self {
+        case .system: "System"
+        case .none: "None"
+        case .custom: "Custom"
+        }
+    }
+}
+
 /// The app-owned preferences in `config.toml`. Every property is optional on
 /// disk; `default` is what an absent file means.
 public struct AppConfig: Equatable, Sendable {
@@ -67,6 +85,8 @@ public struct AppConfig: Equatable, Sendable {
     public var minimumTextContrast: Bool
     public var displayP3: Bool
     public var hideMouseWhileTyping: Bool
+    public var sshAgent: SSHAgentChoice
+    public var sshAgentSocket: String
     public var developerMode: Bool
     public var shortcuts: ShortcutRegistry
 
@@ -103,6 +123,8 @@ public struct AppConfig: Equatable, Sendable {
         minimumTextContrast: false,
         displayP3: false,
         hideMouseWhileTyping: true,
+        sshAgent: .system,
+        sshAgentSocket: "",
         developerMode: false,
         shortcuts: .defaults
     )
@@ -128,6 +150,8 @@ public struct AppConfig: Equatable, Sendable {
         minimumTextContrast: Bool = false,
         displayP3: Bool = false,
         hideMouseWhileTyping: Bool = true,
+        sshAgent: SSHAgentChoice = .system,
+        sshAgentSocket: String = "",
         developerMode: Bool = false,
         shortcuts: ShortcutRegistry = .defaults
     ) {
@@ -151,6 +175,8 @@ public struct AppConfig: Equatable, Sendable {
         self.minimumTextContrast = minimumTextContrast
         self.displayP3 = displayP3
         self.hideMouseWhileTyping = hideMouseWhileTyping
+        self.sshAgent = sshAgent
+        self.sshAgentSocket = sshAgentSocket
         self.developerMode = developerMode
         self.shortcuts = shortcuts
     }

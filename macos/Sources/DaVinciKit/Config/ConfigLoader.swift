@@ -110,6 +110,14 @@ public enum ConfigLoader {
     # Hide the pointer while typing until the mouse moves (default true).
     # terminal.mouse.hideWhileTyping = true
 
+    # How ssh finds keys: "system" keeps the agent launchd handed the app
+    # (default), "none" uses key files only, and "custom" uses the socket in
+    # ssh.agentSocket. The choice applies to new ssh connections.
+    # ssh.agent = "system"
+
+    # An absolute socket path, used when ssh.agent = "custom".
+    # ssh.agentSocket = ""
+
     # Show diagnostics in Settings > Developer (default false).
     developer.mode = false
 
@@ -417,6 +425,26 @@ public enum ConfigLoader {
 
             case "terminal.mouse.hideWhileTyping":
                 config.hideMouseWhileTyping = try boolean(value, key: key, line: lineNumber)
+
+            case "ssh.agent":
+                let name = try string(value, key: key, line: lineNumber)
+                guard let choice = SSHAgentChoice(rawValue: name) else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "ssh.agent must be \"system\", \"none\" or \"custom\""
+                    )
+                }
+                config.sshAgent = choice
+
+            case "ssh.agentSocket":
+                let path = try string(value, key: key, line: lineNumber)
+                guard path.isEmpty || SSHAgentEnvironment.isValidSocketPath(path) else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "ssh.agentSocket must be an absolute socket path"
+                    )
+                }
+                config.sshAgentSocket = path
 
             case "developer.mode":
                 config.developerMode = try boolean(value, key: key, line: lineNumber)
