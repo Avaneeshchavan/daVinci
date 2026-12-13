@@ -192,12 +192,15 @@ struct TerminalPane: View {
         HStack(alignment: .top, spacing: DesignTokens.SettingsTerminal.columnGap) {
             if showsStyle {
                 column("Font style", width: DesignTokens.SettingsTerminal.styleWidth) {
-                    FacePicker(
-                        weightTitle: weightTitle,
-                        faces: faces,
-                        selection: styleBinding
-                    )
-                    .frame(width: DesignTokens.SettingsTerminal.styleWidth)
+                    Picker("Font style", selection: styleBinding) {
+                        Text(weightTitle).tag("")
+                        ForEach(faces, id: \.postScript) { face in
+                            Text(face.label).tag(face.label)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.menu)
+                    .frame(width: DesignTokens.SettingsTerminal.styleWidth, alignment: .leading)
                     .accessibilityLabel("Font style")
                 }
             }
@@ -366,57 +369,6 @@ struct TerminalPane: View {
             get: { model.fontLineHeight },
             set: { model.fontLineHeight = $0; model.commitFontLineHeight() }
         )
-    }
-}
-
-/// A full-width native pop-up button. SwiftUI's menu picker keeps its
-/// intrinsic width, so the face list uses the AppKit control directly.
-private struct FacePicker: NSViewRepresentable {
-    let weightTitle: String
-    let faces: [TerminalFace]
-    @Binding var selection: String
-
-    func makeCoordinator() -> Coordinator { Coordinator(self) }
-
-    func makeNSView(context: Context) -> NSPopUpButton {
-        let button = NSPopUpButton(frame: .zero, pullsDown: false)
-        button.bezelStyle = .rounded
-        button.controlSize = .regular
-        button.target = context.coordinator
-        button.action = #selector(Coordinator.changed(_:))
-        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        return button
-    }
-
-    func updateNSView(_ button: NSPopUpButton, context: Context) {
-        context.coordinator.parent = self
-        button.removeAllItems()
-        button.addItem(withTitle: weightTitle)
-        for face in faces {
-            button.addItem(withTitle: face.label)
-        }
-        if let index = faces.firstIndex(where: { $0.label == selection }) {
-            button.selectItem(at: index + 1)
-        } else {
-            button.selectItem(at: 0)
-        }
-    }
-
-    @MainActor
-    final class Coordinator: NSObject {
-        var parent: FacePicker
-
-        init(_ parent: FacePicker) {
-            self.parent = parent
-        }
-
-        @objc func changed(_ sender: NSPopUpButton) {
-            let index = sender.indexOfSelectedItem
-            let label = index > 0 && index - 1 < parent.faces.count
-                ? parent.faces[index - 1].label
-                : ""
-            parent.selection = label
-        }
     }
 }
 
