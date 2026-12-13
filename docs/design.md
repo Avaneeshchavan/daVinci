@@ -356,6 +356,31 @@ the sidebar at `#131313` and the card at `#161616`, the sampled native tones.
 The card's native grouped fill composites over the derived base; the sampled
 result stays within three levels of the card tone.
 
+### Settings — Terminal
+
+The four typography columns are the macOS System Settings grouped-form
+convention: a 13 pt secondary label above a native control, with the system
+divider between columns. The widths are measured from the 2× target at the
+default window size.
+
+| Token | Value | Use |
+|---|---|---|
+| `SettingsTerminal.columnGap` | 12 | either side of a column divider |
+| `SettingsTerminal.columnLabelGap` | 6 | a column label to its control |
+| `SettingsTerminal.styleWidth` | 180 | the Font style pop-up's column |
+| `SettingsTerminal.sizeWidth` | 118 | the Font size stepper's column |
+| `SettingsTerminal.weightWidth` | 104 | the read-only Weight field's column |
+| `SettingsTerminal.lineHeightWidth` | 132 | the Line height stepper's column |
+| `SettingsTerminal.valueFieldWidth` | 42 | the stepper text field, before its unit |
+| `SettingsTerminal.previewRadius` | 10 | the preview paper's grouped-card radius |
+| `SettingsTerminal.previewBorder` | 1 | the preview's `separatorColor` hairline |
+| `SettingsTerminal.previewInset` | 10 | the preview's inset inside the card |
+| `SettingsTerminal.previewPadding` | 12 | text inset inside the preview paper |
+| `SettingsTerminal.previewLineHeightShare` | 0.2 | extra leading per 100% of line height, as a share of the font size |
+| `SettingsTerminal.cursorBarWidth` | 2 | the bar cursor in the preview |
+| `SettingsTerminal.cursorUnderlineHeight` | 2 | the underline cursor in the preview |
+| `SettingsTerminal.cursorPreviewPadding` | 12 | the cursor preview's inner inset |
+
 ### Pane header
 
 | Token | Value | Use |
@@ -787,9 +812,16 @@ settles in about 0.4 s; the token is the pace people perceive.
   `terminal.font.weight` selects the regular face's weight (Light, Regular or
   Medium); bold steps one heavier. Cell width is the `0` advance rounded to a
   whole backing pixel, so glyphs keep the face's tracking.
-- Line height is the font's own: ascent + descent + leading rounded to the
-  nearest backing pixel, with nothing added and no line-spacing setting. Rows
-  and columns share an edge with no gap or seam. Baselines snap to the backing
+- A face inside the family is `terminal.font.style`, set from the system font
+  panel limited to fixed-pitch families and written by the style pop-up. The
+  face wins over `terminal.font.weight` when it resolves; otherwise the weight
+  picks it. Weight in Settings is read-only and shows the face's own numeric
+  weight (`TerminalFont.cssWeight`), so it reports what is drawn.
+- Line height is the font's own ascent + descent + leading plus
+  `terminal.font.lineHeight`, a percentage from −20 through 100 (default 0),
+  rounded to the nearest backing pixel. Glyphs stay centred in the taller cell,
+  the PTY receives the new row count through the one size path, and rows and
+  columns share an edge with no gap or seam. Baselines snap to the backing
   grid, so a glyph is rasterized at phase 0 and sampled 1:1 from the atlas.
 - A pane's grid is `floor(drawable width / cell width)` by
   `floor(drawable height / cell height)`, from those snapped cell metrics and
@@ -813,6 +845,14 @@ settles in about 0.4 s; the token is the pace people perceive.
   full `labelColor`. Each cell colour resolves for the current appearance. The
   dark paper, selection and ANSI palette take the one `Tone` step and keep
   `Tone.minimumTextContrast`; the light ANSI palette is unchanged.
+- `terminal.colors.minimum-contrast` lifts any cell foreground that fails
+  `Tone.minimumTextContrast` against its own background toward legibility in
+  a fixed eight steps, so the per-cell cost stays bounded. A colour that
+  already passes is unchanged.
+- `terminal.colors.display-p3` tags theme and program colours with the
+  Display P3 space instead of sRGB, so a wide-gamut display shows the wider
+  gamut. The renderer converts every draw colour with the same space; it is
+  off by default and changes no palette value.
 - Glyphs rasterize with antialiasing and font smoothing off, so strokes are
   never thickened; bold uses the family's real Bold face, never a synthetic
   stroke.
@@ -822,12 +862,16 @@ settles in about 0.4 s; the token is the pace people perceive.
   `unemphasizedSelectedTextBackgroundColor` when it isn't. Find highlights
   are drawn above the text; see Find bar for the dimming and match shapes.
 - Cursor: a block in the text colour with the glyph under it in the
-  background colour. `terminal.cursor.color = "accent"` uses the accent
-  instead. A hollow block when the pane isn't focused or the window isn't
-  key, and an unfocused cursor never blinks. Blinks by default
-  (`terminal.cursor.blink`) on the system's insertion-point on and off
-  periods, falling back to half a second; a program's blink or steady choice
-  wins. The blink repaints only the cursor cell.
+  background colour. `terminal.cursor.style` chooses block (default), bar or
+  underline; `terminal.cursor.force-style` keeps that shape even when a
+  program asks for another one, drawing only, so the request is still parsed
+  and a mirror never replies. `terminal.cursor.color = "accent"` uses the
+  accent instead. A hollow block when the pane isn't focused or the window
+  isn't key, and an unfocused cursor never blinks. Blink is
+  `terminal.cursor.blink`: off, slow, normal (default) or fast, with the old
+  true/false spelling still read as normal/off. A program's blink or steady
+  choice wins unless Force style is on, and Reduce Motion stops the blink.
+  The blink repaints only the cursor cell.
 - Pointer: an I-beam over the grid; an arrow while the program has mouse
   reporting on; a pointing hand over ⌘-hovered links; hidden while typing
   until the mouse moves (`terminal.mouse.hideWhileTyping`, default on).
@@ -1176,6 +1220,15 @@ or the empty pane paper while the first frame arrives.
     Import Shortcuts…, Export Shortcuts… and Open Shortcuts File. The pane has
     no fake controls: every row reads and writes `config.toml` or the
     shortcuts file.
+ with the family name in its own face and a
+    Choose… capsule that opens the fixed-pitch font panel; one row of four
+    columns (Font style pop-up, Font size stepper, read-only Weight, Line
+    height stepper) split by system dividers; and a three-line preview in the
+    effective palette, face, size and line height that updates live. Colors
+    carries Improve text contrast, Use Display P3 colour space and Cursor
+    colour. Cursor shows a live prompt preview, Cursor style, Blink speed and
+    Force style. Behaviour keeps Hide pointer while typing, Copy on selection
+    and Save terminal history.
   - Notifications: only the real system-notification permission and the
     finished-command alert behaviour. Show the real state and a link to System
     Settings; do not add fake position, sound or badge controls.

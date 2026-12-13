@@ -39,7 +39,7 @@ or redefining a setting therefore fails the app-shell test until
 `ConfigLoader.schemaVersion` and this table are updated together. Deleting the
 file still restores every default.
 
-Eight more keys are accepted, documented in the default file and additive, so
+Fifteen more keys are accepted, documented in the default file and additive, so
 an older file without them still loads:
 
 | Key | Values | Default | Effect |
@@ -49,9 +49,15 @@ an older file without them still loads:
 | `pane.headerControls` | `"focused"` / `"always"` | `"focused"` | show pane controls on the focused pane and hover, or always |
 | `pane.translucent` | `true` / `false` | `false` | the pre-v2 spelling; read as `pane.material` (true is glass) |
 | `terminal.cursor.color` | `"text"` / `"accent"` | `"text"` | fill the cursor with the text colour or the accent |
-| `terminal.cursor.blink` | `true` / `false` | `true` | blink the cursor unless a program changes it |
+| `terminal.cursor.blink` | `"off"` / `"slow"` / `"normal"` / `"fast"`, or the old `true` / `false` | `"normal"` | blink speed, unless a program changes it; true is normal, false is off |
 | `terminal.mouse.hideWhileTyping` | `true` / `false` | `true` | hide the pointer while typing until it moves |
 | `terminal.font.weight` | `"light"` / `"regular"` / `"medium"` | `"regular"` | regular face weight; bold steps one heavier |
+| `terminal.font.style` | a face name | `""` | the face inside the family; empty lets the weight choose |
+| `terminal.font.lineHeight` | −20 through 100 | `0` | percentage adjustment to the face's own line; the PTY gets the new rows |
+| `terminal.cursor.style` | `"block"` / `"bar"` / `"underline"` | `"block"` | cursor shape, unless a program chooses one |
+| `terminal.cursor.forceStyle` | `true` / `false` | `false` | keep the chosen shape when a program asks for another; drawing only |
+| `terminal.colors.minimumContrast` | `true` / `false` | `false` | lift a cell foreground that fails the readable-contrast floor |
+| `terminal.colors.displayP3` | `true` / `false` | `false` | interpret theme and program colours in Display P3 instead of sRGB |
 
 The saved-layout schema (`src/persist/snapshot.zig`) and the client C ABI
 (`include/davinci_client.h`) remain version 1 and keep their existing tests.

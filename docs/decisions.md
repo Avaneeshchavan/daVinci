@@ -682,3 +682,31 @@ This gives up the system sidebar divider and the stock list selection in
 exchange for the measured sidebar and one derived palette. Revisit if AppKit
 exposes a way to style the split divider or if the grouped form gains a card
 background that follows an environment tone.
+## D53 — Terminal settings drive the renderer, not a preview
+
+**Accepted.** The Terminal page gained line height, font style, cursor shape,
+force style, blink speed, minimum contrast and Display P3. Each is a real
+renderer option with a `config.toml` key, applied to every live pane through
+the existing session apply path; none is a preview-only control.
+
+- **Line height.** `terminal.font.lineHeight` is a percentage (−20…100) of the
+  face's own ascent + descent + leading, rounded to the backing pixel. Glyphs
+  stay centred in the taller cell, and `TerminalPaneView.onMetricsChanged`
+  reports the new rows through the one size path, so the daemon sees the grid
+  the user sees.
+- **Style.** `terminal.font.style` names a face from
+  `NSFontManager.availableMembers(ofFontFamily:)`. A named face wins; an empty
+  value lets `terminal.font.weight` pick. The Weight field is read-only and
+  shows `TerminalFont.cssWeight`, the trait of the face actually drawn.
+- **Cursor.** `terminal.cursor.style` is block, bar or underline.
+  `terminal.cursor.forceStyle` overrides a program's DECSCUSR request for
+  drawing only; the daemon and mirror still parse it and never reply.
+  `terminal.cursor.blink` is off, slow, normal or fast, and the old boolean
+  still loads as normal/off. Reduce Motion stops the blink.
+- **Colours.** `terminal.colors.minimumContrast` lifts a failing cell
+  foreground toward legibility in eight bounded steps. `terminal.colors.displayP3`
+  interprets theme and program components in Display P3 and tags every drawn
+  colour with that space; sRGB remains the default.
+- **Costs.** The line height costs one multiply per font application, and the
+  contrast pass runs only while the option is on. Both stay off the daemon's
+  protocol, so old configs and old daemons keep working.
