@@ -12,7 +12,6 @@ struct ShortcutsPane: View {
     @State private var filter: String
     @State private var conflict: ConflictPrompt?
     @State private var rejection: Rejection?
-    @State private var editor: CustomShortcutEditor?
     @State private var fileError: String?
 
     init(model: SettingsModel, query: String = "") {
@@ -29,6 +28,7 @@ struct ShortcutsPane: View {
         SettingsForm(model: model) {
             Section {
                 SettingsFilterField(title: Self.filterTitle, text: $filter)
+                    .listRowBackground(Color.clear)
             } footer: {
                 SettingsFooterNote(
                     "Shortcuts set here override the config file. "
@@ -38,7 +38,6 @@ struct ShortcutsPane: View {
 
             globalSection
             actionSections
-            customSection
 
             if let fileError {
                 Section {
@@ -70,13 +69,6 @@ struct ShortcutsPane: View {
                 .menuIndicator(.hidden)
                 .help("Shortcut file actions")
             }
-        }
-        .sheet(item: $editor) { editor in
-            CustomShortcutSheet(
-                model: model,
-                existing: editor.shortcut,
-                onClose: { self.editor = nil }
-            )
         }
     }
 
@@ -137,39 +129,6 @@ struct ShortcutsPane: View {
         }
     }
 
-    private var customSection: some View {
-        let shortcuts = store?.preferences.custom.filter {
-            ShortcutSearch.matches(filter, title: $0.name, detail: $0.detail, binding: $0.binding)
-        } ?? []
-        return Group {
-            if store != nil, !(filterningCustomAway(shortcuts)) {
-                SettingsSection("Custom") {
-                    ForEach(shortcuts) { shortcut in
-                        customRow(shortcut)
-                    }
-                    HStack {
-                        Spacer()
-                        Button("Add Custom Shortcut\u{2026}") {
-                            editor = CustomShortcutEditor(shortcut: nil)
-                        }
-                        .buttonBorderShape(.capsule)
-                    }
-                } footer: {
-                    SettingsFooterNote(
-                        "Send text, run a command or open a file with your own key. "
-                            + "Custom shortcuts are saved in the shortcuts file."
-                    )
-                }
-            }
-        }
-    }
-
-    /// While a query is typed, an empty Custom section would still show its
-    /// button and hide the fact that nothing matches.
-    private func filterningCustomAway(_ shortcuts: [CustomShortcut]) -> Bool {
-        !filter.trimmingCharacters(in: .whitespaces).isEmpty && shortcuts.isEmpty
-    }
-
     // MARK: - Rows
 
     private func actionRow(_ action: ShortcutAction) -> some View {
@@ -201,40 +160,6 @@ struct ShortcutsPane: View {
         .contextMenu {
             Button("Clear") { apply(nil, to: .global(action)) }
                 .disabled(binding == nil)
-        }
-    }
-
-    private func customRow(_ shortcut: CustomShortcut) -> some View {
-        HStack(spacing: DesignTokens.Space.m) {
-            SettingsRowLabel(shortcut.name, detail: shortcut.detail)
-            Spacer(minLength: DesignTokens.Space.m)
-            Text(shortcut.binding.display)
-                .font(.body)
-                .fontWeight(.medium)
-                .lineLimit(1)
-                .padding(.horizontal, DesignTokens.Space.s)
-                .frame(
-                    width: DesignTokens.SettingsShortcuts.recorderWidth,
-                    height: DesignTokens.SettingsShortcuts.recorderHeight
-                )
-                .background(
-                    RoundedRectangle(
-                        cornerRadius: DesignTokens.Radius.control,
-                        style: .continuous
-                    )
-                    .fill(Color(nsColor: DesignTokens.SettingsShortcuts.recorderFill))
-                )
-                .accessibilityLabel("\(shortcut.name) shortcut")
-                .accessibilityValue(shortcut.binding.description)
-        }
-        .contentShape(Rectangle())
-        .settingsRowChrome(twoLine: true)
-        .onTapGesture(count: 2) {
-            editor = CustomShortcutEditor(shortcut: shortcut)
-        }
-        .contextMenu {
-            Button("Edit\u{2026}") { editor = CustomShortcutEditor(shortcut: shortcut) }
-            Button("Delete", role: .destructive) { store?.remove(shortcut) }
         }
     }
 
@@ -337,8 +262,7 @@ struct ShortcutsPane: View {
     private func confirmRestore() {
         let alert = NSAlert()
         alert.messageText = "Restore Default Shortcuts?"
-        alert.informativeText =
-            "Every action returns to its shipped key and your custom shortcuts are removed."
+        alert.informativeText = "Every action returns to its shipped key."
         alert.addButton(withTitle: "Restore")
         alert.addButton(withTitle: "Cancel")
         guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -429,29 +353,14 @@ private struct ShortcutRowView: View {
                     .padding(.trailing, DesignTokens.Space.s)
                 }
             }
-            .background(
-                RoundedRectangle(
-                    cornerRadius: DesignTokens.Radius.control,
-                    style: .continuous
-                )
-                .fill(
-                    Color(
-                        nsColor: binding == nil
-                            ? DesignTokens.SettingsShortcuts.recorderUnboundFill
-                            : DesignTokens.SettingsShortcuts.recorderFill
-                    )
-                )
-            )
+            .background(Capsule().fill(capsuleFill))
             .overlay {
                 if recording {
-                    RoundedRectangle(
-                        cornerRadius: DesignTokens.Radius.control,
-                        style: .continuous
-                    )
-                    .strokeBorder(
-                        Color(nsColor: .controlAccentColor),
-                        lineWidth: DesignTokens.SettingsShortcuts.recorderRing
-                    )
+                    Capsule()
+                        .strokeBorder(
+                            Color(nsColor: .separatorColor),
+                            lineWidth: DesignTokens.SettingsShortcuts.recorderRing
+                        )
                 }
             }
             .onHover { hovered = $0 }
@@ -459,6 +368,17 @@ private struct ShortcutRowView: View {
         }
         .help(detail)
         .settingsRowChrome()
+    }
+
+    /// A bound chord uses the lighter quaternary fill; an unbound row stays a
+    /// step darker. Starting a recording lifts the fill so the row reads as
+    /// active without an accent ring.
+    private var capsuleFill: Color {
+        Color(
+            nsColor: binding == nil && !recording
+                ? DesignTokens.SettingsShortcuts.recorderUnboundFill
+                : DesignTokens.SettingsShortcuts.recorderFill
+        )
     }
 }
 
@@ -479,11 +399,4 @@ public enum ShortcutFilter {
             matches(query, action: $0, binding: model.currentShortcut(for: $0))
         }
     }
-}
-
-/// The editor the sheet edits: a new shortcut when `shortcut` is nil, the
-/// existing row otherwise.
-struct CustomShortcutEditor: Identifiable {
-    let id = UUID()
-    let shortcut: CustomShortcut?
 }

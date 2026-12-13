@@ -47,10 +47,12 @@ public struct ShortcutBinding: Hashable, Sendable, CustomStringConvertible {
         self.init(modifiers: modifiers, key: key)
     }
 
-    /// A binding must include Command, Control or Option. Shift alone stays
-    /// with the program, so a one-key rebind can never eat ordinary typing.
+    /// A binding must include Command, Control or Option, or be a function
+    /// key. Shift alone stays with the program, so a one-key rebind can never
+    /// eat ordinary typing.
     public var isValid: Bool {
         !modifiers.intersection([.command, .control, .option]).isEmpty
+            || key.isFunctionKey
     }
 
     public var display: String {

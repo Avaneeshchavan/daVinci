@@ -1,6 +1,24 @@
 import AppKit
 import SwiftUI
 
+/// One shared flag for every recorder on screen. While a recorder is active,
+/// the app-wide dispatcher and the global hot keys pass events through, so
+/// the chord reaches the recorder instead of firing a command.
+@MainActor
+enum ShortcutRecordingSession {
+    private static var count = 0
+
+    static var isActive: Bool { count > 0 }
+
+    static func begin() {
+        count += 1
+    }
+
+    static func end() {
+        count = max(0, count - 1)
+    }
+}
+
 /// A borderless button that shows a binding as menu glyphs (`⇧⌘D`) and
 /// records the next key chord when clicked. An unbound action reads "None"
 /// in secondary text, so the pane stays quiet. Escape cancels, Delete clears.
@@ -76,6 +94,8 @@ struct ShortcutRecorder: NSViewRepresentable {
         }
 
         private func start() {
+            guard monitor == nil else { return }
+            ShortcutRecordingSession.begin()
             monitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown]) { [weak self] event in
                 guard let self else { return event }
                 return self.handle(event) ? nil : event
@@ -100,11 +120,14 @@ struct ShortcutRecorder: NSViewRepresentable {
             if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
             resignObserver = nil
             refresh()
-            if wasRecording { onRecordingChange?(false) }
+            if wasRecording {
+                ShortcutRecordingSession.end()
+                onRecordingChange?(false)
+            }
         }
 
         /// True when the event was consumed.
-        private func handle(_ event: NSEvent) -> Bool {
+        func handle(_ event: NSEvent) -> Bool {
             let chord = ShortcutBinding(event: event)
             switch ShortcutRecording.outcome(for: chord) {
             case .cancel:
@@ -146,7 +169,7 @@ public enum ShortcutRecording: Equatable {
             switch chord.key {
             case .escape: return .cancel
             case .delete, .forwardDelete: return .clear
-            default: return .reject
+            default: return chord.key.isFunctionKey ? .record(chord) : .reject
             }
         }
         return chord.isValid ? .record(chord) : .reject

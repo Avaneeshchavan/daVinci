@@ -841,9 +841,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         dispatcher.handler = { [weak self] action in
             self?.run(action)
         }
-        dispatcher.customHandler = { [weak self] id in
-            self?.runCustomShortcut(id)
-        }
         // Shortcuts act on terminal windows. In Settings or a sheet the chord
         // falls through to the menu and text fields, so Command-W closes the
         // window in front and typing in a field is never swallowed.
@@ -912,13 +909,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         store.start()
     }
 
-    /// The global keys and the custom rows live beside `config.toml`. Every
-    /// change re-registers the hot keys and rebuilds the custom chord map, so
-    /// a removed shortcut stops working at once.
+    /// The global keys live beside `config.toml`. Every change re-registers
+    /// the hot keys, so a removed shortcut stops working at once. Custom rows
+    /// stay in the file for compatibility but no longer run.
     private func applyShortcutPreferences(_ preferences: ShortcutPreferences) {
-        shortcuts?.customBindings = Dictionary(
-            uniqueKeysWithValues: preferences.custom.map { ($0.binding, $0.id) }
-        )
         if globalHotkeys == nil {
             let controller = GlobalHotkeyController()
             controller.onAction = { [weak self] action in
@@ -957,44 +951,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             }
             FinderPanelController.shared.showFinder(nil)
         }
-    }
-
-    /// Perform one of the user's own shortcuts. Send Text uses the same paste
-    /// path as Edit > Paste, so the daemon still encodes it and the program
-    /// still decides what the text means.
-    private func runCustomShortcut(_ id: UUID) {
-        guard let custom = shortcutPreferences?.preferences.custom.first(where: { $0.id == id })
-        else { return }
-        switch custom.kind {
-        case .sendText:
-            activeTerminalSession?.selectedPaneView?
-                .insertPasteText(CustomShortcutText.expand(custom.text))
-        case .runCommand:
-            runCommand(CustomShortcutText.expand(custom.text), target: custom.target)
-        case .openURL:
-            guard let url = customURL(custom.text) else {
-                NSSound.beep()
-                return
-            }
-            NSWorkspace.shared.open(url)
-        case .openFile:
-            let path = (custom.text as NSString).expandingTildeInPath
-            guard FileManager.default.fileExists(atPath: path) else {
-                NSSound.beep()
-                return
-            }
-            NSWorkspace.shared.open(URL(fileURLWithPath: path))
-        }
-    }
-
-    /// Only web and mail links: a custom shortcut is untrusted file input and
-    /// must not launch an arbitrary scheme handler.
-    private func customURL(_ text: String) -> URL? {
-        guard let url = URL(string: text.trimmingCharacters(in: .whitespaces)),
-              let scheme = url.scheme?.lowercased(),
-              ["http", "https", "mailto"].contains(scheme)
-        else { return nil }
-        return url
     }
 
     /// Open a pane, then type the command into it through the shell. The new

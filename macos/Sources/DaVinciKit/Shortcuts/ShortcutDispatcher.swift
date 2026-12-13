@@ -20,15 +20,6 @@ public final class ShortcutDispatcher {
     /// not fire the action repeatedly.
     public var handler: ((ShortcutAction) -> Void)?
 
-    /// The user's own shortcuts. They have no menu item, so the monitor has
-    /// to match them itself; the catalogue's menu chords never reach here.
-    public var customBindings: [ShortcutBinding: UUID] = [:] {
-        didSet { pressedKeyCodes.removeAll() }
-    }
-
-    /// Called once for the first press of a custom shortcut.
-    public var customHandler: ((UUID) -> Void)?
-
     /// When this returns false every chord passes through untouched, for
     /// windows where shortcuts do not apply. `nil` means always active.
     public var isActive: (() -> Bool)?
@@ -68,17 +59,14 @@ public final class ShortcutDispatcher {
     /// Returns true when the event belonged to a bound action and was used.
     @discardableResult
     public func handle(_ event: NSEvent) -> Bool {
+        // A recorder owns every chord while it is listening. The menu key
+        // equivalents and the global hot keys are suspended too, so the
+        // chord reaches the recorder instead of firing a command.
+        guard !ShortcutRecordingSession.isActive else { return false }
         switch event.type {
         case .keyDown:
             guard isActive?() ?? true, !isComposing() else { return false }
             guard let binding = ShortcutBinding(event: event) else { return false }
-            if let id = customBindings[binding] {
-                pressedKeyCodes.insert(event.keyCode)
-                if !event.isARepeat {
-                    customHandler?(id)
-                }
-                return true
-            }
             guard Self.menuBeatingKeys.contains(binding.key),
                   let action = registry.action(for: binding)
             else {

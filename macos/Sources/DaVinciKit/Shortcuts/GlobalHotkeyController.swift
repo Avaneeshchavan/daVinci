@@ -110,6 +110,9 @@ public final class GlobalHotkeyController {
             guard let controller = active,
                   let action = controller.actionsByID[id.id]
             else { return }
+            // A Settings recorder owns the next chord; the system hot key
+            // stays registered but does not fire while the recorder listens.
+            guard !ShortcutRecordingSession.isActive else { return }
             controller.onAction?(action)
         }
         return noErr
