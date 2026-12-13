@@ -10,6 +10,7 @@ struct TerminalPane: View {
     var query = ""
 
     @State private var fontPanel = FixedPitchFontPanel()
+    @Environment(\.settingsSurface) private var surface
 
     private var filter: SettingsSearchFilter {
         SettingsSearchFilter(query: query, pane: .terminal)
@@ -90,6 +91,7 @@ struct TerminalPane: View {
                                 Text("Accent").tag(CursorColorMode.accent)
                             }
                             .labelsHidden()
+                            .fixedSize()
                         }
                     }
                 }
@@ -109,7 +111,7 @@ struct TerminalPane: View {
                                 }
                             }
                             .labelsHidden()
-                            .frame(width: DesignTokens.SettingsTerminal.cursorPickerWidth)
+                            .fixedSize()
                         }
                     }
                     if showsBlink {
@@ -120,7 +122,7 @@ struct TerminalPane: View {
                                 }
                             }
                             .labelsHidden()
-                            .frame(width: DesignTokens.SettingsTerminal.cursorPickerWidth)
+                            .fixedSize()
                         }
                     }
                     if showsForce {
@@ -178,22 +180,37 @@ struct TerminalPane: View {
         }
     }
 
-    /// The four typography columns: a label above a native control, each
-    /// column on one bottom baseline and separated by a hairline divider.
+    /// The four typography columns: a 13 pt secondary label above a native
+    /// control, each column on one shared centre line and separated by a
+    /// hairline divider. Font style is the bordered pop-up; each value sits
+    /// in one bordered field with a small stepper inside and its unit outside.
     private var terminalColumns: some View {
         HStack(alignment: .top, spacing: DesignTokens.SettingsTerminal.columnGap) {
             if showsStyle {
                 column("Font style", width: DesignTokens.SettingsTerminal.styleWidth) {
-                    Picker("Font style", selection: styleBinding) {
-                        Text(weightTitle).tag("")
-                        ForEach(faces, id: \.postScript) { face in
-                            Text(face.label).tag(face.label)
-                        }
+                    TerminalStylePopUp(
+                        titles: [weightTitle] + faces.map(\.label),
+                        values: [""] + faces.map(\.label),
+                        selection: styleBinding
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(
+                            cornerRadius: DesignTokens.Radius.control,
+                            style: .continuous
+                        )
+                        .fill(surface.field)
+                    )
+                    .overlay {
+                        RoundedRectangle(
+                            cornerRadius: DesignTokens.Radius.control,
+                            style: .continuous
+                        )
+                        .strokeBorder(
+                            Color(nsColor: .separatorColor),
+                            lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
+                        )
                     }
-                    .labelsHidden()
-                    .pickerStyle(.menu)
-                    .frame(width: DesignTokens.SettingsTerminal.styleWidth, alignment: .leading)
-                    .accessibilityLabel("Font style")
                 }
             }
             if showsStyle && (showsSize || showsLineHeight) {
@@ -201,41 +218,43 @@ struct TerminalPane: View {
             }
             if showsSize {
                 column("Font size", width: DesignTokens.SettingsTerminal.sizeWidth) {
-                    HStack(spacing: DesignTokens.Space.xxs) {
-                        Image(systemName: "textformat.size")
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        TextField("", value: sizeBinding, format: .number)
-                            .labelsHidden()
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: DesignTokens.SettingsTerminal.valueFieldWidth)
-                            .accessibilityLabel("Font size")
-                        Stepper("Font size", value: sizeBinding, in: 8...72, step: 1)
-                            .labelsHidden()
+                    HStack(spacing: DesignTokens.Space.s) {
+                        TerminalValueField(glyph: "textformat.size") {
+                            TextField("", value: sizeBinding, format: .number)
+                                .labelsHidden()
+                                .textFieldStyle(.plain)
+                                .frame(width: DesignTokens.SettingsTerminal.fieldTextWidth)
+                                .accessibilityLabel("Font size")
+                                .onSubmit { model.commitFontSize() }
+                            TerminalMiniStepper(
+                                value: sizeBinding,
+                                range: 8...72,
+                                step: 1
+                            )
+                            .fixedSize()
+                        }
+                        .frame(
+                            width: DesignTokens.SettingsTerminal.valueFieldWidth,
+                            height: DesignTokens.SettingsTerminal.controlHeight
+                        )
                         Text("pt")
                             .foregroundStyle(.secondary)
                     }
-                    .frame(height: DesignTokens.SettingsTerminal.controlHeight)
                 }
             }
             if showsSize {
                 columnDivider
             }
             column("Weight", width: DesignTokens.SettingsTerminal.weightWidth) {
-                HStack(spacing: DesignTokens.Space.xxs) {
-                    Image(systemName: "textformat")
-                        .foregroundStyle(.secondary)
-                        .accessibilityHidden(true)
+                TerminalValueField(glyph: "line.3.horizontal", dimmed: true) {
                     Text("\(currentWeight)")
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                .padding(.horizontal, DesignTokens.Space.s)
-                .frame(height: DesignTokens.SettingsTerminal.controlHeight)
-                .background(
-                    RoundedRectangle(cornerRadius: DesignTokens.Radius.control, style: .continuous)
-                        .fill(Color(nsColor: .quaternarySystemFill))
+                .frame(
+                    width: DesignTokens.SettingsTerminal.valueFieldWidth,
+                    height: DesignTokens.SettingsTerminal.controlHeight
                 )
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Weight \(currentWeight)")
@@ -245,26 +264,28 @@ struct TerminalPane: View {
             }
             if showsLineHeight {
                 column("Line height", width: DesignTokens.SettingsTerminal.lineHeightWidth) {
-                    HStack(spacing: DesignTokens.Space.xxs) {
-                        Image(systemName: "arrow.up.and.down.text.horizontal")
-                            .foregroundStyle(.secondary)
-                            .accessibilityHidden(true)
-                        TextField("", value: lineHeightBinding, format: .number)
-                            .labelsHidden()
-                            .textFieldStyle(.roundedBorder)
-                            .frame(width: DesignTokens.SettingsTerminal.valueFieldWidth)
-                            .accessibilityLabel("Line height")
-                        Stepper(
-                            "Line height",
-                            value: lineHeightBinding,
-                            in: TerminalLineHeight.minimumPercent...TerminalLineHeight.maximumPercent,
-                            step: 1
+                    HStack(spacing: DesignTokens.Space.s) {
+                        TerminalValueField(glyph: "arrow.up.and.down.text.horizontal") {
+                            TextField("", value: lineHeightBinding, format: .number)
+                                .labelsHidden()
+                                .textFieldStyle(.plain)
+                                .frame(width: DesignTokens.SettingsTerminal.fieldTextWidth)
+                                .accessibilityLabel("Line height")
+                                .onSubmit { model.commitFontLineHeight() }
+                            TerminalMiniStepper(
+                                value: lineHeightBinding,
+                                range: TerminalLineHeight.minimumPercent...TerminalLineHeight.maximumPercent,
+                                step: 1
+                            )
+                            .fixedSize()
+                        }
+                        .frame(
+                            width: DesignTokens.SettingsTerminal.valueFieldWidth,
+                            height: DesignTokens.SettingsTerminal.controlHeight
                         )
-                        .labelsHidden()
                         Text("%")
                             .foregroundStyle(.secondary)
                     }
-                    .frame(height: DesignTokens.SettingsTerminal.controlHeight)
                 }
             }
             Spacer(minLength: 0)
@@ -286,6 +307,7 @@ struct TerminalPane: View {
                 .font(.body)
                 .foregroundStyle(.secondary)
             control()
+                .frame(height: DesignTokens.SettingsTerminal.controlHeight)
         }
         .frame(width: width, alignment: .leading)
     }
@@ -521,22 +543,14 @@ private struct TerminalPreview: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: DesignTokens.Space.xxs + lineSpacing) {
-            HStack(spacing: 0) {
-                Text("~/src/davinci ")
-                    .foregroundStyle(palette.ansi[2].swiftUIColor)
-                Text("main ")
-                    .foregroundStyle(palette.ansi[4].swiftUIColor)
-                Text("$ swift build && swift test")
-                    .foregroundStyle(palette.foreground.swiftUIColor)
-            }
+            Text("~/src/davinci main $ swift build && swift test")
             Text("src/main.swift:4: warning: 'run' is deprecated")
-                .foregroundStyle(palette.ansi[3].swiftUIColor)
             HStack(spacing: 0) {
                 Text("Build complete").bold()
                 Text(" in 1.24 s").italic()
             }
-            .foregroundStyle(palette.ansi[2].swiftUIColor)
         }
+        .foregroundStyle(palette.foreground.swiftUIColor)
         .font(font)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
@@ -554,7 +568,11 @@ private struct TerminalPreview: View {
                 cornerRadius: DesignTokens.SettingsTerminal.previewRadius,
                 style: .continuous
             )
-            .strokeBorder(Color(nsColor: .separatorColor), lineWidth: DesignTokens.SettingsTerminal.previewBorder)
+            .strokeBorder(
+                Color(nsColor: .separatorColor)
+                    .opacity(DesignTokens.SettingsTerminal.previewBorderAlpha),
+                lineWidth: DesignTokens.SettingsTerminal.previewBorder
+            )
         }
         .padding(.vertical, DesignTokens.SettingsTerminal.previewInset)
         .accessibilityElement(children: .ignore)
@@ -611,7 +629,11 @@ private struct CursorPreview: View {
                 cornerRadius: DesignTokens.SettingsTerminal.previewRadius,
                 style: .continuous
             )
-            .strokeBorder(Color(nsColor: .separatorColor), lineWidth: DesignTokens.SettingsTerminal.previewBorder)
+            .strokeBorder(
+                Color(nsColor: .separatorColor)
+                    .opacity(DesignTokens.SettingsTerminal.previewBorderAlpha),
+                lineWidth: DesignTokens.SettingsTerminal.previewBorder
+            )
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Cursor preview, \(style.title), \(speed.title) blink")
@@ -650,6 +672,145 @@ private struct CursorPreview: View {
                     width: DesignTokens.Font.monoSize * 0.6,
                     height: DesignTokens.SettingsTerminal.cursorUnderlineHeight
                 )
+        }
+    }
+}
+
+/// One bordered value field: a leading glyph, the value content and, when the
+/// value steps, a mini stepper inside the field's trailing edge. The system
+/// draws the stepper; only the field's fill and hairline are laid out here so
+/// the glyph and stepper share one 24 pt box on every column.
+private struct TerminalValueField<Content: View>: View {
+    let glyph: String
+    var dimmed = false
+    @ViewBuilder var content: Content
+    @Environment(\.settingsSurface) private var surface
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.xxs) {
+            Image(systemName: glyph)
+                .font(.system(size: DesignTokens.SettingsTerminal.fieldGlyph))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            content
+        }
+        .padding(.horizontal, DesignTokens.Space.s)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(
+            RoundedRectangle(
+                cornerRadius: DesignTokens.Radius.control,
+                style: .continuous
+            )
+            .fill(surface.field.opacity(
+                dimmed ? DesignTokens.SettingsTerminal.disabledFieldOpacity : 1
+            ))
+        )
+        .overlay {
+            RoundedRectangle(
+                cornerRadius: DesignTokens.Radius.control,
+                style: .continuous
+            )
+            .strokeBorder(
+                Color(nsColor: .separatorColor),
+                lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
+            )
+        }
+    }
+}
+
+/// The small stepper inside a value field: AppKit's mini `NSStepper`, so the
+/// arrows are the system's own and the control fits the 24 pt field.
+private struct TerminalMiniStepper: NSViewRepresentable {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    let step: Double
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(value: $value)
+    }
+
+    func makeNSView(context: Context) -> NSStepper {
+        let stepper = NSStepper()
+        stepper.minValue = range.lowerBound
+        stepper.maxValue = range.upperBound
+        stepper.increment = step
+        stepper.valueWraps = false
+        stepper.autorepeat = true
+        stepper.controlSize = .mini
+        stepper.target = context.coordinator
+        stepper.action = #selector(Coordinator.changed(_:))
+        stepper.setContentHuggingPriority(.required, for: .horizontal)
+        return stepper
+    }
+
+    func updateNSView(_ stepper: NSStepper, context: Context) {
+        if stepper.doubleValue != value {
+            stepper.doubleValue = value
+        }
+        context.coordinator.value = $value
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var value: Binding<Double>
+
+        init(value: Binding<Double>) {
+            self.value = value
+        }
+
+        @objc func changed(_ sender: NSStepper) {
+            value.wrappedValue = sender.doubleValue
+        }
+    }
+}
+
+/// The Font style control: the native bordered pop-up button, so AppKit draws
+/// the bezel, the pressed state and the chevron. The first item is the weight
+/// fallback and writes an empty style.
+private struct TerminalStylePopUp: NSViewRepresentable {
+    let titles: [String]
+    let values: [String]
+    @Binding var selection: String
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(selection: $selection)
+    }
+
+    func makeNSView(context: Context) -> NSPopUpButton {
+        let button = NSPopUpButton(frame: .zero, pullsDown: false)
+        button.isBordered = false
+        button.controlSize = .regular
+        button.target = context.coordinator
+        button.action = #selector(Coordinator.changed(_:))
+        button.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        return button
+    }
+
+    func updateNSView(_ button: NSPopUpButton, context: Context) {
+        context.coordinator.values = values
+        if button.itemTitles != titles {
+            button.removeAllItems()
+            button.addItems(withTitles: titles)
+        }
+        let index = values.firstIndex(of: selection) ?? 0
+        if button.indexOfSelectedItem != index {
+            button.selectItem(at: index)
+        }
+    }
+
+    @MainActor
+    final class Coordinator: NSObject {
+        var selection: Binding<String>
+        var values: [String] = []
+
+        init(selection: Binding<String>) {
+            self.selection = selection
+        }
+
+        @objc func changed(_ sender: NSPopUpButton) {
+            let index = sender.indexOfSelectedItem
+            guard values.indices.contains(index) else { return }
+            selection.wrappedValue = values[index]
         }
     }
 }

@@ -52,7 +52,7 @@ struct SettingsActivityStatePage: View {
                         }
                     }
                     .labelsHidden()
-                    .frame(width: DesignTokens.SettingsNotifications.soundPickerWidth)
+                    .fixedSize()
                 }
             } footer: {
                 SettingsFooterNote(
