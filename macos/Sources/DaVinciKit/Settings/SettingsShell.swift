@@ -16,7 +16,6 @@ struct SettingsSidebar: View {
     var search: Binding<String>?
     var onSubmit: () -> Void = {}
 
-    @State private var hovered: SettingsPane?
     @State private var searchFocusRequests = 0
     @FocusState private var focused: Bool
     @Environment(\.settingsSurface) private var surface
@@ -61,10 +60,13 @@ struct SettingsSidebar: View {
             }
             .ignoresSafeArea()
         }
-        .focusEffectDisabled()
         .focusable()
         .focused($focused)
         .onMoveCommand(perform: moveSelection)
+        // The focus effect belongs to the column's own focusable view, so it
+        // has to be disabled after focusable() or the system draws its ring
+        // down both edges of the sidebar.
+        .focusEffectDisabled()
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(Color(nsColor: .separatorColor))
@@ -85,11 +87,7 @@ struct SettingsSidebar: View {
     }
 
     private var searchRow: some View {
-        HStack(spacing: DesignTokens.Space.xs) {
-            Image(systemName: "magnifyingglass")
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
+        Group {
             if let search {
                 SettingsSearchField(
                     text: search,
@@ -98,13 +96,10 @@ struct SettingsSidebar: View {
                 )
             }
         }
-        .padding(.horizontal, DesignTokens.Space.s)
         .frame(
             width: DesignTokens.Settings.searchWidth,
             height: DesignTokens.Settings.searchHeight
         )
-        .background(Capsule().fill(surface.searchField))
-        .accessibilityElement(children: .contain)
     }
 
     /// The live daemon row. It uses daVinci's own app icon and the daemon's
@@ -134,21 +129,14 @@ struct SettingsSidebar: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, DesignTokens.Space.xs)
+            .padding(.leading, statusInset)
             .frame(height: DesignTokens.Settings.statusRowHeight)
-            .background(rowBackground(selected: selection == .server, hovered: hovered == .server))
+            .background(rowBackground(selected: selection == .server))
             .contentShape(RoundedRectangle(cornerRadius: DesignTokens.Settings.selectionRadius))
         }
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityAddTraits(selection == .server ? .isSelected : [])
-        .onHover { hovering in
-            if hovering {
-                hovered = .server
-            } else if hovered == .server {
-                hovered = nil
-            }
-        }
     }
 
     private func row(for pane: SettingsPane) -> some View {
@@ -158,8 +146,7 @@ struct SettingsSidebar: View {
         } label: {
             SettingsSidebarRow(
                 pane: pane,
-                isSelected: selection == pane,
-                showsHover: hovered == pane && selection != pane
+                isSelected: selection == pane
             )
         }
         .buttonStyle(.plain)
@@ -169,25 +156,14 @@ struct SettingsSidebar: View {
         // the title as the value as well.
         .accessibilityValue(pane.title)
         .accessibilityAddTraits(selection == pane ? .isSelected : [])
-        .onHover { hovering in
-            if hovering {
-                hovered = pane
-            } else if hovered == pane {
-                hovered = nil
-            }
-        }
     }
 
-    private func rowBackground(selected: Bool, hovered: Bool) -> some View {
+    private func rowBackground(selected: Bool) -> some View {
         RoundedRectangle(
             cornerRadius: DesignTokens.Settings.selectionRadius,
             style: .continuous
         )
-        .fill(
-            selected
-                ? surface.selection
-                : (hovered ? surface.hover : Color.clear)
-        )
+        .fill(selected ? surface.selection : Color.clear)
         .frame(height: DesignTokens.Settings.selectionHeight)
     }
 
@@ -195,6 +171,12 @@ struct SettingsSidebar: View {
     /// group in the order shown.
     private var visiblePanes: [SettingsPane] {
         (showsStatus ? [SettingsPane.statusPane] : []) + groups.flatMap { $0 }
+    }
+
+    /// The status row's app icon sits at 15 pt from the sidebar edge; the row
+    /// fill starts at the 10 pt selection inset.
+    private var statusInset: CGFloat {
+        DesignTokens.Settings.statusLeading - DesignTokens.Settings.selectionInset
     }
 
     private func moveSelection(_ direction: MoveCommandDirection) {
@@ -208,35 +190,37 @@ struct SettingsSidebar: View {
     }
 }
 
-/// The native search field without its own bezel. The capsule around it is
-/// the sidebar's own surface, so the field reaches the measured frame.
+/// The native search field. Its rounded bezel is the capsule the window
+/// measures: one magnifier, a centred placeholder and the caret inside the
+/// field. The field owns its fill and focus look, so no shape sits behind it.
 struct SettingsSearchField: NSViewRepresentable {
     @Binding var text: String
     var focusRequests: Int
     var onSubmit: () -> Void
+    var placeholder = "Search Settings"
 
     func makeNSView(context: Context) -> NSSearchField {
         let field = NSSearchField()
-        field.placeholderString = "Search Settings"
+        field.placeholderString = placeholder
         field.font = DesignTokens.Font.body
-        field.isBordered = false
-        field.isBezeled = false
-        field.drawsBackground = false
+        field.isBordered = true
+        field.isBezeled = true
+        field.bezelStyle = .roundedBezel
         field.focusRingType = .none
         field.sendsSearchStringImmediately = true
         field.sendsWholeSearchString = false
         field.delegate = context.coordinator
-        field.setAccessibilityLabel("Search Settings")
-        field.translatesAutoresizingMaskIntoConstraints = false
-        field.heightAnchor.constraint(
-            equalToConstant: DesignTokens.Settings.searchHeight
-        ).isActive = true
+        field.setAccessibilityLabel(placeholder)
         return field
     }
 
     func updateNSView(_ field: NSSearchField, context: Context) {
         if field.stringValue != text {
             field.stringValue = text
+        }
+        if field.placeholderString != placeholder {
+            field.placeholderString = placeholder
+            field.setAccessibilityLabel(placeholder)
         }
         context.coordinator.onSubmit = onSubmit
         guard context.coordinator.focusRequests != focusRequests else { return }
@@ -279,8 +263,16 @@ struct SettingsSearchField: NSViewRepresentable {
 struct SettingsSidebarRow: View {
     let pane: SettingsPane
     var isSelected = false
-    var showsHover = false
     @Environment(\.settingsSurface) private var surface
+
+    /// The 20 pt tile starts 16 pt from the sidebar edge, measured from the
+    /// selection fill's 10 pt inset.
+    private var inset: CGFloat {
+        DesignTokens.Settings.rowTextLeading
+            - DesignTokens.Settings.rowTileGap
+            - DesignTokens.Size.settingsTile
+            - DesignTokens.Settings.selectionInset
+    }
 
     var body: some View {
         HStack(spacing: DesignTokens.Settings.rowTileGap) {
@@ -296,18 +288,14 @@ struct SettingsSidebarRow: View {
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, DesignTokens.Space.xs)
+        .padding(.horizontal, inset)
         .frame(height: DesignTokens.Height.settingsRow)
         .background {
             RoundedRectangle(
                 cornerRadius: DesignTokens.Settings.selectionRadius,
                 style: .continuous
             )
-            .fill(
-                isSelected
-                    ? surface.selection
-                    : (showsHover ? surface.hover : Color.clear)
-            )
+            .fill(isSelected ? surface.selection : Color.clear)
             .frame(height: DesignTokens.Settings.selectionHeight)
         }
         .contentShape(RoundedRectangle(cornerRadius: DesignTokens.Settings.selectionRadius))
@@ -330,11 +318,30 @@ struct SettingsSymbolTile: View {
         .fill(fillStyle)
         .frame(width: side, height: side)
         .overlay {
+            RoundedRectangle(
+                cornerRadius: DesignTokens.Settings.tileRadius,
+                style: .continuous
+            )
+            .strokeBorder(
+                Color.white.opacity(
+                    pane.tileStyle == .dark
+                        ? DesignTokens.Settings.tileStrokeAlpha
+                        : 0
+                ),
+                lineWidth: DesignTokens.Settings.tileStroke
+            )
+        }
+        .overlay {
             Image(systemName: pane.symbol)
                 .symbolRenderingMode(
                     pane.tileRendering == .multicolor ? .multicolor : .monochrome
                 )
-                .font(.system(size: symbolSize, weight: .semibold))
+                .font(
+                    .system(
+                        size: symbolSize * pane.tileSymbolScale,
+                        weight: .semibold
+                    )
+                )
                 .foregroundStyle(symbolStyle)
         }
         .accessibilityHidden(true)

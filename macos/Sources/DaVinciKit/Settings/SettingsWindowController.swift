@@ -33,7 +33,7 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
     private init(model: SettingsModel, view: SettingsView) {
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: DesignTokens.Size.settingsWindow),
-            styleMask: [.titled, .closable, .fullSizeContentView],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered,
             defer: false
         )

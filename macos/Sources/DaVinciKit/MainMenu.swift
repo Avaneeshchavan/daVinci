@@ -129,6 +129,13 @@ public enum MainMenuBuilder {
                 systemSymbolName: "gearshape",
                 accessibilityDescription: nil
             )
+            // macOS 27 hides menu item images by default. The gear is the one
+            // image this item carries, so ask for it explicitly.
+            #if compiler(>=6.4)
+            if #available(macOS 27.0, *) {
+                settings.preferredImageVisibility = .visible
+            }
+            #endif
         }
         #endif
         menu.addItem(.separator())

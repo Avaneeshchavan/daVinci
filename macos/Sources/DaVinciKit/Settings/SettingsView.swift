@@ -139,7 +139,7 @@ public struct SettingsView: View {
     }
 
     public var body: some View {
-        NavigationSplitView {
+        NavigationSplitView(columnVisibility: .constant(.all)) {
             SettingsSidebar(
                 selection: $selection,
                 groups: visibleGroups,
@@ -164,6 +164,8 @@ public struct SettingsView: View {
         .environment(\.settingsSurface, surface)
         .background(surface.content)
         .toolbarBackground(.hidden, for: .windowToolbar)
+        .tint(Color(nsColor: DesignTokens.Settings.controlTint))
+        .buttonBorderShape(.capsule)
         .toolbar {
             ToolbarItem(placement: .navigation) { navigationGroup }
         }
@@ -236,6 +238,7 @@ public struct SettingsView: View {
         .id(subpage?.id ?? pane.rawValue)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(surface.content)
+        .modifier(SettingsScrollEdgeEffect())
     }
 
     private var paneContent: some View {
@@ -297,8 +300,25 @@ public struct SettingsView: View {
     }
 }
 
-/// One place in the Settings window: a pane, or a sub-page pushed from it.
-/// The id identifies the sub-page in the history; the title restores the
+/// macOS 26 draws the system's soft scroll edge effect where content passes
+/// under the unified toolbar. macOS 14 and 15 keep the measured toolbar-free
+/// frame, where the toolbar owns its own background once content scrolls.
+private struct SettingsScrollEdgeEffect: ViewModifier {
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            content.scrollEdgeEffectStyle(.soft, for: .top)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
+/// One place in the Settings window: a pane, or a sub-page pushed from it./// The id identifies the sub-page in the history; the title restores the
 /// toolbar title when Back returns to it.
 struct SettingsLocation: Equatable {
     var pane: SettingsPane

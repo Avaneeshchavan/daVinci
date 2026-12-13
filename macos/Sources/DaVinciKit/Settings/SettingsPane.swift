@@ -91,6 +91,21 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
+    /// A per-symbol optical scale on the shared tile symbol size, so a thin
+    /// window glyph and a heavy gear read at the same size in every tile.
+    var tileSymbolScale: CGFloat {
+        switch self {
+        case .server, .general: 0.95
+        case .machines: 1.05
+        case .interface: 1.15
+        case .themes: 1.0
+        case .terminal: 1.1
+        case .shortcuts: 1.0
+        case .notifications: 0.95
+        case .developer: 0.95
+        }
+    }
+
     /// The representative tile colour, for checks that every row has a tile.
     var tileColor: NSColor {
         switch tileStyle {

@@ -182,6 +182,25 @@ struct SettingsInfoButton<Content: View>: View {
     }
 }
 
+/// The native grouped-form pressed highlight: only while the row is pressed,
+/// in the quiet selection tone and a continuous rounded shape. A grouped form
+/// has no hover fill, so the row draws nothing at rest.
+private struct SettingsRowButtonStyle: ButtonStyle {
+    @Environment(\.settingsSurface) private var surface
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background {
+                RoundedRectangle(
+                    cornerRadius: DesignTokens.Radius.control,
+                    style: .continuous
+                )
+                .fill(configuration.isPressed ? surface.selection : Color.clear)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.control))
+    }
+}
+
 /// A row that pushes a sub-page inside the detail column. Back and Forward
 /// include the sub-page, and the toolbar title follows it.
 struct SettingsNavigationRow<Destination: View>: View {
@@ -236,7 +255,7 @@ struct SettingsNavigationRow<Destination: View>: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SettingsRowButtonStyle())
         .accessibilityValue(detail ?? "")
         .accessibilityHint("Opens \(title)")
         .settingsRowChrome(twoLine: detail != nil)

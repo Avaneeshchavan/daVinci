@@ -139,6 +139,22 @@ extension View {
     }
 }
 
+/// The centered switch row. The native switch sits on the row's centre line,
+/// not on the title's first line, which is how a native two-line setting row
+/// aligns its trailing control.
+private struct SettingsCenteredSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .center, spacing: DesignTokens.Space.m) {
+            configuration.label
+            Spacer(minLength: DesignTokens.Space.m)
+            Toggle("", isOn: configuration.$isOn)
+                .toggleStyle(.switch)
+                .labelsHidden()
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 /// A system switch bound to one of the plain on/off settings.
 struct SettingsToggle: View {
     @ObservedObject var model: SettingsModel
@@ -153,7 +169,7 @@ struct SettingsToggle: View {
         )) {
             SettingsRowLabel(title, detail: detail)
         }
-        .toggleStyle(.switch)
+        .toggleStyle(SettingsCenteredSwitch())
         .settingsRowChrome(twoLine: detail != nil)
     }
 }
@@ -170,22 +186,24 @@ struct SettingsToggleRow: View {
         Toggle(isOn: $isOn) {
             SettingsRowLabel(title, detail: detail)
         }
-        .toggleStyle(.switch)
+        .toggleStyle(SettingsCenteredSwitch())
         .settingsRowChrome(twoLine: detail != nil)
     }
 }
 
 /// A one-line label with a trailing system control, the native settings row.
+/// The control is centred on the row, so a two-line label never lifts it onto
+/// the title's first line.
 struct SettingsControlRow<Control: View>: View {
     let title: String
     var detail: String?
     @ViewBuilder var control: Control
 
     var body: some View {
-        LabeledContent {
-            control
-        } label: {
+        HStack(alignment: .center, spacing: DesignTokens.Space.m) {
             SettingsRowLabel(title, detail: detail)
+            Spacer(minLength: DesignTokens.Space.m)
+            control
         }
         .settingsRowChrome(twoLine: detail != nil)
     }
@@ -215,33 +233,21 @@ struct SettingsPathRow: View {
     }
 }
 
-/// The pane's own filter field: a magnifier inside a native rounded field.
-/// Shortcuts uses it so its filter reads as a search field, not a text box.
+/// The pane's own filter field: a native search field with its rounded bezel,
+/// its own magnifier and a centred placeholder. Shortcuts uses it so its
+/// filter reads as a search field, not a text box.
 struct SettingsFilterField: View {
     let title: String
     @Binding var text: String
-    @Environment(\.settingsSurface) private var surface
 
     var body: some View {
-        HStack(spacing: DesignTokens.Space.xs) {
-            Image(systemName: "magnifyingglass")
-                .font(.body)
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(title, text: $text, prompt: Text(title))
-                .textFieldStyle(.plain)
-                .labelsHidden()
-                .accessibilityLabel(title)
-        }
-        .padding(.horizontal, DesignTokens.Space.s)
-        .frame(height: DesignTokens.Settings.filterFieldHeight)
-        .background(
-            RoundedRectangle(
-                cornerRadius: DesignTokens.Radius.control,
-                style: .continuous
-            )
-            .fill(surface.control)
+        SettingsSearchField(
+            text: $text,
+            focusRequests: 0,
+            onSubmit: {},
+            placeholder: title
         )
+        .frame(height: DesignTokens.Settings.filterFieldHeight)
     }
 }
 
