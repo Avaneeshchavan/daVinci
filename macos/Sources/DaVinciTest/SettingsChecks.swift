@@ -681,17 +681,28 @@ enum SettingsChecks {
                 && missing.last?.isExtra == true
                 && missing.dropLast().allSatisfy { !$0.isExtra }
         )
-        check(
-            "settings terminal: every curated face resolves and is fixed pitch",
-            TerminalFontCatalog.curated
-                .filter { !$0.family.isEmpty }
-                .allSatisfy { choice in
-                    let font = TerminalFont(family: choice.family, size: 12)
-                    let family = CTFontCopyFamilyName(font.regular) as String
-                    return family == choice.family
-                        && (font.regular as NSFont).isFixedPitch
-                }
-        )
+        let fonts = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("third_party/fonts/jetbrains-mono")
+        let fontURLs = (try? FileManager.default.contentsOfDirectory(
+            at: fonts,
+            includingPropertiesForKeys: nil
+        ))?.filter { $0.pathExtension == "ttf" } ?? []
+        let registered = fontURLs.allSatisfy {
+            CTFontManagerRegisterFontsForURL($0 as CFURL, .process, nil)
+        }
+        let jetBrains = TerminalFont(family: "JetBrains Mono", size: 12)
+        for choice in TerminalFontCatalog.curated where !choice.family.isEmpty {
+            let font = TerminalFont(family: choice.family, size: 12)
+            check(
+                "settings terminal: curated family \(choice.name) resolves and is fixed pitch",
+                (CTFontCopyFamilyName(font.regular) as String) == choice.family
+                    && (font.regular as NSFont).isFixedPitch
+            )
+        }
 
         let installedFamilies = Set(MonospacedFamilies.all)
         let optionalInstalled = TerminalFontCatalog.optional
@@ -711,20 +722,6 @@ enum SettingsChecks {
             optionalShown == optionalInstalled
         )
 
-        let fonts = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appendingPathComponent("third_party/fonts/jetbrains-mono")
-        let fontURLs = (try? FileManager.default.contentsOfDirectory(
-            at: fonts,
-            includingPropertiesForKeys: nil
-        ))?.filter { $0.pathExtension == "ttf" } ?? []
-        let registered = fontURLs.allSatisfy {
-            CTFontManagerRegisterFontsForURL($0 as CFURL, .process, nil)
-        }
-        let jetBrains = TerminalFont(family: "JetBrains Mono", size: 12)
         check(
             "settings terminal: the bundled JetBrains Mono faces resolve and are fixed pitch",
             fontURLs.count == 4
