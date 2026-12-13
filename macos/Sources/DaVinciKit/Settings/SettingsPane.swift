@@ -30,36 +30,72 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// A standard SF Symbol. The sidebar shows it in the accent colour at the
-    /// system size, so it stays monochrome and matches the other list rows.
+    /// The sidebar row's SF Symbol. The fill symbol is the native Settings
+    /// convention; the tile supplies the colour.
     var symbol: String {
         switch self {
         case .server: "server.rack"
-        case .general: "gearshape"
+        case .general: "gearshape.fill"
         case .interface: "macwindow"
-        case .themes: "paintpalette"
-        case .terminal: "terminal"
+        case .themes: "paintpalette.fill"
+        case .terminal: "apple.terminal.fill"
         case .shortcuts: "command"
-        case .notifications: "bell"
-        case .machines: "network"
-        case .developer: "hammer"
+        case .notifications: "bell.badge.fill"
+        case .machines: "globe"
+        case .developer: "hammer.fill"
         }
     }
 
-    /// The category tint of the row's symbol tile. These are the only tinted
-    /// chrome colours in the app, so the appearance and Increase Contrast
-    /// resolve in the system colour.
-    var tileColor: NSColor {
+    /// A tile's fill. A tinted tile uses one system category colour's own
+    /// gradient with a white symbol; the near-black tile uses a coloured or
+    /// multicolour symbol.
+    enum TileStyle: Equatable {
+        case tinted(NSColor)
+        case dark
+    }
+
+    var tileStyle: TileStyle {
         switch self {
-        case .server: DesignTokens.Color.settingsTileIndigo
-        case .general: DesignTokens.Color.settingsTileBlue
-        case .interface: DesignTokens.Color.settingsTileTeal
-        case .themes: DesignTokens.Color.settingsTilePurple
+        case .server: .tinted(DesignTokens.Color.settingsTileIndigo)
+        case .general: .tinted(DesignTokens.Color.settingsTileGrey)
+        case .interface: .dark
+        case .themes: .dark
+        case .terminal: .dark
+        case .shortcuts: .tinted(DesignTokens.Color.settingsTileGrey)
+        case .notifications: .tinted(DesignTokens.Color.settingsTileRed)
+        case .machines: .tinted(DesignTokens.Color.settingsTilePurple)
+        case .developer: .tinted(DesignTokens.Color.settingsTileGrey)
+        }
+    }
+
+    /// How the symbol renders on a near-black tile. The palette is multicolour
+    /// on the appearance tile; the terminal glyph takes the green tint.
+    enum TileRendering: Equatable {
+        case monochrome
+        case multicolor
+    }
+
+    var tileRendering: TileRendering {
+        switch self {
+        case .themes: .multicolor
+        default: .monochrome
+        }
+    }
+
+    /// The symbol colour on a near-black tile. The appearance glyph is white;
+    /// the terminal glyph is the system green.
+    var tileSymbolColor: NSColor {
+        switch self {
         case .terminal: DesignTokens.Color.settingsTileGreen
-        case .shortcuts: DesignTokens.Color.settingsTileOrange
-        case .notifications: DesignTokens.Color.settingsTileRed
-        case .machines: DesignTokens.Color.settingsTileIndigo
-        case .developer: DesignTokens.Color.settingsTileBlue
+        default: DesignTokens.Color.settingsTileSymbol
+        }
+    }
+
+    /// The representative tile colour, for checks that every row has a tile.
+    var tileColor: NSColor {
+        switch tileStyle {
+        case .tinted(let color): color
+        case .dark: DesignTokens.Color.settingsTileDark
         }
     }
 
@@ -90,8 +126,9 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     /// Sidebar groups, separated by a gap as in System Settings. Server is not
     /// here; the status row above the groups owns it.
     static let groups: [[SettingsPane]] = [
-        [.general, .machines, .interface, .themes, .terminal],
-        [.shortcuts, .notifications],
+        [.general, .machines],
+        [.interface, .themes],
+        [.terminal, .shortcuts, .notifications],
         [.developer],
     ]
 

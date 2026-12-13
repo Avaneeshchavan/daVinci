@@ -39,18 +39,12 @@ struct DeveloperPane: View {
                         .foregroundStyle(.secondary)
                         .textSelection(.enabled)
                 }
-                SettingsControlRow(
-                    title: "config.toml",
-                    detail: "Hand edits apply live. A line that can't be used is reported in this window."
+                SettingsNavigationRow(
+                    "Configuration File",
+                    detail: "Hand edits apply live. A line that can't be used is reported in this window.",
+                    icon: "doc.text"
                 ) {
-                    HStack {
-                        Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([model.fileURL])
-                        }
-                        Button("Open") {
-                            NSWorkspace.shared.open(model.fileURL)
-                        }
-                    }
+                    SettingsConfigurationPage(model: model)
                 }
             }
 

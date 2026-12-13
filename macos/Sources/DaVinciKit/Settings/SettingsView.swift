@@ -2,18 +2,24 @@ import AppKit
 import Combine
 import SwiftUI
 
-/// The settings window content: a fixed sidebar with the system search field
+/// The settings window content: a fixed sidebar with the native search field
 /// and the live Server status row, and a detail area whose title and
-/// Back/Forward group share the window's unified toolbar. `SettingsWindowController`
-/// owns the window, so the sidebar takes the system material. All validation
-/// and merging lives in `SettingsModel` and `ConfigWriter`.
+/// Back/Forward group share the window's unified toolbar.
+/// `SettingsWindowController` owns the window, so the sidebar takes the system
+/// material. All validation and merging lives in `SettingsModel` and
+/// `ConfigWriter`.
 public struct SettingsView: View {
     @ObservedObject private var model: SettingsModel
     @AppStorage(SettingsSelection.lastPaneKey) private var lastPane = SettingsPane.general.rawValue
     @State private var selection: SettingsPane?
     @State private var query: String
     @State private var history: SettingsNavigationHistory
+    @State private var subpage: SettingsSubpage?
+    @State private var subpages: [String: SettingsSubpage] = [:]
+    @State private var navigatingTo: SettingsLocation?
+    @State private var accessibilityRevision = 0
     @StateObject private var daemon = DaemonStatusModel()
+    @Environment(\.colorScheme) private var colorScheme
 
     private let refresh = Timer.publish(
         every: DaemonStatusModel.refreshInterval,
@@ -120,13 +126,23 @@ public struct SettingsView: View {
         SettingsPane.statusPane.matches(query)
     }
 
+    private var surface: SettingsSurface {
+        SettingsSurface(dark: colorScheme == .dark, revision: accessibilityRevision)
+    }
+
+    private var title: String {
+        subpage?.title ?? pane.title
+    }
+
     public var body: some View {
         NavigationSplitView {
             SettingsSidebar(
                 selection: $selection,
                 groups: visibleGroups,
                 showsStatus: showsStatus,
-                daemon: daemon
+                daemon: daemon,
+                search: $query,
+                onSubmit: submitSearch
             )
             .frame(width: DesignTokens.Size.settingsSidebar)
             .navigationSplitViewColumnWidth(
@@ -138,10 +154,11 @@ public struct SettingsView: View {
         } detail: {
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .navigationTitle(pane.title)
+                .environment(\.settingsPush, pushAction)
+                .navigationTitle(title)
         }
-        .searchable(text: $query, placement: .sidebar, prompt: "Find a setting")
-        .onSubmit(of: .search) { submitSearch() }
+        .environment(\.settingsSurface, surface)
+        .background(surface.content)
         .toolbar {
             ToolbarItem(placement: .navigation) { navigationGroup }
         }
@@ -154,8 +171,24 @@ public struct SettingsView: View {
             guard let new else { return }
             lastPane = new.rawValue
             // Back and Forward move the history before they change the
-            // selection, so visiting the already-current pane records nothing.
-            history.visit(new)
+            // selection, so a navigation restores its own location.
+            if let target = navigatingTo {
+                navigatingTo = nil
+                if history.currentLocation.pane != target.pane {
+                    history.visit(SettingsLocation(pane: target.pane))
+                }
+                subpage = target.subpageID.flatMap { subpages[$0] }
+                return
+            }
+            if history.currentLocation.pane != new {
+                history.visit(SettingsLocation(pane: new))
+            }
+            subpage = nil
+        }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(
+            for: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification
+        )) { _ in
+            accessibilityRevision += 1
         }
         .task { daemon.refresh() }
         .onReceive(refresh) { _ in
@@ -189,6 +222,19 @@ public struct SettingsView: View {
 
     private var detail: some View {
         Group {
+            if let subpage {
+                subpage.content
+            } else {
+                paneContent
+            }
+        }
+        .id(subpage?.id ?? pane.rawValue)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(surface.content)
+    }
+
+    private var paneContent: some View {
+        Group {
             switch pane {
             case .server: ServerPane(daemon: daemon)
             case .general: GeneralPane(model: model, query: query)
@@ -201,18 +247,39 @@ public struct SettingsView: View {
             case .developer: DeveloperPane(model: model)
             }
         }
-        .id(pane)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var pushAction: SettingsPushAction {
+        SettingsPushAction { subpage in
+            subpages[subpage.id] = subpage
+            history.visit(
+                SettingsLocation(
+                    pane: history.currentLocation.pane,
+                    subpageID: subpage.id,
+                    subpageTitle: subpage.title
+                )
+            )
+            self.subpage = subpage
+        }
     }
 
     private func goBack() {
-        guard let target = history.goBack() else { return }
-        selection = target
+        guard let target = history.goBackLocation() else { return }
+        navigate(to: target)
     }
 
     private func goForward() {
-        guard let target = history.goForward() else { return }
-        selection = target
+        guard let target = history.goForwardLocation() else { return }
+        navigate(to: target)
+    }
+
+    private func navigate(to location: SettingsLocation) {
+        if selection == location.pane {
+            subpage = location.subpageID.flatMap { subpages[$0] }
+        } else {
+            navigatingTo = location
+            selection = location.pane
+        }
     }
 
     private func submitSearch() {
@@ -225,39 +292,66 @@ public struct SettingsView: View {
     }
 }
 
-/// The Back and Forward stack for the Settings panes. A sidebar visit appends
-/// the current pane; Back and Forward move between the stacks without
-/// appending, because the current pane is already the destination.
-struct SettingsNavigationHistory: Equatable {
-    private(set) var current: SettingsPane
-    private(set) var back: [SettingsPane] = []
-    private(set) var forward: [SettingsPane] = []
+/// One place in the Settings window: a pane, or a sub-page pushed from it.
+/// The id identifies the sub-page in the history; the title restores the
+/// toolbar title when Back returns to it.
+struct SettingsLocation: Equatable {
+    var pane: SettingsPane
+    var subpageID: String?
+    var subpageTitle: String?
+}
 
+/// The Back and Forward stack for the Settings panes and their sub-pages. A
+/// visit appends the current location; Back and Forward move between the
+/// stacks without appending, because the current location is already the
+/// destination.
+struct SettingsNavigationHistory: Equatable {
+    private(set) var currentLocation: SettingsLocation
+    private(set) var back: [SettingsLocation] = []
+    private(set) var forward: [SettingsLocation] = []
+
+    var current: SettingsPane { currentLocation.pane }
     var canGoBack: Bool { !back.isEmpty }
     var canGoForward: Bool { !forward.isEmpty }
 
     init(current: SettingsPane) {
-        self.current = current
+        currentLocation = SettingsLocation(pane: current)
+    }
+
+    init(current location: SettingsLocation) {
+        currentLocation = location
     }
 
     mutating func visit(_ pane: SettingsPane) {
-        guard pane != current else { return }
-        back.append(current)
+        visit(SettingsLocation(pane: pane))
+    }
+
+    mutating func visit(_ location: SettingsLocation) {
+        guard location != currentLocation else { return }
+        back.append(currentLocation)
         forward.removeAll()
-        current = pane
+        currentLocation = location
     }
 
     @discardableResult mutating func goBack() -> SettingsPane? {
-        guard let target = back.popLast() else { return nil }
-        forward.append(current)
-        current = target
-        return target
+        goBackLocation()?.pane
     }
 
     @discardableResult mutating func goForward() -> SettingsPane? {
+        goForwardLocation()?.pane
+    }
+
+    @discardableResult mutating func goBackLocation() -> SettingsLocation? {
+        guard let target = back.popLast() else { return nil }
+        forward.append(currentLocation)
+        currentLocation = target
+        return target
+    }
+
+    @discardableResult mutating func goForwardLocation() -> SettingsLocation? {
         guard let target = forward.popLast() else { return nil }
-        back.append(current)
-        current = target
+        back.append(currentLocation)
+        currentLocation = target
         return target
     }
 }

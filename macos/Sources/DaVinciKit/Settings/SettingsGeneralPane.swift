@@ -26,10 +26,15 @@ struct GeneralPane: View {
             if showsSummary {
                 Section {
                     LabeledContent {
-                        Button("Check Now") {
-                            UpdateMenuController.shared.checkForUpdates(nil)
+                        HStack(spacing: DesignTokens.Space.s) {
+                            Button("Check Now") {
+                                UpdateMenuController.shared.checkForUpdates(nil)
+                            }
+                            .disabled(!updatesAvailable)
+                            SettingsHelpButton(
+                                text: "daVinci checks its signed release feed and installs a verified update when one is available."
+                            )
                         }
-                        .disabled(!updatesAvailable)
                     } label: {
                         HStack(spacing: DesignTokens.Space.l) {
                             Image(nsImage: NSApp.applicationIconImage)
@@ -56,7 +61,7 @@ struct GeneralPane: View {
             }
 
             if showsLaunch {
-                Section("Startup") {
+                SettingsSection("Startup") {
                     SettingsToggle(
                         model: model,
                         flag: .showWindowOnLaunch,

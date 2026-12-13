@@ -1,60 +1,147 @@
 import AppKit
 import SwiftUI
 
-/// The sidebar: the Server status row first, then the pane groups. The search
-/// field comes from `.searchable(placement: .sidebar)` in `SettingsView`, so
-/// this view draws only the rows. A Button per row keeps the row pressable for
-/// the accessibility tree. The List draws no native selection, so the row draws
-/// the one grey fill and the arrow keys move it.
+/// The Settings sidebar: the native search field, the live Server status row
+/// and the tiled pane rows in four groups. The column keeps the behind-window
+/// sidebar material and overlays the tone derived from the terminal palette,
+/// so it reads as the dark native sidebar over a dark desktop.
 struct SettingsSidebar: View {
     @Binding var selection: SettingsPane?
     let groups: [[SettingsPane]]
     let showsStatus: Bool
     @ObservedObject var daemon: DaemonStatusModel
 
+    /// The search text. The sidebar renders the field only when a caller
+    /// supplies the binding, which keeps the offscreen row fixtures simple.
+    var search: Binding<String>?
+    var onSubmit: () -> Void = {}
+
     @State private var hovered: SettingsPane?
+    @State private var searchFocusRequests = 0
     @FocusState private var focused: Bool
+    @Environment(\.settingsSurface) private var surface
 
     var body: some View {
-        List {
-            if showsStatus {
-                Section {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                if search != nil {
+                    searchRow
+                        .padding(.horizontal, DesignTokens.Settings.searchInset)
+                        .padding(.top, DesignTokens.Settings.searchTop)
+                }
+                if showsStatus {
                     statusRow
+                        .padding(.horizontal, DesignTokens.Settings.selectionInset)
+                        .padding(.top, DesignTokens.Settings.searchToStatus)
                 }
-            }
-            ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
-                Section {
-                    ForEach(group) { pane in
-                        row(for: pane)
+                ForEach(Array(groups.enumerated()), id: \.offset) { index, group in
+                    VStack(spacing: 0) {
+                        ForEach(group) { pane in
+                            row(for: pane)
+                        }
                     }
+                    .padding(.horizontal, DesignTokens.Settings.selectionInset)
+                    .padding(
+                        .top,
+                        index == 0
+                            ? DesignTokens.Settings.statusToGroup
+                            : DesignTokens.Settings.groupGap
+                    )
                 }
             }
+            .padding(.bottom, DesignTokens.Space.m)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .listStyle(.sidebar)
-        .sidebarMaterialBackground()
+        .scrollContentBackground(.hidden)
+        .ignoresSafeArea(.container, edges: .top)
+        .background {
+            ZStack {
+                SidebarMaterial()
+                surface.sidebarOverlay
+            }
+            .ignoresSafeArea()
+        }
         .focusEffectDisabled()
         .focusable()
         .focused($focused)
         .onMoveCommand(perform: moveSelection)
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(Color(nsColor: .separatorColor))
+                .frame(width: DesignTokens.Line.settingsSeparator)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
         .accessibilityLabel("Settings sections")
+        .background {
+            Button("Search Settings") {
+                searchFocusRequests += 1
+            }
+            .keyboardShortcut("f", modifiers: .command)
+            .opacity(0)
+            .frame(width: 0, height: 0)
+            .accessibilityHidden(true)
+        }
     }
 
-    /// The live daemon row. Selecting it opens the Server pane, so Server is
-    /// not repeated in the groups below.
+    private var searchRow: some View {
+        HStack(spacing: DesignTokens.Space.xs) {
+            Image(systemName: "magnifyingglass")
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            if let search {
+                SettingsSearchField(
+                    text: search,
+                    focusRequests: searchFocusRequests,
+                    onSubmit: onSubmit
+                )
+            }
+        }
+        .padding(.horizontal, DesignTokens.Space.s)
+        .frame(
+            width: DesignTokens.Settings.searchWidth,
+            height: DesignTokens.Settings.searchHeight
+        )
+        .background(Capsule().fill(surface.searchField))
+        .accessibilityElement(children: .contain)
+    }
+
+    /// The live daemon row. It uses daVinci's own app icon and the daemon's
+    /// live state; selecting it opens the Server pane, so Server is not
+    /// repeated in the groups below.
     private var statusRow: some View {
         Button {
             selection = .server
             focused = true
         } label: {
-            SettingsStatusRow(
-                status: daemon.sidebarState,
-                isSelected: selection == .server
-            )
+            HStack(spacing: DesignTokens.Settings.statusTextGap) {
+                Image(nsImage: NSApp.applicationIconImage)
+                    .resizable()
+                    .frame(
+                        width: DesignTokens.Size.settingsStatusTile,
+                        height: DesignTokens.Size.settingsStatusTile
+                    )
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                    Text(SettingsPane.server.title)
+                        .font(.body)
+                        .foregroundStyle(.primary)
+                    Text(daemon.sidebarState.label)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, DesignTokens.Space.xs)
+            .frame(height: DesignTokens.Settings.statusRowHeight)
+            .background(rowBackground(selected: selection == .server, hovered: hovered == .server))
+            .contentShape(RoundedRectangle(cornerRadius: DesignTokens.Settings.selectionRadius))
         }
         .buttonStyle(.plain)
         .focusable(false)
         .accessibilityAddTraits(selection == .server ? .isSelected : [])
-        .listRowInsets(rowInsets)
         .onHover { hovering in
             if hovering {
                 hovered = .server
@@ -82,7 +169,6 @@ struct SettingsSidebar: View {
         // the title as the value as well.
         .accessibilityValue(pane.title)
         .accessibilityAddTraits(selection == pane ? .isSelected : [])
-        .listRowInsets(rowInsets)
         .onHover { hovering in
             if hovering {
                 hovered = pane
@@ -90,6 +176,19 @@ struct SettingsSidebar: View {
                 hovered = nil
             }
         }
+    }
+
+    private func rowBackground(selected: Bool, hovered: Bool) -> some View {
+        RoundedRectangle(
+            cornerRadius: DesignTokens.Settings.selectionRadius,
+            style: .continuous
+        )
+        .fill(
+            selected
+                ? surface.selection
+                : (hovered ? surface.hover : Color.clear)
+        )
+        .frame(height: DesignTokens.Settings.selectionHeight)
     }
 
     /// The selection order for the arrow keys: the status row, then each
@@ -107,104 +206,117 @@ struct SettingsSidebar: View {
             selection = next
         }
     }
+}
 
-    private var rowInsets: EdgeInsets {
-        EdgeInsets(
-            top: 0,
-            leading: DesignTokens.Space.m,
-            bottom: 0,
-            trailing: DesignTokens.Space.m
-        )
+/// The native search field without its own bezel. The capsule around it is
+/// the sidebar's own surface, so the field reaches the measured frame.
+struct SettingsSearchField: NSViewRepresentable {
+    @Binding var text: String
+    var focusRequests: Int
+    var onSubmit: () -> Void
+
+    func makeNSView(context: Context) -> NSSearchField {
+        let field = NSSearchField()
+        field.placeholderString = "Search Settings"
+        field.font = DesignTokens.Font.body
+        field.isBordered = false
+        field.isBezeled = false
+        field.drawsBackground = false
+        field.focusRingType = .none
+        field.sendsSearchStringImmediately = true
+        field.sendsWholeSearchString = false
+        field.delegate = context.coordinator
+        field.setAccessibilityLabel("Search Settings")
+        field.translatesAutoresizingMaskIntoConstraints = false
+        field.heightAnchor.constraint(
+            equalToConstant: DesignTokens.Settings.searchHeight
+        ).isActive = true
+        return field
+    }
+
+    func updateNSView(_ field: NSSearchField, context: Context) {
+        if field.stringValue != text {
+            field.stringValue = text
+        }
+        context.coordinator.onSubmit = onSubmit
+        guard context.coordinator.focusRequests != focusRequests else { return }
+        context.coordinator.focusRequests = focusRequests
+        DispatchQueue.main.async {
+            field.window?.makeFirstResponder(field)
+        }
+    }
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(text: $text, onSubmit: onSubmit, focusRequests: focusRequests)
+    }
+
+    final class Coordinator: NSObject, NSSearchFieldDelegate {
+        let text: Binding<String>
+        var onSubmit: () -> Void
+        var focusRequests: Int
+
+        init(text: Binding<String>, onSubmit: @escaping () -> Void, focusRequests: Int) {
+            self.text = text
+            self.onSubmit = onSubmit
+            self.focusRequests = focusRequests
+        }
+
+        func controlTextDidChange(_ notification: Notification) {
+            guard let field = notification.object as? NSSearchField else { return }
+            text.wrappedValue = field.stringValue
+        }
+
+        func control(_ control: NSControl, textView: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard selector == #selector(NSResponder.insertNewline(_:)) else { return false }
+            onSubmit()
+            return true
+        }
     }
 }
 
-/// One sidebar row: a category-tinted rounded symbol tile and the title.
+/// One sidebar row: a 20 pt gradient tile and the title. The row draws the one
+/// rounded selection fill; the title is semibold when selected.
 struct SettingsSidebarRow: View {
     let pane: SettingsPane
     var isSelected = false
     var showsHover = false
+    @Environment(\.settingsSurface) private var surface
 
     var body: some View {
-        HStack(spacing: DesignTokens.Space.m) {
+        HStack(spacing: DesignTokens.Settings.rowTileGap) {
             SettingsSymbolTile(
                 pane: pane,
                 side: DesignTokens.Size.settingsTile,
-                symbolSize: DesignTokens.Icon.settingsTile
+                symbolSize: DesignTokens.Settings.tileSymbol
             )
             Text(pane.title)
                 .font(.body)
+                .fontWeight(isSelected ? .semibold : .regular)
+                .foregroundStyle(.primary)
                 .lineLimit(1)
             Spacer(minLength: 0)
         }
+        .padding(.horizontal, DesignTokens.Space.xs)
         .frame(height: DesignTokens.Height.settingsRow)
-        .padding(.horizontal, DesignTokens.Space.s)
-        .background(rowBackground)
-        .contentShape(Rectangle())
-    }
-
-    /// One rounded fill for the selection and a quiet hover fill otherwise.
-    /// There is never an accent fill, border or second highlight.
-    @ViewBuilder private var rowBackground: some View {
-        RoundedRectangle(
-            cornerRadius: DesignTokens.Radius.control,
-            style: .continuous
-        )
-        .fill(backgroundColor)
-    }
-
-    private var backgroundColor: Color {
-        if isSelected {
-            return Color(nsColor: DesignTokens.Color.settingsSelection)
-        }
-        if showsHover {
-            return Color(nsColor: DesignTokens.Fill.hover)
-        }
-        return .clear
-    }
-}
-
-/// The first sidebar row: the Server tile, its title and the live daemon
-/// state. The state is read from the same `DaemonStatusModel` the Server pane
-/// shows, so the row never uses a fixed label.
-struct SettingsStatusRow: View {
-    let status: DaemonSidebarState
-    var isSelected = false
-
-    var body: some View {
-        HStack(spacing: DesignTokens.Space.m) {
-            SettingsSymbolTile(
-                pane: .server,
-                side: DesignTokens.Size.settingsStatusTile,
-                symbolSize: DesignTokens.Icon.sidebar
-            )
-            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
-                Text(SettingsPane.server.title)
-                    .font(.body)
-                Text(status.label)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(.vertical, DesignTokens.Space.xs)
-        .padding(.horizontal, DesignTokens.Space.s)
         .background {
             RoundedRectangle(
-                cornerRadius: DesignTokens.Radius.control,
+                cornerRadius: DesignTokens.Settings.selectionRadius,
                 style: .continuous
             )
             .fill(
                 isSelected
-                    ? Color(nsColor: DesignTokens.Color.settingsSelection)
-                    : .clear
+                    ? surface.selection
+                    : (showsHover ? surface.hover : Color.clear)
             )
+            .frame(height: DesignTokens.Settings.selectionHeight)
         }
+        .contentShape(RoundedRectangle(cornerRadius: DesignTokens.Settings.selectionRadius))
     }
 }
 
-/// The rounded-square symbol tile. Its colour is the only tinted chrome in the
-/// window; the symbol stays legible on it in every appearance.
+/// The rounded-square symbol tile. A tinted section uses the system category
+/// colour's own gradient with a white symbol; the near-black utility tile uses
+/// a coloured or multicolour symbol, as the native Settings does.
 struct SettingsSymbolTile: View {
     let pane: SettingsPane
     let side: CGFloat
@@ -212,17 +324,38 @@ struct SettingsSymbolTile: View {
 
     var body: some View {
         RoundedRectangle(
-            cornerRadius: DesignTokens.Radius.control,
+            cornerRadius: DesignTokens.Settings.tileRadius,
             style: .continuous
         )
-        .fill(Color(nsColor: pane.tileColor))
+        .fill(fillStyle)
         .frame(width: side, height: side)
         .overlay {
             Image(systemName: pane.symbol)
+                .symbolRenderingMode(
+                    pane.tileRendering == .multicolor ? .multicolor : .monochrome
+                )
                 .font(.system(size: symbolSize, weight: .semibold))
-                .foregroundStyle(Color(nsColor: .alternateSelectedControlTextColor))
+                .foregroundStyle(symbolStyle)
         }
         .accessibilityHidden(true)
+    }
+
+    private var fillStyle: AnyShapeStyle {
+        switch pane.tileStyle {
+        case .tinted(let color):
+            return AnyShapeStyle(Color(nsColor: color).gradient)
+        case .dark:
+            return AnyShapeStyle(Color(nsColor: DesignTokens.Color.settingsTileDark))
+        }
+    }
+
+    private var symbolStyle: Color {
+        switch pane.tileStyle {
+        case .tinted:
+            return Color(nsColor: DesignTokens.Color.settingsTileSymbol)
+        case .dark:
+            return Color(nsColor: pane.tileSymbolColor)
+        }
     }
 }
 

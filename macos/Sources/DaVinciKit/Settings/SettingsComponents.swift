@@ -22,8 +22,13 @@ struct SettingsForm<Content: View>: View {
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
-        .background(Color.clear)
+        .background(surface.content)
+        .contentMargins(.top, -DesignTokens.Settings.formTopCorrection, for: .scrollContent)
+        .contentMargins(.horizontal, 0, for: .scrollContent)
+        .listRowBackground(surface.card)
     }
+
+    @Environment(\.settingsSurface) private var surface
 }
 
 /// A row title with an optional one-line explanation beneath it.
@@ -40,6 +45,7 @@ struct SettingsRowLabel: View {
         VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
             Text(title)
                 .font(.body)
+                .foregroundStyle(.primary)
             if let detail {
                 Text(detail)
                     .font(.subheadline)
@@ -50,21 +56,32 @@ struct SettingsRowLabel: View {
     }
 }
 
-/// A note under a card, in the secondary caption style.
+/// A note under a card, in the secondary caption style, optionally led by an
+/// `info.circle` glyph.
 struct SettingsFooterNote: View {
     let text: String
+    let icon: String?
 
-    init(_ text: String) {
+    init(_ text: String, icon: String? = nil) {
         self.text = text
+        self.icon = icon
     }
 
     var body: some View {
-        Text(text)
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.leading)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Space.xs) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

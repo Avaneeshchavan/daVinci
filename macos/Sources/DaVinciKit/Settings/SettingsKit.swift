@@ -1,0 +1,511 @@
+import AppKit
+import SwiftUI
+
+/// A sub-page pushed from a pane's detail column. The id identifies the page
+/// in the navigation history; the title becomes the toolbar title.
+struct SettingsSubpage: Identifiable {
+    let id: String
+    let title: String
+    let content: AnyView
+}
+
+/// The action a `SettingsNavigationRow` uses to push its destination. The
+/// default value is inert and the action is set on the main actor by
+/// `SettingsView`, so the unchecked conformance is limited to that constant.
+struct SettingsPushAction: @unchecked Sendable {
+    let push: (SettingsSubpage) -> Void
+
+    func callAsFunction(_ subpage: SettingsSubpage) {
+        push(subpage)
+    }
+}
+
+private struct SettingsPushKey: EnvironmentKey {
+    static let defaultValue = SettingsPushAction { _ in }
+}
+
+extension EnvironmentValues {
+    var settingsPush: SettingsPushAction {
+        get { self[SettingsPushKey.self] }
+        set { self[SettingsPushKey.self] = newValue }
+    }
+}
+
+/// A grouped section with a 13 pt semibold header in the label colour, an
+/// optional one-line subtitle, an optional trailing header accessory and an
+/// optional footer note. It is a native `Section`, so the grouped form still
+/// draws the measured card.
+struct SettingsSection<Content: View, Accessory: View, Footer: View>: View {
+    let title: String
+    var subtitle: String?
+    @ViewBuilder var content: Content
+    @ViewBuilder var accessory: Accessory
+    @ViewBuilder var footer: Footer
+
+    init(
+        _ title: String,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder accessory: () -> Accessory,
+        @ViewBuilder footer: () -> Footer
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.content = content()
+        self.accessory = accessory()
+        self.footer = footer()
+    }
+
+    var body: some View {
+        Section {
+            content
+        } header: {
+            HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Space.s) {
+                VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                    Text(title)
+                        .font(.headline)
+                        .foregroundStyle(.primary)
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 0)
+                accessory
+            }
+            .textCase(nil)
+        } footer: {
+            footer
+        }
+    }
+}
+
+extension SettingsSection where Accessory == EmptyView, Footer == EmptyView {
+    init(_ title: String, subtitle: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(
+            title,
+            subtitle: subtitle,
+            content: content,
+            accessory: { EmptyView() },
+            footer: { EmptyView() }
+        )
+    }
+}
+
+extension SettingsSection where Accessory == EmptyView {
+    init(
+        _ title: String,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder footer: () -> Footer
+    ) {
+        self.init(
+            title,
+            subtitle: subtitle,
+            content: content,
+            accessory: { EmptyView() },
+            footer: footer
+        )
+    }
+}
+
+/// The 20 pt `info.circle` help button. It opens one native popover with a
+/// sentence, the same control the native Settings uses for an explanation
+/// that would crowd the row.
+struct SettingsHelpButton: View {
+    let text: String
+    @State private var showsPopover = false
+
+    var body: some View {
+        Button {
+            showsPopover.toggle()
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: DesignTokens.Settings.helpSymbol))
+                .foregroundStyle(.secondary)
+        }
+        .buttonStyle(.borderless)
+        .help("More information")
+        .accessibilityLabel("More information")
+        .popover(isPresented: $showsPopover, arrowEdge: .bottom) {
+            Text(text)
+                .font(.body)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: DesignTokens.Settings.helpPopoverWidth, alignment: .leading)
+                .padding(DesignTokens.Space.l)
+        }
+    }
+}
+
+/// A row that pushes a sub-page inside the detail column. Back and Forward
+/// include the sub-page, and the toolbar title follows it.
+struct SettingsNavigationRow<Destination: View>: View {
+    let title: String
+    var detail: String?
+    var icon: String?
+    @ViewBuilder var destination: Destination
+    @Environment(\.settingsPush) private var push
+
+    init(
+        _ title: String,
+        detail: String? = nil,
+        icon: String? = nil,
+        @ViewBuilder destination: () -> Destination
+    ) {
+        self.title = title
+        self.detail = detail
+        self.icon = icon
+        self.destination = destination()
+    }
+
+    var body: some View {
+        Button {
+            push(
+                SettingsSubpage(
+                    id: title,
+                    title: title,
+                    content: AnyView(destination)
+                )
+            )
+        } label: {
+            HStack(spacing: DesignTokens.Space.m) {
+                if let icon {
+                    Image(systemName: icon)
+                        .font(.system(size: DesignTokens.Icon.settingsTile))
+                        .foregroundStyle(.secondary)
+                        .frame(width: DesignTokens.Settings.helpSymbol)
+                        .accessibilityHidden(true)
+                }
+                SettingsRowLabel(title, detail: detail)
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: DesignTokens.Icon.settingsTile))
+                    .foregroundStyle(.tertiary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(detail ?? "")
+        .accessibilityHint("Opens \(title)")
+    }
+}
+
+/// A row of selectable tiles with a caption under each, the native Settings
+/// appearance picker. A group may carry a title, and a divider separates two
+/// groups. The selected tile has a ring with a gap and a bold caption.
+struct SettingsTilePicker<Value: Hashable>: View {
+    struct Option: Identifiable {
+        let value: Value
+        let title: String
+        var symbol: String?
+        var preview: AnyView?
+
+        var id: Value { value }
+
+        init(value: Value, title: String, symbol: String? = nil, preview: AnyView? = nil) {
+            self.value = value
+            self.title = title
+            self.symbol = symbol
+            self.preview = preview
+        }
+    }
+
+    struct Group: Identifiable {
+        let id: Int
+        var title: String?
+        var options: [Option]
+
+        init(id: Int = 0, title: String? = nil, options: [Option]) {
+            self.id = id
+            self.title = title
+            self.options = options
+        }
+    }
+
+    @Binding var selection: Value
+    let groups: [Group]
+    var tileWidth = DesignTokens.Settings.pickerTileWidth
+    var tileHeight = DesignTokens.Settings.pickerTileHeight
+    @Environment(\.settingsSurface) private var surface
+
+    init(
+        selection: Binding<Value>,
+        groups: [Group],
+        tileWidth: CGFloat = DesignTokens.Settings.pickerTileWidth,
+        tileHeight: CGFloat = DesignTokens.Settings.pickerTileHeight
+    ) {
+        _selection = selection
+        self.groups = groups
+        self.tileWidth = tileWidth
+        self.tileHeight = tileHeight
+    }
+
+    init(
+        selection: Binding<Value>,
+        options: [Option],
+        tileWidth: CGFloat = DesignTokens.Settings.pickerTileWidth,
+        tileHeight: CGFloat = DesignTokens.Settings.pickerTileHeight
+    ) {
+        self.init(
+            selection: selection,
+            groups: [Group(options: options)],
+            tileWidth: tileWidth,
+            tileHeight: tileHeight
+        )
+    }
+
+    private var orderedOptions: [Option] { groups.flatMap(\.options) }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: DesignTokens.Space.l) {
+            ForEach(Array(groups.enumerated()), id: \.element.id) { index, group in
+                if index > 0 {
+                    Divider()
+                        .frame(height: tileHeight + DesignTokens.Settings.pickerCaptionGap + DesignTokens.Height.row)
+                }
+                VStack(alignment: .leading, spacing: DesignTokens.Space.s) {
+                    if let title = group.title {
+                        Text(title)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(alignment: .top, spacing: DesignTokens.Space.m) {
+                        ForEach(group.options) { option in
+                            tile(option)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(group.title ?? "Choices")
+            }
+        }
+        .onMoveCommand(perform: move)
+    }
+
+    private func tile(_ option: Option) -> some View {
+        Button {
+            selection = option.value
+        } label: {
+            VStack(spacing: DesignTokens.Settings.pickerCaptionGap) {
+                preview(option)
+                Text(option.title)
+                    .font(selection == option.value ? .headline : .subheadline)
+                    .foregroundStyle(selection == option.value ? .primary : .secondary)
+                    .lineLimit(1)
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(option.title)
+        .accessibilityAddTraits(selection == option.value ? [.isSelected] : [])
+    }
+
+    @ViewBuilder private func preview(_ option: Option) -> some View {
+        let shape = RoundedRectangle(
+            cornerRadius: DesignTokens.Settings.pickerTileRadius,
+            style: .continuous
+        )
+        if let preview = option.preview {
+            preview
+                .frame(width: tileWidth, height: tileHeight)
+                .clipShape(shape)
+                .overlay { selectionRing(option) }
+        } else {
+            shape
+                .fill(surface.field)
+                .frame(width: tileWidth, height: tileHeight)
+                .overlay {
+                    if let symbol = option.symbol {
+                        Image(systemName: symbol)
+                            .font(.system(size: DesignTokens.Settings.statusHeaderIcon))
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .overlay { selectionRing(option) }
+        }
+    }
+
+    @ViewBuilder private func selectionRing(_ option: Option) -> some View {
+        if selection == option.value {
+            RoundedRectangle(
+                cornerRadius: DesignTokens.Settings.pickerTileRadius
+                    + DesignTokens.Settings.pickerRingGap
+                    + DesignTokens.Settings.pickerRingWidth,
+                style: .continuous
+            )
+            .strokeBorder(
+                Color(nsColor: .tertiaryLabelColor),
+                lineWidth: DesignTokens.Settings.pickerRingWidth
+            )
+            .padding(-(DesignTokens.Settings.pickerRingGap + DesignTokens.Settings.pickerRingWidth))
+        }
+    }
+
+    private func move(_ direction: MoveCommandDirection) {
+        let options = orderedOptions
+        guard !options.isEmpty else { return }
+        let current = options.firstIndex { $0.value == selection } ?? 0
+        let step: Int
+        switch direction {
+        case .left, .up: step = -1
+        case .right, .down: step = 1
+        default: return
+        }
+        let next = current + step
+        guard options.indices.contains(next) else { return }
+        selection = options[next].value
+    }
+}
+
+/// A native segmented picker whose segments are an icon and a title, the
+/// Settings convention for a small set of exclusive choices.
+struct SettingsIconSegmented<Value: Hashable>: View {
+    struct Option: Identifiable {
+        let value: Value
+        let title: String
+        let symbol: String
+
+        var id: Value { value }
+    }
+
+    @Binding var selection: Value
+    let options: [Option]
+
+    var body: some View {
+        Picker("", selection: $selection) {
+            ForEach(options) { option in
+                Label(option.title, systemImage: option.symbol)
+                    .tag(option.value)
+            }
+        }
+        .pickerStyle(.segmented)
+        .labelsHidden()
+    }
+}
+
+/// A 36 pt circular copy button. It copies the value, swaps to a checkmark
+/// for a moment and carries a VoiceOver label.
+struct SettingsCopyButton: View {
+    let value: String
+    var label: String = "Copy"
+    @State private var copied = false
+
+    var body: some View {
+        Button {
+            copy()
+        } label: {
+            Image(systemName: copied ? "checkmark" : "doc.on.doc")
+                .frame(
+                    width: DesignTokens.Settings.copyButton,
+                    height: DesignTokens.Settings.copyButton
+                )
+        }
+        .buttonStyle(.bordered)
+        .buttonBorderShape(.circle)
+        .controlSize(.regular)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    private func copy() {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(value, forType: .string)
+        copied = true
+        Task {
+            try? await Task.sleep(for: .seconds(DesignTokens.Settings.copyFeedback))
+            copied = false
+        }
+    }
+}
+
+/// A status row with a 32 pt symbol, an optional badge, a semibold title, a
+/// secondary subtitle and a trailing capsule button.
+struct SettingsStatusHeaderRow: View {
+    let icon: String
+    var badge: String?
+    let title: String
+    var subtitle: String?
+    var actionTitle: String?
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.m) {
+            ZStack(alignment: .bottomTrailing) {
+                RoundedRectangle(
+                    cornerRadius: DesignTokens.Settings.tileRadius,
+                    style: .continuous
+                )
+                .fill(Color(nsColor: DesignTokens.Color.settingsTileDark))
+                .frame(
+                    width: DesignTokens.Settings.statusHeaderIcon,
+                    height: DesignTokens.Settings.statusHeaderIcon
+                )
+                .overlay {
+                    Image(systemName: icon)
+                        .font(.system(size: DesignTokens.Settings.statusHeaderBadge))
+                        .foregroundStyle(Color(nsColor: DesignTokens.Color.settingsTileSymbol))
+                }
+                if let badge {
+                    Image(systemName: badge)
+                        .font(.system(size: DesignTokens.Settings.statusHeaderBadge))
+                        .foregroundStyle(Color(nsColor: DesignTokens.Color.settingsTileGreen))
+                        .background(Circle().fill(Color(nsColor: .windowBackgroundColor)))
+                        .offset(
+                            x: DesignTokens.Space.xxs,
+                            y: DesignTokens.Space.xxs
+                        )
+                }
+            }
+            .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                Text(title)
+                    .font(.headline)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 0)
+            if let actionTitle, let action {
+                Button(actionTitle, action: action)
+                    .buttonBorderShape(.capsule)
+            }
+        }
+    }
+}
+
+/// The Developer pane's configuration sub-page. It keeps the real file
+/// actions and adds the kit's copy button; Back returns to the pane.
+struct SettingsConfigurationPage: View {
+    @ObservedObject var model: SettingsModel
+
+    var body: some View {
+        SettingsForm(model: model) {
+            Section("Configuration File") {
+                SettingsControlRow(title: "Location", detail: model.fileURL.path) {
+                    SettingsCopyButton(
+                        value: model.fileURL.path,
+                        label: "Copy the configuration file path"
+                    )
+                }
+                SettingsControlRow(
+                    title: "config.toml",
+                    detail: "Hand edits apply live. A line that can't be used is reported in this window."
+                ) {
+                    HStack {
+                        Button("Show in Finder") {
+                            NSWorkspace.shared.activateFileViewerSelecting([model.fileURL])
+                        }
+                        Button("Open") {
+                            NSWorkspace.shared.open(model.fileURL)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

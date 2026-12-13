@@ -109,16 +109,26 @@ public enum DesignTokens {
     /// Settings sidebar tints. They are the only decorative chrome colour and
     /// the system category tints adapt to light, dark and Increase Contrast.
     public enum Color {
-        /// The selected Settings row. Quiet grey in both appearances; the
-        /// blue accent selection is never used here.
+        /// The system fill the Settings selection used before D48. Kept for
+        /// callers outside the shell; the sidebar selection now derives from
+        /// the terminal palette.
         public static var settingsSelection: NSColor { .unemphasizedSelectedContentBackgroundColor }
+        /// A neutral tile: System Settings convention for utility sections.
+        public static var settingsTileGrey: NSColor { .systemGray }
         public static var settingsTileBlue: NSColor { .systemBlue }
         public static var settingsTilePurple: NSColor { .systemPurple }
+        /// A symbol tint on the near-black tile, as the native Settings uses
+        /// for its terminal section.
         public static var settingsTileGreen: NSColor { .systemGreen }
         public static var settingsTileOrange: NSColor { .systemOrange }
         public static var settingsTileRed: NSColor { .systemRed }
         public static var settingsTileTeal: NSColor { .systemTeal }
         public static var settingsTileIndigo: NSColor { .systemIndigo }
+        /// The near-black tile and its symbol, as the native Settings uses for
+        /// appearance and terminal sections. The value is fixed in both
+        /// appearances because it is a tile, not a surface.
+        public static var settingsTileDark: NSColor { NSColor(white: 0.13, alpha: 1) }
+        public static var settingsTileSymbol: NSColor { .white }
         /// Remote-host status. A dot reports a connection fact, not decoration:
         /// green is connected, orange is working, red needs attention.
         public static var settingsStatusConnected: NSColor { .systemGreen }
@@ -276,12 +286,13 @@ public enum DesignTokens {
 
     /// Fixed sizes that are neither a height nor a spacing.
     public enum Size {
-        /// The Settings window's content size in points.
-        public static let settingsWindow = NSSize(width: 900, height: 720)
+        /// The Settings window's content size in points, measured from the
+        /// native Settings frame at 2×.
+        public static let settingsWindow = NSSize(width: 899, height: 739)
         /// The smallest Settings window. A saved frame may restore this size.
-        public static let settingsWindowMinimum = NSSize(width: 820, height: 600)
-        /// The Settings sidebar's fixed width.
-        public static let settingsSidebar: CGFloat = 220
+        public static let settingsWindowMinimum = NSSize(width: 760, height: 560)
+        /// The Settings sidebar's fixed width, measured from the separator.
+        public static let settingsSidebar: CGFloat = 214
         /// A Settings sidebar row's colored symbol tile.
         public static let settingsTile: CGFloat = 20
         /// The Server status row's colored symbol tile.
@@ -328,6 +339,9 @@ public enum DesignTokens {
     public enum Line {
         /// Pane hairline in `separatorColor`, drawn only with Increase Contrast.
         public static let paneEdge: CGFloat = 0.5
+        /// The Settings sidebar separator, one device pixel at 2×. The native
+        /// frame measures a single sampled separator-coloured line.
+        public static let settingsSeparator: CGFloat = 0.5
     }
 
     // MARK: Focus
@@ -373,7 +387,7 @@ public enum DesignTokens {
         /// Monochrome sidebar symbol in Settings.
         public static let sidebar: CGFloat = 16
         /// A Settings sidebar row's symbol, inside the 20 pt tile.
-        public static let settingsTile: CGFloat = 11
+        public static let settingsTile: CGFloat = 12
         /// A pane header control's symbol. Small and quiet next to the title.
         public static let paneControl: CGFloat = 11
         /// The foreground program's own icon at the leading edge of the pane
@@ -551,6 +565,202 @@ public enum DesignTokens {
         /// Zero when Reduce Motion is on, so callers never branch.
         @MainActor public var effectiveDuration: TimeInterval {
             NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : duration
+        }
+    }
+
+    // MARK: Settings shell
+
+    /// The Settings window's measured shell and its tone derivation. Every
+    /// metric is from the native Settings frame at 2×; the tones derive from
+    /// the effective terminal palette background so the chrome follows the
+    /// theme, the appearance and the system accessibility settings.
+    public enum Settings {
+        /// The search field's frame: top edge from the window, width and
+        /// height, and the inset from each sidebar edge.
+        public static let searchTop: CGFloat = 64
+        public static let searchWidth: CGFloat = 194
+        public static let searchHeight: CGFloat = 27
+        public static let searchInset: CGFloat = 10
+        /// The gap from the search field to the Server status row, the status
+        /// row's height, and the gap on to the first group.
+        public static let searchToStatus: CGFloat = 13.5
+        public static let statusRowHeight: CGFloat = 40
+        public static let statusToGroup: CGFloat = 12
+        /// The status row's icon leading inset, icon side and text gap.
+        public static let statusLeading: CGFloat = 15
+        public static let statusTextGap: CGFloat = 8.5
+        /// A row's text leading edge from the sidebar edge and the gap after
+        /// its tile. Both are measured from the row fill's leading edge at 10.
+        public static let rowTextLeading: CGFloat = 43.5
+        public static let rowTileGap: CGFloat = 7.5
+        /// The selection fill's inset from the sidebar edge and its height.
+        public static let selectionInset: CGFloat = 10
+        public static let selectionHeight: CGFloat = 31
+        public static let selectionRadius: CGFloat = 8
+        /// The gap between two sidebar groups.
+        public static let groupGap: CGFloat = 13
+        /// The tile's corner radius and symbol size.
+        public static let tileRadius: CGFloat = 5
+        public static let tileSymbol: CGFloat = 12
+        /// The trailing toolbar control's square, and the pane title's offset
+        /// from the sidebar edge.
+        public static let toolbarControl: CGFloat = 36
+        public static let toolbarTitleLeading: CGFloat = 95
+        /// The content's first card top and its insets from the sidebar and the
+        /// window's trailing edge.
+        public static let cardTop: CGFloat = 64
+        /// The grouped form's own top inset is measured at 20 pt; the form
+        /// content starts 12 pt below the toolbar, so the form removes 8 pt to
+        /// put the first card top at `cardTop`.
+        public static let formTopCorrection: CGFloat = 8
+        public static let cardLeading: CGFloat = 21
+        public static let cardTrailing: CGFloat = 20
+        /// A row's text inset inside a card.
+        public static let cardRowInset: CGFloat = 10
+        /// The distance from a section header's baseline to its card.
+        public static let sectionHeaderGap: CGFloat = 18
+        /// The help button, its popover width and the copy button.
+        public static let helpSymbol: CGFloat = 20
+        public static let helpPopoverWidth: CGFloat = 240
+        public static let copyButton: CGFloat = 36
+        /// How long the copy button shows its checkmark.
+        public static let copyFeedback: TimeInterval = 1.2
+        /// The status header row's icon and badge.
+        public static let statusHeaderIcon: CGFloat = 32
+        public static let statusHeaderBadge: CGFloat = 12
+        /// The tile picker's tile and its caption.
+        public static let pickerTileWidth: CGFloat = 112
+        public static let pickerTileHeight: CGFloat = 84
+        public static let pickerTileRadius: CGFloat = 12
+        public static let pickerRingWidth: CGFloat = 3
+        public static let pickerRingGap: CGFloat = 3
+        public static let pickerCaptionGap: CGFloat = 6
+        /// The tile gradient's lift toward white at its top edge.
+        public static let tileGradientLift: CGFloat = 0.16
+        /// The near-black tile's white value, the same in both appearances.
+        public static let tileDark: CGFloat = 0.13
+        /// The alpha of the sidebar tint over the behind-window material. Over
+        /// a dark desktop it settles the measured tone.
+        public static let sidebarTintAlphaDark: CGFloat = 0.85
+        public static let sidebarTintAlphaLight: CGFloat = 0.70
+        /// The selected and hovered row overlays. White in dark, black in
+        /// light; Increase Contrast strengthens the selection.
+        public static let selectionAlphaDark: CGFloat = 0.033
+        public static let selectionAlphaLight: CGFloat = 0.055
+        public static let selectionAlphaIncreaseContrast: CGFloat = 0.10
+        public static let hoverAlphaDark: CGFloat = 0.016
+        public static let hoverAlphaLight: CGFloat = 0.028
+        /// The shell tones as fractions of the palette background. Dark darkens
+        /// the background for the content base and lifts each surface from it;
+        /// light mirrors the system light grouped look.
+        public static let darkContentBlacken: CGFloat = 0.50
+        public static let darkSidebarLift: CGFloat = 0.017
+        public static let darkCardLift: CGFloat = 0.030
+        public static let darkSearchLift: CGFloat = 0.070
+        public static let darkFieldLift: CGFloat = 0.085
+        public static let darkControlLift: CGFloat = 0.079
+        public static let lightContentBlacken: CGFloat = 0.045
+        public static let lightSidebarBlacken: CGFloat = 0.085
+        public static let lightCardLift: CGFloat = 0.85
+        public static let lightSearchBlacken: CGFloat = 0.060
+        public static let lightFieldBlacken: CGFloat = 0.030
+        public static let lightControlBlacken: CGFloat = 0.080
+
+        /// The shell surfaces. They resolve from the terminal palette's
+        /// background for the appearance, so a theme or appearance change is
+        /// one redraw and Increase Contrast keeps the text legible. The
+        /// content base is darkened once; every other tone is lifted from that
+        /// base, which is how the native frame reads: sidebar, card, search and
+        /// fields are steps above the content.
+        public enum Surface {
+            public enum Tone: Sendable {
+                case content
+                case sidebar
+                case card
+                case selection
+                case hover
+                case searchField
+                case field
+                case control
+            }
+
+            /// The palette background resolved for the appearance. The palette
+            /// itself is the same one the terminal and its preview use.
+            public static func paletteBackground(dark: Bool) -> NSColor {
+                let variant: TerminalThemeVariant = dark ? .dark : .light
+                let background = TerminalTheme.palette(for: variant).background
+                return NSColor(
+                    srgbRed: CGFloat(background.red),
+                    green: CGFloat(background.green),
+                    blue: CGFloat(background.blue),
+                    alpha: 1
+                )
+            }
+
+            /// A resolved tone. Selection and hover are overlays and carry
+            /// their own alpha.
+            public static func resolve(_ tone: Tone, dark: Bool) -> NSColor {
+                let base = contentBase(dark: dark)
+                let increaseContrast = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+                switch tone {
+                case .content:
+                    return base
+                case .sidebar:
+                    return dark
+                        ? blended(base, darkSidebarLift, .white)
+                        : blended(base, lightSidebarBlacken, .black)
+                case .card:
+                    return blended(base, dark ? darkCardLift : lightCardLift, .white)
+                case .searchField:
+                    return dark
+                        ? blended(base, darkSearchLift, .white)
+                        : blended(base, lightSearchBlacken, .black)
+                case .field:
+                    return dark
+                        ? blended(base, darkFieldLift, .white)
+                        : blended(base, lightFieldBlacken, .black)
+                case .control:
+                    return dark
+                        ? blended(base, darkControlLift, .white)
+                        : blended(base, lightControlBlacken, .black)
+                case .selection:
+                    let alpha = increaseContrast
+                        ? selectionAlphaIncreaseContrast
+                        : (dark ? selectionAlphaDark : selectionAlphaLight)
+                    return (dark ? NSColor.white : NSColor.black).withAlphaComponent(alpha)
+                case .hover:
+                    return (dark ? NSColor.white : NSColor.black)
+                        .withAlphaComponent(dark ? hoverAlphaDark : hoverAlphaLight)
+                }
+            }
+
+            private static func contentBase(dark: Bool) -> NSColor {
+                blended(
+                    paletteBackground(dark: dark),
+                    dark ? darkContentBlacken : lightContentBlacken,
+                    .black
+                )
+            }
+
+            /// Interpolates the sRGB components by hand. AppKit's
+            /// `blended(withFraction:of:)` moves through a different space and
+            /// does not give the measured step, as the tone checks show.
+            private static func blended(
+                _ base: NSColor,
+                _ fraction: CGFloat,
+                _ target: NSColor
+            ) -> NSColor {
+                guard let resolved = base.usingColorSpace(.sRGB),
+                      let other = target.usingColorSpace(.sRGB)
+                else { return base }
+                let f = min(max(fraction, 0), 1)
+                return NSColor(
+                    srgbRed: resolved.redComponent * (1 - f) + other.redComponent * f,
+                    green: resolved.greenComponent * (1 - f) + other.greenComponent * f,
+                    blue: resolved.blueComponent * (1 - f) + other.blueComponent * f,
+                    alpha: 1
+                )
+            }
         }
     }
 

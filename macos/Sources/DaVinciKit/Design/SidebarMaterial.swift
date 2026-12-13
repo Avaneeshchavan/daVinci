@@ -8,15 +8,17 @@ import SwiftUI
 struct SidebarMaterial: NSViewRepresentable {
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = DesignTokens.Glass.sidebarMaterial
+        view.material = DesignTokens.Glass.paneFallbackMaterial
         view.blendingMode = .behindWindow
-        view.state = .followsWindowActiveState
+        // Pinned active for one sidebar tone in and out of key, the same
+        // choice D47 makes for the pane card material.
+        view.state = .active
         view.setAccessibilityElement(false)
         return view
     }
 
     func updateNSView(_ view: NSVisualEffectView, context: Context) {
-        view.material = DesignTokens.Glass.sidebarMaterial
+        view.material = DesignTokens.Glass.paneFallbackMaterial
     }
 }
 

@@ -123,6 +123,14 @@ public enum MainMenuBuilder {
         )
         settings.target = settingsTarget
         settings.identifier = NSUserInterfaceItemIdentifier(ShortcutAction.settings.rawValue)
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            settings.image = NSImage(
+                systemSymbolName: "gearshape",
+                accessibilityDescription: nil
+            )
+        }
+        #endif
         menu.addItem(.separator())
 
         let hide = menu.addItem(
