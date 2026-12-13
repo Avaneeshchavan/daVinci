@@ -8,6 +8,7 @@ enum SettingsChecks {
     static func run(_ check: (String, Bool) -> Void) {
         sidebarChecks(check)
         shellTokenChecks(check)
+        shellKitChecks(check)
         historyChecks(check)
         sidebarStatusChecks(check)
         searchFilterChecks(check)
@@ -31,8 +32,9 @@ enum SettingsChecks {
 
     private static func sidebarChecks(_ check: (String, Bool) -> Void) {
         let expected = [
-            ["general", "machines", "interface", "themes", "terminal"],
-            ["shortcuts", "notifications"],
+            ["general", "machines"],
+            ["interface", "themes"],
+            ["terminal", "shortcuts", "notifications"],
             ["developer"],
         ]
         check(
@@ -120,11 +122,11 @@ enum SettingsChecks {
     private static func shellTokenChecks(_ check: (String, Bool) -> Void) {
         check(
             "settings shell: the window, sidebar and tile sizes",
-            DesignTokens.Size.settingsWindow.width == 900
-                && DesignTokens.Size.settingsWindow.height == 720
-                && DesignTokens.Size.settingsWindowMinimum.width == 820
-                && DesignTokens.Size.settingsWindowMinimum.height == 600
-                && DesignTokens.Size.settingsSidebar == 220
+            DesignTokens.Size.settingsWindow.width == 899
+                && DesignTokens.Size.settingsWindow.height == 739
+                && DesignTokens.Size.settingsWindowMinimum.width == 760
+                && DesignTokens.Size.settingsWindowMinimum.height == 560
+                && DesignTokens.Size.settingsSidebar == 214
                 && DesignTokens.Size.settingsTile == 20
                 && DesignTokens.Size.settingsStatusTile == 28
                 && DesignTokens.Size.settingsStatusDot == 8
@@ -132,7 +134,10 @@ enum SettingsChecks {
         check(
             "settings shell: rows, cards and their spacing use the contract",
             DesignTokens.Height.settingsRow == 32
-                && DesignTokens.Icon.settingsTile == 11
+                && DesignTokens.Settings.selectionHeight == 31
+                && DesignTokens.Settings.searchWidth == 194
+                && DesignTokens.Settings.searchHeight == 27
+                && DesignTokens.Settings.searchTop == 64
                 && DesignTokens.Radius.settingsCard == 10
                 && DesignTokens.Space.settingsCard == 16
         )
@@ -293,8 +298,8 @@ enum SettingsChecks {
             .compactMap { try? String(contentsOf: sources.appendingPathComponent($0), encoding: .utf8) }
             .joined(separator: "\n")
         check(
-            "settings source: no gradient tiles or button-radios remain",
-            !text.contains(".gradient")
+            "settings source: the tiles use one gradient and no old labels",
+            text.contains(".gradient")
                 && !text.contains("Always Light")
                 && !text.contains("Always Dark")
                 && !text.contains("Use System")
@@ -305,15 +310,15 @@ enum SettingsChecks {
         check(
             "settings source: the shell removes the sidebar toggle",
             view.contains("toolbar(removing: .sidebarToggle)")
-                && shell.contains("Color(nsColor: DesignTokens.Color.settingsSelection)")
+                && shell.contains("surface.selection")
                 && shell.contains(".focusEffectDisabled()")
+                && shell.contains("SidebarMaterial()")
         )
         check(
-            "settings source: the search is the system sidebar search",
-            !text.contains("SettingsSearchField")
-                && view.contains(
-                    ".searchable(text: $query, placement: .sidebar, prompt: \"Find a setting\")"
-                )
+            "settings source: the search is the native sidebar search field",
+            text.contains("SettingsSearchField")
+                && shell.contains("placeholderString = \"Search Settings\"")
+                && shell.contains("keyboardShortcut(\"f\", modifiers: .command)")
         )
         check(
             "settings source: Back and Forward sit in the navigation toolbar",
@@ -339,6 +344,79 @@ enum SettingsChecks {
         check(
             "settings source: the native list selection is not drawn twice",
             !shell.contains(".listRowBackground(")
+        )
+    }
+
+    private static func shellKitChecks(_ check: (String, Bool) -> Void) {
+        let dark = DesignTokens.Settings.Surface.resolve(.content, dark: true)
+            .usingColorSpace(.sRGB)
+        let card = DesignTokens.Settings.Surface.resolve(.card, dark: true)
+            .usingColorSpace(.sRGB)
+        let sidebar = DesignTokens.Settings.Surface.resolve(.sidebar, dark: true)
+            .usingColorSpace(.sRGB)
+        check(
+            "settings surface: the dark content, sidebar and card are ordered",
+            dark != nil && card != nil && sidebar != nil
+                && card!.redComponent > sidebar!.redComponent
+                && sidebar!.redComponent > dark!.redComponent
+        )
+        func near(_ color: NSColor?, _ value: CGFloat) -> Bool {
+            guard let color = color?.usingColorSpace(.sRGB) else { return false }
+            return abs(color.redComponent - value) <= 0.012
+                && abs(color.greenComponent - value) <= 0.012
+                && abs(color.blueComponent - value) <= 0.012
+        }
+        check(
+            "settings surface: dark resolves the sampled content, sidebar and card",
+            near(dark, 15.0 / 255)
+                && near(sidebar, 19.0 / 255)
+                && near(card, 22.0 / 255)
+        )
+        check(
+            "settings surface: the search field resolves the sampled fill",
+            near(DesignTokens.Settings.Surface.resolve(.searchField, dark: true), 32.0 / 255)
+        )
+        check(
+            "settings surface: the selection is a quiet overlay, never the accent",
+            DesignTokens.Settings.Surface.resolve(.selection, dark: true)
+                .alphaComponent < 0.2
+                && DesignTokens.Settings.Surface.resolve(.hover, dark: true)
+                    .alphaComponent < DesignTokens.Settings.Surface.resolve(.selection, dark: true)
+                        .alphaComponent
+        )
+        let themeTile = SettingsPane(rawValue: "themes")
+        let terminalTile = SettingsPane(rawValue: "terminal")
+        check(
+            "settings tiles: the appearance and terminal rows use the near-black tile",
+            themeTile?.tileStyle == .dark
+                && terminalTile?.tileStyle == .dark
+                && themeTile?.tileRendering == .multicolor
+        )
+        let names = (try? FileManager.default.contentsOfDirectory(
+            atPath: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("DaVinciKit/Settings").path
+        )) ?? []
+        check(
+            "settings kit: the component file and the surface file exist",
+            names.contains("SettingsKit.swift") && names.contains("SettingsSurface.swift")
+        )
+        var history = SettingsNavigationHistory(current: .general)
+        history.visit(
+            SettingsLocation(
+                pane: .general,
+                subpageID: "Configuration File",
+                subpageTitle: "Configuration File"
+            )
+        )
+        let location = history.goBackLocation()
+        check(
+            "settings history: a sub-page joins Back and Forward",
+            location?.pane == .general
+                && location?.subpageID == nil
+                && history.canGoForward
+                && history.goForwardLocation()?.subpageID == "Configuration File"
         )
     }
 

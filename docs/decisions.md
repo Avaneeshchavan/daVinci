@@ -638,3 +638,47 @@ while ⌘F still focuses the window's search.
 This gives up a single flat list and one file for every shortcut. Revisit if a
 future protocol can start a program in a new pane directly; Run Command would
 then stop typing through the shell.
+
+## D48 — Settings shell derives its tones from the terminal palette
+
+**Accepted.** The owner asked for a Settings window that looks like the native
+one, including its dark tone. Every surface in the shell therefore derives from
+the effective terminal palette background rather than a fixed chrome colour:
+the content base is the palette background darkened by `darkContentBlacken`
+(0.50); the sidebar, card, search, field and control tones are token lifts from
+that base. Light mirrors the system grouped look from the light palette. One
+`SettingsSurface` environment value carries the resolved tones to the sidebar,
+the detail column and the component kit, so a theme or appearance change is one
+redraw. Increase Contrast is read when a tone resolves and an accessibility
+notification bumps the value so SwiftUI reads it again.
+
+- **Measured frame.** The window is `899 × 739` pt, the sidebar `214` pt, the
+  search capsule `194 × 27` at 64 pt from the top, rows 32 pt with 31 pt
+  selection at 10–204 pt, tiles 20 pt with a 5 pt continuous radius, and the
+  first card 64 pt from the window top with 21/20 pt side insets. These are the
+  native frame measured at 2×; `docs/design.md` §3 records them.
+- **Sidebar.** It keeps an `NSVisualEffectView` behind the content and overlays
+  the derived sidebar tone at a token alpha, so it stays translucent and reads
+  as the measured dark tone over a dark desktop. The material is pinned
+  `.active`, following D47, so the tone does not wash out when the window is
+  not key. A one-pixel separator-coloured line sits at the sidebar's trailing
+  edge; the old blue edge is gone.
+- **Tiles.** Each row's tile is a system category colour's own gradient with a
+  white symbol. Interface, Themes and Terminal use the near-black tile with a
+  white, multicolour or green symbol. The old flat tiles and the accent-blue
+  selection are removed.
+- **Kit.** `SettingsKit.swift` supplies `SettingsSection`,
+  `SettingsHelpButton`, `SettingsNavigationRow` (with sub-page history),
+  `SettingsTilePicker`, `SettingsIconSegmented`, `SettingsCopyButton` and
+  `SettingsStatusHeaderRow`; `SettingsNavigationHistory` now stores locations
+  so Back and Forward include sub-pages. Later Settings work reuses these
+  rather than adding a second style.
+- **Search.** The field is an `NSSearchField` without its own bezel inside a
+  capsule of the derived search tone, because the system `.searchable` field
+  cannot reach the measured frame. It remains the native search control for
+  input, delegation and accessibility, and ⌘F focuses it.
+
+This gives up the system sidebar divider and the stock list selection in
+exchange for the measured sidebar and one derived palette. Revisit if AppKit
+exposes a way to style the split divider or if the grouped form gains a card
+background that follows an environment tone.

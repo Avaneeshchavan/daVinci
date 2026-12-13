@@ -196,6 +196,9 @@ colours, so Increase Contrast and the appearance apply automatically.
 | `Color.settingsTileRed` | `NSColor.systemRed` | a Settings sidebar tile |
 | `Color.settingsTileTeal` | `NSColor.systemTeal` | a Settings sidebar tile |
 | `Color.settingsTileIndigo` | `NSColor.systemIndigo` | a Settings sidebar tile |
+| `Color.settingsTileGrey` | `NSColor.systemGray` | the neutral General, Shortcuts and Developer tiles |
+| `Color.settingsTileDark` | `NSColor(white: 0.13)` | the near-black Interface, Themes and Terminal tiles |
+| `Color.settingsTileSymbol` | `NSColor.white` | a symbol on a tinted or near-black tile |
 | `Color.settingsStatusConnected` | `NSColor.systemGreen` | a Remote Hosts connected dot |
 | `Color.settingsStatusConnecting` | `NSColor.systemOrange` | a Remote Hosts connecting dot |
 | `Color.settingsStatusFailed` | `NSColor.systemRed` | a Remote Hosts failed dot |
@@ -292,15 +295,66 @@ Every header in every row uses the same height.
 
 | Token | Value | Use |
 |---|---|---|
-| `settingsWindow` | 900 × 720 | Settings window content size |
-| `settingsWindowMinimum` | 820 × 600 | the smallest Settings window; saved frames restore |
-| `settingsSidebar` | 220 | Settings sidebar width, fixed |
+| `settingsWindow` | 899 × 739 | Settings window content size, measured from the native frame at 2× |
+| `settingsWindowMinimum` | 760 × 560 | the smallest Settings window; saved frames restore |
+| `settingsSidebar` | 214 | Settings sidebar width, measured to the separator |
 | `settingsTile` | 20 | a Settings sidebar row's colored symbol tile |
 | `settingsStatusTile` | 28 | the Server status row's colored symbol tile |
 | `settingsStatusDot` | 8 | the connection dot in a Remote Hosts row |
 | `paneMinimumWidth` | 280 | a pane's layout slot's minimum width |
 | `windowDefault` | 1440 × 860 | the window's default content size |
 | `windowMinimum` | 640 × 420 | the smallest a window may be dragged |
+
+### Settings shell
+
+These are measured from the native Settings frame at 2× (points = pixels ÷ 2).
+The row, search and toolbar values are in `DesignTokens.Settings`.
+
+| Token | Value | Use |
+|---|---|---|
+| `Settings.searchTop` | 64 | search field top from the window top |
+| `Settings.searchWidth` × `searchHeight` | 194 × 27 | search capsule frame |
+| `Settings.searchInset` | 10 | search field inset from each sidebar edge |
+| `Settings.searchToStatus` | 13.5 | search field to Server status row |
+| `Settings.statusRowHeight` | 40 | Server status row, centred at 124 pt |
+| `Settings.statusLeading` | 15 | app icon leading edge |
+| `Settings.statusTextGap` | 8.5 | app icon to the status text at 51.5 pt |
+| `Settings.statusToGroup` | 12 | Server row to the first group |
+| `Settings.selectionInset` | 10 | row fill inset from each sidebar edge |
+| `Settings.selectionHeight` | 31 | selected row fill height |
+| `Settings.selectionRadius` | 8 | selected row continuous corner radius |
+| `Settings.groupGap` | 13 | gap between two sidebar groups |
+| `Settings.rowTextLeading` | 43.5 | row title leading edge from the sidebar edge |
+| `Settings.rowTileGap` | 7.5 | tile to title |
+| `Settings.tileRadius` × `tileSymbol` | 5 × 12 | tile shape and symbol |
+| `Settings.cardTop` | 64 | first card top |
+| `Settings.cardLeading` / `cardTrailing` | 21 / 20 | card insets from the sidebar and the window |
+| `Settings.cardRowInset` | 10 | row text inset inside a card |
+| `Settings.formTopCorrection` | 8 | grouped form inset removed to reach `cardTop` |
+| `Settings.sectionHeaderGap` | 18 | section header to its card |
+| `Settings.toolbarControl` | 36 | one trailing toolbar button |
+| `Settings.helpSymbol` | 20 | help button and its `info.circle` |
+| `Settings.helpPopoverWidth` | 240 | help popover text width |
+| `Settings.copyButton` | 36 | circular copy button |
+| `Settings.pickerTileWidth` × `pickerTileHeight` | 112 × 84 | tile picker tile |
+| `Settings.pickerRingWidth` / `pickerRingGap` | 3 / 3 | selected tile ring and gap |
+| `Settings.sidebarTintAlphaDark` / `Light` | 0.85 / 0.70 | sidebar tint over the behind-window material |
+| `Settings.selectionAlphaDark` / `Light` | 0.033 / 0.055 | selected row overlay |
+| `Settings.selectionAlphaIncreaseContrast` | 0.10 | selected row with Increase Contrast |
+| `Settings.hoverAlphaDark` / `Light` | 0.016 / 0.028 | hover overlay |
+
+The shell tones derive from the effective terminal palette background
+(`TerminalTheme.palette(for:)`): `darkContentBlacken` (0.50) makes the content
+base, then `darkSidebarLift` (0.017), `darkCardLift` (0.030),
+`darkSearchLift` (0.070), `darkFieldLift` (0.085) and `darkControlLift` (0.079)
+lift the sidebar, card, search, field and controls. Light mirrors the system
+grouped look from the light palette background with `lightContentBlacken`
+(0.045), `lightSidebarBlacken` (0.085), `lightCardLift` (0.85),
+`lightSearchBlacken` (0.060), `lightFieldBlacken` (0.030) and
+`lightControlBlacken` (0.080). In dark this lands the content at `#0f0f0f`,
+the sidebar at `#131313` and the card at `#161616`, the sampled native tones.
+The card's native grouped fill composites over the derived base; the sampled
+result stays within three levels of the card tone.
 
 ### Pane header
 
@@ -348,7 +402,7 @@ Increase Contrast uses the one separator hairline above, without an accent.
 | Token | Value | Use |
 |---|---|---|
 | `Icon.sidebar` | 16 | sidebar symbol, including the Server status tile |
-| `Icon.settingsTile` | 11 | a Settings sidebar row's symbol inside its 20 pt tile |
+| `Icon.settingsTile` | 12 | a Settings sidebar row's symbol inside its 20 pt tile |
 | `Icon.paneControl` | 11 | pane header control symbol |
 | `Icon.paneProgram` | 16 | the foreground program's own icon in the header's leading slot |
 | `Icon.paneProgress` | 16 | the program progress indicator in the same leading slot |
@@ -1017,8 +1071,9 @@ or the empty pane paper while the first frame arrives.
   - `toolbarStyle = .unified`, frame autosave, centred on first open.
   - The window buttons, the navigation controls and the pane title share one
     toolbar row. The title is shown once, in the toolbar, and follows the pane.
-  - Content size `Size.settingsWindow` (900 × 720); the minimum is
-    `Size.settingsWindowMinimum` (820 × 600). A saved frame still restores.
+  - Content size `Size.settingsWindow` (899 × 739, measured from the native
+    frame at 2×); the minimum is `Size.settingsWindowMinimum` (760 × 560). A
+    saved frame still restores.
   - Content is `NSHostingController(rootView: SettingsView)` with
     `sceneBridgingOptions` for toolbars and title.
   - There is no SwiftUI `Settings` scene.
@@ -1026,34 +1081,65 @@ or the empty pane paper while the first frame arrives.
   `.controlGroupStyle(.navigation)` and ⌘[ / ⌘]. macOS 26 draws the pair in one
   glass capsule; earlier systems draw the same native group. Back and Forward
   keep the pane history.
-- `NavigationSplitView` with `List(.sidebar)` over `Glass.sidebarMaterial`
-  (behind-window, no opaque list fill), `.toolbar(removing: .sidebarToggle)`,
-  `Size.settingsSidebar` (220) as the fixed width, and
-  `.searchable(placement: .sidebar, prompt: "Find a setting")`. The search
-  filters the sidebar rows and the pane controls as the user types.
-- The first sidebar row is the Server status row. It carries a
-  `Size.settingsStatusTile` (28) rounded-square symbol tile in the Server tint,
-  the title, and the live daemon state below in `Font.caption1` and
-  `textSecondary`: Running, Starting…, Not running or Version mismatch. It
+- `NavigationSplitView` with the sidebar column over the behind-window
+  `NSVisualEffectView` (pinned `.active`, no opaque list fill),
+  `.toolbar(removing: .sidebarToggle)` and `Size.settingsSidebar` (214) as the
+  fixed width. The column overlays the derived sidebar tint at
+  `Settings.sidebarTintAlphaDark` / `Light` and draws one
+  `Line.settingsSeparator` (0.5) line in `separatorColor` at its trailing edge,
+  so the visible edge is the native separator tone, never the blue edge line of
+  the old window. The split view keeps its own untouchable divider beside it.
+- Search is an `NSSearchField` in a capsule of `Settings.searchField`, inside
+  the sidebar frame the native window measures: `Settings.searchWidth` (194)
+  by `Settings.searchHeight` (27), `Settings.searchInset` (10) from each edge
+  and `Settings.searchTop` (64) from the window top, with the placeholder
+  "Search Settings". The field keeps its native text field, delegate and
+  accessibility role; ⌘F focuses it. It filters the sidebar rows and the pane
+  controls as the user types.
+- The first sidebar row is the Server status row on
+  `Settings.statusRowHeight` (40), centred at 124 pt: daVinci's own
+  `NSApp.applicationIconImage` at `Size.settingsStatusTile` (28) with its
+  leading edge at 15 pt, "Server" in `Font.body`, the live daemon state in
+  `Font.caption1` and `textSecondary` at a 51.5 pt text leading edge. It
   observes the same `DaemonStatusModel` the Server pane shows, never a fixed
   string. Selecting it opens the Server pane, so Server is not repeated in the
   groups below.
-- Sidebar rows below it carry a `Size.settingsTile` (20) rounded-square symbol
-  tile in one of the `Color.settingsTile*` category tints, with the section's
-  SF Symbol at `Icon.settingsTile` (11) semibold, then the title in `body` on a
-  `Height.settingsRow` (32) row. Groups are separated by spacing and have no
-  headings.
-- The selected row is filled with one grey rounded `Color.settingsSelection`
-  (`unemphasizedSelectedContentBackgroundColor`) at `Radius.control`, never
-  the blue `selectedContentBackgroundColor`, and it has no border, focus ring
-  or second highlight. Hover uses `Fill.hover` only on an unselected row.
-- There is no detail header. Content is native grouped cards: a section title
-  outside the card, the system card, separators between rows, a row title with
-  an optional one-line description below it (`SettingsRowLabel` or a two-`Text`
-  `LabeledContent` label), controls at the trailing edge, and a footnote under
-  the card in `Font.caption1` and `textSecondary`. A section heading never
-  repeats its pane's title. Build the cards and rows from the grouped
-  `Form`/`List` and system row views; do not draw a card with a custom view.
+- Rows carry a `Size.settingsTile` (20) tile whose fill is one system category
+  colour's own gradient (SwiftUI `Color.gradient`) with a white SF Symbol at
+  `Settings.tileSymbol` (12) semibold; the Interface, Themes and Terminal rows
+  use the near-black `Color.settingsTileDark` tile with a white, multicolour or
+  green symbol. A tile starts at 16 pt and the title at 43.5 pt
+  (`Settings.rowTextLeading`), in `Font.body`, semibold when selected, on a
+  `Height.settingsRow` (32) row. Groups are {General, Remote Hosts},
+  {Interface, Themes}, {Terminal, Shortcuts, Notifications} and {Developer},
+  separated by `Settings.groupGap` (13) and with no headings.
+- The selected row is one rounded fill at `Settings.selectionInset` (10) from
+  each edge, `Settings.selectionHeight` (31) tall and
+  `Settings.selectionRadius` (8) continuous, a white (dark) or black (light)
+  overlay at `Settings.selectionAlpha*` over the derived sidebar, never the
+  accent blue, with no border, focus ring or second highlight. Hover uses the
+  quieter `Settings.hoverAlpha*` overlay. Arrow keys move the selection.
+- There is no detail header. Content is native grouped cards on the derived
+  content base: `Settings.cardLeading` (21) after the sidebar,
+  `Settings.cardTrailing` (20) before the window edge, `Settings.cardTop` (64)
+  for the first card through `Settings.formTopCorrection` (8), the native
+  grouped card radius (`Radius.settingsCard`), row text inset by
+  `Settings.cardRowInset` (10), a `Font.headline` section title in `labelColor`
+  outside the card, and a footnote under it in `Font.caption1` and
+  `textSecondary`. A section heading never repeats its pane's title.
+- Every pane builds from the kit in `SettingsKit.swift`: `SettingsSection`
+  (13 pt semibold header, optional subtitle, trailing accessory, footer),
+  `SettingsFooterNote(icon:)`, `SettingsRowLabel`, `SettingsHelpButton`
+  (20 pt `info.circle` opening a popover), `SettingsNavigationRow` (pushes a
+  sub-page in the detail column; Back/Forward and the toolbar title include
+  it), `SettingsTilePicker` (112 × 84 pt tiles, 12 pt radius, 3 pt ring and
+  3 pt gap, bold selected caption), `SettingsIconSegmented` (native
+  `Picker(.segmented)` with `Label(title, systemImage:)`),
+  `SettingsCopyButton` (36 pt circular bordered `doc.on.doc`) and
+  `SettingsStatusHeaderRow` (32 pt icon, optional badge, semibold title,
+  secondary subtitle, trailing capsule button).
+- A pane adds one trailing toolbar item with the native SwiftUI `.toolbar` and
+  `ToolbarItem(placement: .primaryAction)`; no shell API is needed.
 - Panes, in order: Server/status, General, Remote Hosts, Interface, Themes,
   Terminal, Shortcuts, Notifications, Developer. Server leads because it
   describes the machine that runs every other section.
@@ -1253,8 +1339,9 @@ without review. When the baseline is empty, delete it.
 - Hand-drawn glass, gradients, rims, highlights or shadows on a pane or card;
   Liquid Glass on the header controls or behind terminal text without the
   measured 7:1 paper tint. Pane cards are the only content-layer glass.
-- A Settings selected row in the accent blue; fixed or gradient sidebar tiles;
-  a settings control that does not read and write a real config key.
+- A Settings selected row in the accent blue; a flat or fixed sidebar tile
+  (tiles use one system colour's gradient); a settings control that does not
+  read and write a real config key.
 - A command without a handler, or a command missing from the shortcut
   catalogue.
 - A hardcoded `Terminal`, shell name or host name in chrome.
