@@ -28,14 +28,8 @@ struct ShortcutsPane: View {
     var body: some View {
         SettingsForm(model: model) {
             Section {
-                TextField(
-                    Self.filterTitle,
-                    text: $filter,
-                    prompt: Text(Self.filterTitle)
-                )
-                .textFieldStyle(.roundedBorder)
-                .labelsHidden()
-                .accessibilityLabel(Self.filterTitle)
+                SettingsFilterField(title: Self.filterTitle, text: $filter)
+            } footer: {
                 SettingsFooterNote(
                     "Shortcuts set here override the config file. "
                         + "Type a key like cmd+k to see what it does."
@@ -99,7 +93,7 @@ struct ShortcutsPane: View {
         }
         return Group {
             if !rows.isEmpty {
-                Section {
+                SettingsSection("Global") {
                     ForEach(rows) { action in
                         globalRow(action)
                         if let conflict, conflict.target == .global(action) {
@@ -109,8 +103,6 @@ struct ShortcutsPane: View {
                             messageRow(rejection.message)
                         }
                     }
-                } header: {
-                    Text("Global")
                 } footer: {
                     SettingsFooterNote(
                         "These work from any app, even when daVinci is in the background."
@@ -130,7 +122,7 @@ struct ShortcutsPane: View {
                 )
             }
             if !visible.isEmpty {
-                Section {
+                SettingsSection(group.rawValue) {
                     ForEach(visible) { action in
                         actionRow(action)
                         if let conflict, conflict.target == .action(action) {
@@ -140,8 +132,6 @@ struct ShortcutsPane: View {
                             messageRow(rejection.message)
                         }
                     }
-                } header: {
-                    Text(group.rawValue)
                 }
             }
         }
@@ -153,7 +143,7 @@ struct ShortcutsPane: View {
         } ?? []
         return Group {
             if store != nil, !(filterningCustomAway(shortcuts)) {
-                Section {
+                SettingsSection("Custom") {
                     ForEach(shortcuts) { shortcut in
                         customRow(shortcut)
                     }
@@ -164,8 +154,6 @@ struct ShortcutsPane: View {
                         }
                         .buttonBorderShape(.capsule)
                     }
-                } header: {
-                    Text("Custom")
                 } footer: {
                     SettingsFooterNote(
                         "Send text, run a command or open a file with your own key. "
@@ -218,13 +206,7 @@ struct ShortcutsPane: View {
 
     private func customRow(_ shortcut: CustomShortcut) -> some View {
         HStack(spacing: DesignTokens.Space.m) {
-            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
-                Text(shortcut.name)
-                Text(shortcut.detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            SettingsRowLabel(shortcut.name, detail: shortcut.detail)
             Spacer(minLength: DesignTokens.Space.m)
             Text(shortcut.binding.display)
                 .font(.body)
@@ -246,6 +228,7 @@ struct ShortcutsPane: View {
                 .accessibilityValue(shortcut.binding.description)
         }
         .contentShape(Rectangle())
+        .settingsRowChrome(twoLine: true)
         .onTapGesture(count: 2) {
             editor = CustomShortcutEditor(shortcut: shortcut)
         }
@@ -268,12 +251,14 @@ struct ShortcutsPane: View {
             }
         }
         .padding(.leading, DesignTokens.Space.xxs)
+        .settingsRowChrome()
     }
 
     private func messageRow(_ message: String) -> some View {
         Label(message, systemImage: "exclamationmark.circle")
             .font(.subheadline)
             .foregroundStyle(.secondary)
+            .settingsRowChrome()
     }
 
     // MARK: - Recording
@@ -473,6 +458,7 @@ private struct ShortcutRowView: View {
             .accessibilityElement(children: .contain)
         }
         .help(detail)
+        .settingsRowChrome()
     }
 }
 

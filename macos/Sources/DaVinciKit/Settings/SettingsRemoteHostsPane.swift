@@ -377,22 +377,10 @@ private struct RemoteHostInfoButton: View {
     let lastConnected: Date?
     let edit: () -> Void
     let remove: () -> Void
-    @State private var showing = false
 
     var body: some View {
-        Button {
-            showing.toggle()
-        } label: {
-            Image(systemName: "info.circle")
-                .font(.system(size: DesignTokens.Settings.helpSymbol))
-                .foregroundStyle(.secondary)
-        }
-        .buttonStyle(.borderless)
-        .help("Remote host details")
-        .accessibilityLabel("Remote host details")
-        .popover(isPresented: $showing, arrowEdge: .bottom) {
+        SettingsInfoButton(label: "Remote host details") {
             content
-                .padding(DesignTokens.Space.l)
                 .frame(
                     width: DesignTokens.SettingsRemoteHosts.infoPopoverWidth,
                     alignment: .leading
@@ -426,11 +414,9 @@ private struct RemoteHostInfoButton: View {
             Divider()
             HStack {
                 Button("Edit\u{2026}") {
-                    showing = false
                     edit()
                 }
                 Button("Remove\u{2026}", role: .destructive) {
-                    showing = false
                     remove()
                 }
                 Spacer()

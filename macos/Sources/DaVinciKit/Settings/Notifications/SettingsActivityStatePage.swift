@@ -24,29 +24,23 @@ struct SettingsActivityStatePage: View {
     var body: some View {
         SettingsForm(model: model) {
             SettingsSection(state.title, subtitle: state.detail) {
-                Toggle(isOn: binding(.systemNotification)) {
-                    SettingsRowLabel(
-                        "Show a notification",
-                        detail: "Only while daVinci is not the active app."
-                    )
-                }
-                .toggleStyle(.switch)
+                SettingsToggleRow(
+                    isOn: binding(.systemNotification),
+                    title: "Show a notification",
+                    detail: "Only while daVinci is not the active app."
+                )
 
-                Toggle(isOn: binding(.dockBadge)) {
-                    SettingsRowLabel(
-                        "Badge the Dock icon",
-                        detail: "Counts the panes in this state until you return to daVinci."
-                    )
-                }
-                .toggleStyle(.switch)
+                SettingsToggleRow(
+                    isOn: binding(.dockBadge),
+                    title: "Badge the Dock icon",
+                    detail: "Counts the panes in this state until you return to daVinci."
+                )
 
-                Toggle(isOn: binding(.sound)) {
-                    SettingsRowLabel(
-                        "Play a sound",
-                        detail: "At the volume set on the Notifications page."
-                    )
-                }
-                .toggleStyle(.switch)
+                SettingsToggleRow(
+                    isOn: binding(.sound),
+                    title: "Play a sound",
+                    detail: "At the volume set on the Notifications page."
+                )
 
                 SettingsControlRow(
                     title: "Sound",

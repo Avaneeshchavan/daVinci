@@ -38,7 +38,7 @@ struct TerminalPane: View {
     var body: some View {
         SettingsForm(model: model) {
             if showsTypography {
-                Section {
+                SettingsSection("Typography") {
                     if showsFamily {
                         HStack(spacing: DesignTokens.Space.l) {
                             Text("Terminal font")
@@ -60,13 +60,11 @@ struct TerminalPane: View {
                         weight: model.fontWeight,
                         lineHeight: model.fontLineHeight
                     )
-                } header: {
-                    Text("Typography")
                 }
             }
 
             if showsColors {
-                Section {
+                SettingsSection("Colors") {
                     if showsContrast {
                         SettingsToggle(
                             model: model,
@@ -92,13 +90,11 @@ struct TerminalPane: View {
                             .labelsHidden()
                         }
                     }
-                } header: {
-                    Text("Colors")
                 }
             }
 
             if showsCursor {
-                Section {
+                SettingsSection("Cursor") {
                     CursorPreview(
                         style: model.cursorStyle,
                         speed: model.cursorBlinkSpeed
@@ -133,13 +129,11 @@ struct TerminalPane: View {
                             detail: "Ignore a program's request to change the cursor shape."
                         )
                     }
-                } header: {
-                    Text("Cursor")
                 }
             }
 
             if showsBehaviour {
-                Section {
+                SettingsSection("Behaviour") {
                     if showsPointer {
                         SettingsToggle(
                             model: model,
@@ -157,19 +151,15 @@ struct TerminalPane: View {
                         )
                     }
                     if showsHistory {
-                        Toggle(isOn: Binding(
-                            get: { model.historySave },
-                            set: { model.historySave = $0; model.commitHistorySave() }
-                        )) {
-                            SettingsRowLabel(
-                                "Save terminal history",
-                                detail: "Restores screen and scrollback after relaunch."
-                            )
-                        }
-                        .toggleStyle(.switch)
+                        SettingsToggleRow(
+                            isOn: Binding(
+                                get: { model.historySave },
+                                set: { model.historySave = $0; model.commitHistorySave() }
+                            ),
+                            title: "Save terminal history",
+                            detail: "Restores screen and scrollback after relaunch."
+                        )
                     }
-                } header: {
-                    Text("Behaviour")
                 } footer: {
                     if showsHistory {
                         SettingsFooterNote(

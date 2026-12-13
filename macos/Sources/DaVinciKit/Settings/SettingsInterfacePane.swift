@@ -138,16 +138,14 @@ struct InterfacePane: View {
 
             if showsRestore {
                 SettingsSection("Window") {
-                    Toggle(isOn: Binding(
-                        get: { model.restoreWindowFrames },
-                        set: { model.restoreWindowFrames = $0; model.commitRestoreWindowFrames() }
-                    )) {
-                        SettingsRowLabel(
-                            "Restore window size and position",
-                            detail: "Sessions always survive in the background; this only remembers where windows were."
-                        )
-                    }
-                    .toggleStyle(.switch)
+                    SettingsToggleRow(
+                        isOn: Binding(
+                            get: { model.restoreWindowFrames },
+                            set: { model.restoreWindowFrames = $0; model.commitRestoreWindowFrames() }
+                        ),
+                        title: "Restore window size and position",
+                        detail: "Sessions always survive in the background; this only remembers where windows were."
+                    )
                 }
             }
 

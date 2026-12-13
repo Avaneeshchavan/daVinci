@@ -191,7 +191,7 @@ struct ThemeCardView: View {
                                 style: .continuous
                             )
                             .strokeBorder(
-                                Color(nsColor: .separatorColor),
+                                Color(nsColor: .secondaryLabelColor),
                                 lineWidth: DesignTokens.SettingsThemes.ringWidth
                             )
                             .frame(

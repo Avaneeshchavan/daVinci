@@ -40,11 +40,6 @@ struct NotificationsPane: View {
                     ) {
                         SettingsToastPositionPicker(selection: positionBinding)
                     }
-                } footer: {
-                    SettingsFooterNote(
-                        "Connecting, failure and undo toasts all use this corner.",
-                        icon: "info.circle"
-                    )
                 }
             }
 
@@ -54,13 +49,11 @@ struct NotificationsPane: View {
                     subtitle: "How progress and status from programs is shown"
                 ) {
                     if showsSystem {
-                        Toggle(isOn: masterBinding(\.systemNotifications)) {
-                            SettingsRowLabel(
-                                "Show system notifications",
-                                detail: "Post one only while daVinci is not the active app."
-                            )
-                        }
-                        .toggleStyle(.switch)
+                        SettingsToggleRow(
+                            isOn: masterBinding(\.systemNotifications),
+                            title: "Show system notifications",
+                            detail: "Post one only while daVinci is not the active app."
+                        )
                         SettingsControlRow(
                             title: "Notification permission",
                             detail: permissionDetail
@@ -73,33 +66,24 @@ struct NotificationsPane: View {
                         }
                     }
                     if showsBadge {
-                        Toggle(isOn: masterBinding(\.dockBadge)) {
-                            SettingsRowLabel(
-                                "Badge the Dock icon",
-                                detail: "The number of panes waiting in an enabled state."
-                            )
-                        }
-                        .toggleStyle(.switch)
+                        SettingsToggleRow(
+                            isOn: masterBinding(\.dockBadge),
+                            title: "Badge the Dock icon",
+                            detail: "The number of panes waiting in an enabled state."
+                        )
                     }
                     if showsSounds {
-                        Toggle(isOn: masterBinding(\.sounds)) {
-                            SettingsRowLabel(
-                                "Play sounds",
-                                detail: "A state's own sound plays at this volume."
-                            )
-                        }
-                        .toggleStyle(.switch)
+                        SettingsToggleRow(
+                            isOn: masterBinding(\.sounds),
+                            title: "Play sounds",
+                            detail: "A state's own sound plays at this volume."
+                        )
                     }
                     if showsVolume {
                         SettingsControlRow(title: "Sound volume") {
                             volumeControl
                         }
                     }
-                } footer: {
-                    SettingsFooterNote(
-                        "A bell or attention request is not reported by the daemon yet, so it has no state here.",
-                        icon: "info.circle"
-                    )
                 }
             }
 
@@ -239,7 +223,6 @@ struct NotificationsPane: View {
 private struct SettingsActivityRow: View {
     @ObservedObject var model: SettingsModel
     let state: ActivityState
-    @Environment(\.settingsPush) private var push
 
     private var tint: NSColor {
         switch state {
@@ -250,48 +233,30 @@ private struct SettingsActivityRow: View {
     }
 
     var body: some View {
-        Button {
-            push(
-                SettingsSubpage(
-                    id: "notifications.\(state.rawValue)",
-                    title: state.title,
-                    content: AnyView(
-                        SettingsActivityStatePage(model: model, state: state)
-                    )
-                )
-            )
-        } label: {
-            HStack(spacing: DesignTokens.Space.m) {
-                Circle()
-                    .fill(Color(nsColor: tint).gradient)
-                    .frame(
-                        width: DesignTokens.SettingsNotifications.stateGlyph,
-                        height: DesignTokens.SettingsNotifications.stateGlyph
-                    )
-                    .overlay {
-                        Image(systemName: state.symbol)
-                            .font(.system(
-                                size: DesignTokens.SettingsNotifications.stateSymbol,
-                                weight: .semibold
-                            ))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityHidden(true)
-                SettingsRowLabel(
-                    state.title,
-                    detail: model.notifications.channels(for: state).summary
-                )
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: DesignTokens.Icon.settingsTile))
-                    .foregroundStyle(.tertiary)
-                    .accessibilityHidden(true)
-            }
-            .contentShape(Rectangle())
+        SettingsNavigationRow(
+            state.title,
+            detail: model.notifications.channels(for: state).summary,
+            leading: AnyView(glyph)
+        ) {
+            SettingsActivityStatePage(model: model, state: state)
         }
-        .buttonStyle(.plain)
-        .accessibilityValue(model.notifications.channels(for: state).summary)
-        .accessibilityHint("Opens \(state.title) activity settings")
+    }
+
+    private var glyph: some View {
+        Circle()
+            .fill(Color(nsColor: tint).gradient)
+            .frame(
+                width: DesignTokens.SettingsNotifications.stateGlyph,
+                height: DesignTokens.SettingsNotifications.stateGlyph
+            )
+            .overlay {
+                Image(systemName: state.symbol)
+                    .font(.system(
+                        size: DesignTokens.SettingsNotifications.stateSymbol,
+                        weight: .semibold
+                    ))
+                    .foregroundStyle(.white)
+            }
     }
 }
 

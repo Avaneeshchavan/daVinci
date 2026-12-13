@@ -103,7 +103,10 @@ struct ThemesPane: View {
     ) -> some View {
         let builtIns = TerminalThemeSelection.builtInThemes(for: variant)
         let customs = customThemes(for: variant)
-        return Section {
+        return SettingsSection(
+            title,
+            titleSuffix: isActive ? "Active" : nil
+        ) {
             ThemeGalleryRow(
                 label: "Built-in",
                 themes: builtIns,
@@ -128,30 +131,20 @@ struct ThemesPane: View {
                     onDelete: { deleteCandidate = $0 }
                 )
             }
-        } header: {
-            HStack(spacing: 0) {
-                Text(title)
-                    .font(.headline)
-                if isActive {
-                    Text(" \u{2014} Active")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: DesignTokens.Space.m)
-                Button {
-                    newTheme(variant: variant)
-                } label: {
-                    Label("New", systemImage: "plus.circle")
-                }
-                .buttonStyle(.borderless)
-                .font(.body)
-                .accessibilityLabel("New \(title.lowercased()) theme")
+        } accessory: {
+            Button {
+                newTheme(variant: variant)
+            } label: {
+                Label("New", systemImage: "plus.circle")
             }
+            .buttonStyle(.borderless)
+            .font(.body)
+            .accessibilityLabel("New \(title.lowercased()) theme")
         }
     }
 
     private var importSection: some View {
-        Section {
+        SettingsSection("Import Theme") {
             SettingsControlRow(
                 title: "Import a theme file",
                 detail: "Themes are filed under Light or Dark by their background colour."
@@ -163,9 +156,6 @@ struct ThemesPane: View {
                 }
                 .buttonBorderShape(.capsule)
             }
-        } header: {
-            Text("Import Theme")
-                .font(.headline)
         }
     }
 

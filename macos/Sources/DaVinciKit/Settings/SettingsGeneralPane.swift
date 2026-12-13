@@ -102,6 +102,7 @@ private struct GeneralUpdateStatusRow: View {
             }
         }
         .padding(.vertical, DesignTokens.Space.xs)
+        .settingsRowChrome()
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(updates.title). \(updates.subtitle())")
     }
@@ -149,15 +150,14 @@ private struct GeneralLoginItemToggle: View {
     @ObservedObject var login: GeneralLoginItemModel
 
     var body: some View {
-        Toggle(
+        SettingsToggleRow(
             isOn: Binding(
                 get: { login.isOn },
                 set: { login.setEnabled($0) }
-            )
-        ) {
-            SettingsRowLabel("Open at login", detail: login.statusText)
-        }
-        .toggleStyle(.switch)
+            ),
+            title: "Open at login",
+            detail: login.statusText
+        )
         .disabled(login.isApplying)
     }
 }

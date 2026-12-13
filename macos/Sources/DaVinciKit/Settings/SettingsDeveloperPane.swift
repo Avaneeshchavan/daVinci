@@ -11,28 +11,23 @@ struct DeveloperPane: View {
 
     var body: some View {
         SettingsForm(model: model) {
-            Section {
+            SettingsSection("Developer Mode") {
                 SettingsToggle(
                     model: model,
                     flag: .developerMode,
                     title: "Enable developer mode",
                     detail: "Expose settings for development and debugging."
                 )
-            } header: {
-                Text("Developer Mode")
             }
 
             SettingsSection("Experimental Features") {
-                Text("This build has no experimental features.")
-                    .font(Font(DesignTokens.Font.caption1))
-                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                SettingsRowLabel("This build has no experimental features.")
             }
 
             SettingsSection("Configuration File") {
-                DeveloperPathRow(
+                SettingsPathRow(
                     title: "Path",
                     path: displayPath(model.fileURL.path),
-                    copyText: model.fileURL.path,
                     copyLabel: "Copy the configuration file path"
                 )
                 SettingsControlRow(
@@ -57,15 +52,13 @@ struct DeveloperPane: View {
             }
 
             SettingsSection("Local Socket") {
-                DeveloperPathRow(
+                SettingsPathRow(
                     title: "URL",
                     path: Self.unixSocketURL(for: socketPath),
-                    copyText: Self.unixSocketURL(for: socketPath),
                     copyLabel: "Copy the local socket URL"
                 )
-                Text("Clients on this Mac connect here.")
-                    .font(Font(DesignTokens.Font.caption1))
-                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+            } footer: {
+                SettingsFooterNote("Clients on this Mac connect here.")
             }
         }
     }
@@ -86,29 +79,6 @@ struct DeveloperPane: View {
     }
 }
 
-private struct DeveloperPathRow: View {
-    let title: String
-    let path: String
-    let copyText: String
-    let copyLabel: String
-
-    var body: some View {
-        HStack(spacing: DesignTokens.Space.l) {
-            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
-                Text(title)
-                    .font(Font(DesignTokens.Font.body))
-                Text(verbatim: path)
-                    .font(Font(DesignTokens.Font.mono))
-                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .textSelection(.enabled)
-            }
-            Spacer(minLength: DesignTokens.Space.l)
-            SettingsCopyButton(value: copyText, label: copyLabel)
-        }
-    }
-}
 
 private struct DeveloperConfigStateRow: View {
     let error: String?
@@ -133,5 +103,6 @@ private struct DeveloperConfigStateRow: View {
             }
             Spacer(minLength: 0)
         }
+        .settingsRowChrome()
     }
 }
