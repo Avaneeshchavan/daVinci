@@ -57,7 +57,7 @@ enum SettingsChecks {
         check(
             "settings sidebar: appearance is only in Interface",
             appearanceSections == ["interface"]
-                && SettingsView.controls(in: "interface").contains("themeImport")
+                && !SettingsView.controls(in: "interface").contains("themeImport")
                 && !SettingsView.sectionNames.contains("themes")
         )
         let controlCounts = Dictionary(grouping: sections.flatMap {
@@ -101,7 +101,7 @@ enum SettingsChecks {
                 && SettingsView.matches("font", section: "terminal")
                 && SettingsView.matches("appearance", section: "interface")
                 && SettingsView.matches("theme", section: "interface")
-                && SettingsView.matches("import", section: "interface")
+                && !SettingsView.matches("import", section: "interface")
                 && SettingsView.matches("socket", section: "server")
                 && SettingsView.matches("ssh", section: "machines")
         )
@@ -377,7 +377,8 @@ enum SettingsChecks {
             "settings source: the appearance control lives in Interface alone",
             source("SettingsInterfacePane.swift").contains("commitAppearance")
                 && source("SettingsInterfacePane.swift").contains("InterfaceTileArt")
-                && source("SettingsInterfacePane.swift").contains("ThemeImporter")
+                && !source("SettingsInterfacePane.swift").contains("ThemeImporter")
+                && !source("SettingsInterfacePane.swift").contains("Import Theme")
         )
         check(
             "settings source: no section heading repeats its pane title",
@@ -758,6 +759,16 @@ enum SettingsChecks {
     }
 
     private static func shortcutDisplayChecks(_ check: (String, Bool) -> Void) {
+        func shortcutSource() -> String {
+            let directory = URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("DaVinciKit/Settings")
+            return (try? String(
+                contentsOf: directory.appendingPathComponent("SettingsShortcutsPane.swift"),
+                encoding: .utf8
+            )) ?? ""
+        }
         check(
             "settings shortcuts: an unbound action asks to record",
             ShortcutRecorderDisplay.title(for: nil, isRecording: false) == "Record Shortcut"
@@ -793,7 +804,21 @@ enum SettingsChecks {
                 ShortcutFilter.matches("Command Palette", model: model)
                     && !ShortcutFilter.matches("no such action", model: model)
             )
+            check(
+                "settings shortcuts: the empty state appears only when nothing matches",
+                !ShortcutsPane.showsNoResults(filter: "   ", model: model)
+                    && ShortcutsPane.showsNoResults(filter: "no such action", model: model)
+                    && !ShortcutsPane.showsNoResults(filter: "Split Right", model: model)
+            )
         }
+        let shortcuts = shortcutSource()
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        check(
+            "settings shortcuts: the empty state is the system search view, no card",
+            shortcuts.contains("ContentUnavailableView.search(text: trimmedFilter)")
+                && shortcuts.contains("Section( content: { EmptyView() }, header: {")
+        )
     }
 
     private static func roundTripChecks(_ check: (String, Bool) -> Void) {
@@ -1206,6 +1231,31 @@ enum SettingsChecks {
     }
 
     private static func recorderChecks(_ check: (String, Bool) -> Void) {
+        func shortcutSource() -> String {
+            let directory = URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("DaVinciKit/Settings")
+            return (try? String(
+                contentsOf: directory.appendingPathComponent("SettingsShortcutsPane.swift"),
+                encoding: .utf8
+            )) ?? ""
+        }
+        let field = shortcutSource()
+            .split(whereSeparator: \.isWhitespace)
+            .joined(separator: " ")
+        check(
+            "shortcut recorder: the fixed frame wraps the whole field",
+            field.contains("ZStack(alignment: .trailing) {")
+                && field.contains(
+                    "height: DesignTokens.SettingsShortcuts.recorderHeight ) "
+                        + ".background(shape.fill(fieldFill))"
+                )
+                && !field.contains("stopRequests: stopRequests ) .frame(")
+                && field.contains(
+                    ".padding(.trailing, DesignTokens.SettingsShortcuts.recorderClearHit)"
+                )
+        )
         let cmdShiftD = ShortcutBinding([.command, .shift], .d)
         check(
             "shortcut recorder: Escape cancels",
@@ -1771,7 +1821,10 @@ enum SettingsChecks {
                 && DesignTokens.Settings.pickerTileHeight == 70
                 && DesignTokens.Settings.pickerTileGap == 16
                 && DesignTokens.Settings.pickerGroupGap == 18
-                && DesignTokens.Settings.pickerLabelGap == 4
+                && DesignTokens.Settings.pickerLabelClearance == 8
+                && DesignTokens.Settings.pickerCaptionClearance == 8
+                && DesignTokens.Settings.pickerLabelGap == 11
+                && DesignTokens.Settings.pickerCaptionGap == 10.5
                 && DesignTokens.Settings.pickerRingWidth == 3
                 && DesignTokens.Settings.pickerRingGap == 3
         )
@@ -1809,13 +1862,25 @@ enum SettingsChecks {
         )
         check(
             "settings parity: the toast picker reads as a mini window",
-            DesignTokens.SettingsNotifications.positionRadius == 10
+            DesignTokens.SettingsNotifications.positionRadius == 8.5
+                && DesignTokens.SettingsNotifications.positionWidth == 96
+                && DesignTokens.SettingsNotifications.positionHeight == 52
+                && DesignTokens.SettingsNotifications.positionSlotWidth == 24
+                && DesignTokens.SettingsNotifications.positionSlotHeight == 10
                 && source("Notifications/SettingsToastPositionPicker.swift")
                     .contains("positionDot")
                 && source("Notifications/SettingsToastPositionPicker.swift")
                     .contains("checkmark")
                 && source("Notifications/SettingsToastPositionPicker.swift")
                     .contains("accessibilityReduceMotion")
+        )
+        let toastSource = source("Notifications/SettingsToastPositionPicker.swift")
+        check(
+            "settings parity: the toast picker's focus is graphite, never the accent",
+            toastSource.contains(".focusEffectDisabled()")
+                && toastSource.contains(".focusable(interactions: [])")
+                && !toastSource.contains("isFocused = true")
+                && toastSource.contains("DesignTokens.Settings.controlTint")
         )
         check(
             "settings parity: activity glyphs are gradient squircles",
