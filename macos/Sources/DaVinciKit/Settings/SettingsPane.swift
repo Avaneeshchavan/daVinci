@@ -93,7 +93,6 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .server, .general: 0.95
         case .machines: 1.05
         case .interface: 1.15
-        case .themes: 1.0
         case .terminal: 1.1
         case .shortcuts: 1.0
         case .notifications: 0.95
