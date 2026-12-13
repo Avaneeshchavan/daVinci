@@ -116,7 +116,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
             .cursorBlink, .cursorForceStyle, .minimumContrast, .displayP3,
             .hidePointerWhileTyping,
         ]
-        case .shortcuts, .notifications, .machines: []
+        case .machines: [.sshAgent]
+        case .shortcuts, .notifications: []
         case .developer: [.developerMode]
         }
     }
@@ -186,6 +187,7 @@ enum SettingsControl: String, CaseIterable, Sendable {
     case minimumContrast
     case displayP3
     case hidePointerWhileTyping
+    case sshAgent
     case showWindowOnLaunch
     case developerMode
 
@@ -209,6 +211,7 @@ enum SettingsControl: String, CaseIterable, Sendable {
         case .minimumContrast: ["contrast", "readability", "text", "colours", "colors"]
         case .displayP3: ["display", "p3", "colour", "color", "gamut", "wide"]
         case .hidePointerWhileTyping: ["pointer", "mouse", "cursor", "typing", "hide"]
+        case .sshAgent: ["ssh", "agent", "socket", "keys", "identity", "authentication"]
         case .showWindowOnLaunch: ["launch", "startup", "window", "show"]
         case .developerMode: ["developer", "debug", "diagnostics"]
         }

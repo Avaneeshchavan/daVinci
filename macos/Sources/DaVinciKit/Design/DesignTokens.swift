@@ -298,7 +298,7 @@ public enum DesignTokens {
         /// The Server status row's colored symbol tile.
         public static let settingsStatusTile: CGFloat = 28
         /// The connection dot in a Remote Hosts row.
-        public static let settingsStatusDot: CGFloat = 8
+        public static let settingsStatusDot: CGFloat = 7
         /// A pane's layout slot must keep this width: the four 26 pt header
         /// controls need 136 pt, and about 30 terminal columns stay readable.
         public static let paneMinimumWidth: CGFloat = 280
@@ -812,6 +812,34 @@ public enum DesignTokens {
         public static func blinkPeriod(_ speed: TerminalCursorBlinkSpeed) -> TimeInterval {
             speed.periods.on
         }
+    }
+
+    // MARK: Settings — Remote Hosts
+
+    /// The Remote Hosts pane's measured rows and its live status mark. The
+    /// capture's two-line row is 52 pt: a 32 pt text block and 10 pt either
+    /// side, with the card's own 10 pt text inset.
+    public enum SettingsRemoteHosts {
+        /// The connection dot at the globe's top-right.
+        public static let statusDot: CGFloat = Size.settingsStatusDot
+        /// The globe glyph, and the box it occupies before its dot.
+        public static let globeSymbol: CGFloat = 20
+        public static let globeFrame: CGFloat = 20
+        /// The drag handle's glyph.
+        public static let dragSymbol: CGFloat = 16
+        /// The two-line row, measured from the 2× frame. The grouped form's
+        /// own 10 pt insets make a 32 pt text block this height.
+        public static let rowHeight: CGFloat = 52
+        /// The retry capsule's inset and tint share.
+        public static let actionPadding: CGFloat = 10
+        public static let actionFillAlpha: CGFloat = 0.15
+        /// The connecting dot's pulse.
+        public static let pulsePeriod: TimeInterval = 0.9
+        public static let pulseLowOpacity: CGFloat = 0.35
+        /// The info popover's content width.
+        public static let infoPopoverWidth: CGFloat = 260
+        /// The native edit sheet's width.
+        public static let editSheetWidth: CGFloat = 420
     }
 
     // MARK: Helpers

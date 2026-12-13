@@ -238,7 +238,7 @@ public struct SettingsView: View {
             switch pane {
             case .server: ServerPane(daemon: daemon)
             case .general: GeneralPane(model: model, query: query)
-            case .machines: MachinesPane()
+            case .machines: MachinesPane(model: model, query: query)
             case .interface: InterfacePane(model: model, query: query)
             case .themes: ThemesPane(model: model, query: query)
             case .terminal: TerminalPane(model: model, query: query)
