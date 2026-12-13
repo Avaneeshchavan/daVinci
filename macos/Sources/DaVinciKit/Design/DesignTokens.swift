@@ -432,6 +432,18 @@ public enum DesignTokens {
         public static let sheetLabelWidth: CGFloat = 72
     }
 
+    // MARK: Settings general and server
+
+    /// The General and Server status cards. The values are measured from the
+    /// native card: the app icon is 32 pt and its state badge is 18 pt.
+    public enum SettingsGeneral {
+        public static let appIcon: CGFloat = 32
+        public static let badge: CGFloat = 18
+        public static var badgeFont: NSFont {
+            NSFont.systemFont(ofSize: badge, weight: .semibold)
+        }
+    }
+
     // MARK: About
 
     /// The About window's fixed metrics, measured from the standard macOS

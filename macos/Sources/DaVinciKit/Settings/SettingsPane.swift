@@ -137,7 +137,8 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     private var sectionKeywords: [String] {
         switch self {
         case .server: ["daemon", "server", "local", "status", "socket", "log", "version", "pid", "running"]
-        case .general: ["version", "update", "check", "launch", "window", "start"]
+        case .general:
+            ["version", "update", "check", "launch", "window", "start", "login", "open at login"]
         case .interface: ["window", "restore", "position", "size"]
         case .themes: ["theme", "palette", "colors", "colours", "light", "dark"]
         case .terminal: [

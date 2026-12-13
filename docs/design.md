@@ -431,10 +431,22 @@ Increase Contrast uses the one separator hairline above, without an accent.
 | `Icon.paneControl` | 11 | pane header control symbol |
 | `Icon.paneProgram` | 16 | the foreground program's own icon in the header's leading slot |
 | `Icon.paneProgress` | 16 | the program progress indicator in the same leading slot |
-| `Icon.appIcon` | 40 | app icon in Settings > General |
+| `Icon.appIcon` | 40 | a large app icon where a card needs one; Settings status cards use `SettingsGeneral.appIcon` |
 | `Icon.emptyState` | 28 | empty-state symbol |
 | `Icon.toast` | 20 | the warning or spinner at a toast's leading edge; the triangle is about as tall as the title plus half the detail line |
 | `About.icon` | 136 | the app icon in the About window's left column |
+
+### Settings general and Server
+
+| Token | Value | Use |
+|---|---|---|
+| `SettingsGeneral.appIcon` | 32 | the app icon in the General and Server status cards |
+| `SettingsGeneral.badge` | 18 | the state badge on the status icon |
+| `SettingsGeneral.badgeFont` | 18 semibold symbol | the badge glyph |
+
+The app icon and its badge are measured from the native status card at 2×
+(the icon is 64 px and the badge 36 px). The info button is the kit's
+`Settings.helpSymbol` (20) with `Settings.helpPopoverWidth`.
 
 ### Shortcuts
 
@@ -1187,8 +1199,17 @@ or the empty pane paper while the first frame arrives.
 - Panes, in order: Server/status, General, Remote Hosts, Interface, Themes,
   Terminal, Shortcuts, Notifications, Developer. Server leads because it
   describes the machine that runs every other section.
-  - General: app summary, the real update state and Check Now, and Show window
-    on launch.
+  - General: the live update card and the launch card. The update card is a
+    `SettingsGeneral.appIcon` (32) app icon with a state badge (green check when
+    up to date, blue download arrow when a release is available, an orange
+    warning on failure), the live title from the update controller, a
+    `Font.caption1` last-checked line from the persisted check date, and one
+    trailing Check Now or Install Update… capsule. The launch card holds Show
+    window on launch and Open at login through `SMAppService.mainApp`; its
+    description is the live system state, and a login item that needs approval
+    adds an Open Login Items Settings… button. There is no App Icon section and
+    no client label because the app has no such setting. No update channel:
+    this build has one signed feed and no beta feed.
   - Interface: Dim inactive panes, Pane material (Glass/Paper; Reduce
     Transparency forces Paper and disables the control with a footnote),
     Pane header controls, and Restore window size and position.
@@ -1231,12 +1252,18 @@ or the empty pane paper while the first frame arrives.
     then saved SSH host rows with a status dot, host, user, key path and
     connect/remove, and an SSH agent section that says the system agent and
     key files are used. Adding opens the quick-connect panel.
-  - Developer: developer mode, the config file location and open action, the
-    daemon socket and status/log, a diagnostics summary and the real
-    experimental flags. This build has none, so the pane says so.
-  - Server/status: the local daemon's running state, version, socket, start
-    time, copy-socket and open-log actions. It has no start, stop or restart:
-    stopping the daemon ends the owner's sessions.
+  - Developer: Developer Mode, an Experimental Features card that says this
+    build has none, the configuration file (path with a copy control, Open,
+    Reveal in Finder and Reload, and the live parse state) and the local socket
+    as a percent-encoded `unix://` URL with a copy control.
+  - Server/status: a status card with the app icon, "daVinci Server", the live
+    "Running for 1d 7h" duration and a help button with the socket and PID; a
+    Socket row with a copy control; a Server Version card with the installed
+    version, the compatibility state and a What's New link; and a Diagnostics
+    card with Open Log and Reveal Socket in Finder. When the daemon is not
+    running, the status card offers Start Server. There is no stop or restart:
+    stopping the daemon ends the owner's sessions. There is no remote address
+    and no Tailscale.
 - Do not add Integrations, iOS/iPadOS, Tailscale, device pairing or a web
   client. Every control reads and writes `config.toml` or opens a system
   panel, and a change applies live.

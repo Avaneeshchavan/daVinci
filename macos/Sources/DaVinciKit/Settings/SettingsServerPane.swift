@@ -154,75 +154,47 @@ public final class DaemonStatusModel: ObservableObject {
     }
 }
 
-/// Server: the local daemon that owns this Mac's sessions. It shows the real
-/// status file and socket, and only the actions that are safe from here. The
-/// window owns the model, so the sidebar's status row observes the same state.
+/// The Server page: the running daemon's live state, its socket, the installed
+/// version and the two safe diagnostics actions. Stopping the daemon would end
+/// the owner's sessions, so the page offers no stop or restart.
 struct ServerPane: View {
     @ObservedObject var daemon: DaemonStatusModel
+
+    @State private var starting = false
+    @State private var startError: String?
 
     var body: some View {
         Form {
             Section {
-                SettingsControlRow(
-                    title: "Status",
-                    detail: statusDetail
-                ) {
-                    Text(statusText)
-                        .foregroundStyle(.secondary)
-                }
-
-                if daemon.isRunning, let status = daemon.status {
-                    SettingsControlRow(
-                        title: "Started",
-                        detail: "The daemon keeps running when daVinci quits."
-                    ) {
-                        Text(status.startedAt.formatted(date: .abbreviated, time: .standard))
-                            .foregroundStyle(.secondary)
-                    }
-                    SettingsControlRow(
-                        title: "Process",
-                        detail: "Instance \(status.shortID)"
-                    ) {
-                        Text(verbatim: "PID \(status.pid)")
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
-                    SettingsControlRow(
-                        title: "Sessions",
-                        detail: "Panes and clients attached to this daemon."
-                    ) {
-                        Text(verbatim: sessionsText(status))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
-                SettingsControlRow(
-                    title: "Version",
-                    detail: "The daemon ships inside this build."
-                ) {
-                    Text(Self.version)
-                        .foregroundStyle(.secondary)
-                }
-            } header: {
-                Text("Local Daemon")
-            } footer: {
-                SettingsFooterNote(
-                    "daVinci runs one daemon for this Mac. It starts with the first terminal and owns every session."
+                ServerStatusRow(
+                    daemon: daemon,
+                    starting: starting,
+                    start: start
                 )
+                if let startError {
+                    Label(startError, systemImage: "exclamationmark.triangle.fill")
+                        .font(Font(DesignTokens.Font.caption1))
+                        .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                }
             }
 
             Section {
-                SettingsControlRow(
-                    title: "Control socket",
-                    detail: displayPath(daemon.socketPath)
-                ) {
-                    Button("Copy") {
-                        copyToPasteboard(daemon.socketPath)
-                    }
-                    .help("Copy the socket path")
-                    .accessibilityLabel("Copy the daemon socket path")
-                }
+                ServerSocketRow(path: daemon.socketPath)
+            }
 
+            SettingsSection("Server Version") {
+                ServerInstalledRow(
+                    version: Self.versionText(status: daemon.status),
+                    socketPath: daemon.socketPath,
+                    pid: daemon.status?.pid
+                )
+                ServerCompatibilityRow(
+                    compatible: daemon.sidebarState != .versionMismatch,
+                    releases: Self.releasesURL
+                )
+            }
+
+            SettingsSection("Diagnostics") {
                 SettingsControlRow(
                     title: "Log",
                     detail: daemon.logExists
@@ -234,46 +206,203 @@ struct ServerPane: View {
                     }
                     .disabled(!daemon.logExists)
                 }
-            } header: {
-                Text("Connection")
+                SettingsControlRow(
+                    title: "Runtime folder",
+                    detail: daemon.hasRuntimeFiles
+                        ? displayPath(daemon.stateDirectory.path)
+                        : "No server files yet."
+                ) {
+                    Button("Reveal Socket in Finder") {
+                        NSWorkspace.shared.activateFileViewerSelecting([
+                            URL(fileURLWithPath: daemon.socketPath)
+                        ])
+                    }
+                    .disabled(!daemon.socketExists)
+                }
             }
         }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .task { daemon.refresh() }
     }
 
-    private var statusText: String {
-        guard daemon.isRunning else { return "Not running" }
-        return daemon.status?.phaseLabel ?? "Running"
-    }
-
-    private func sessionsText(_ status: DaemonStatusFile) -> String {
-        let panes = "\(status.panes) " + (status.panes == 1 ? "pane" : "panes")
-        let clients = "\(status.clients) " + (status.clients == 1 ? "client" : "clients")
-        return "\(panes), \(clients)"
-    }
-
-    private var statusDetail: String {
-        if daemon.isRunning {
-            return "The local daemon is accepting connections."
+    private func start() {
+        guard !starting else { return }
+        starting = true
+        startError = nil
+        let path = daemon.socketPath
+        Task {
+            let started = await Task.detached(priority: .userInitiated) {
+                (try? TerminalDaemonLocator.ensureDaemon(at: path)) != nil
+            }.value
+            starting = false
+            daemon.refresh()
+            if !started {
+                startError = "The server did not start. Check that davincid is installed."
+            }
         }
-        if daemon.status != nil {
-            return "The daemon is not running. A new terminal starts it again."
-        }
-        return "The daemon starts automatically when a terminal opens."
     }
 
-    private static var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    static func runningDuration(from start: Date, now: Date) -> String {
+        let seconds = max(0, Int(now.timeIntervalSince(start)))
+        let days = seconds / 86_400
+        let hours = (seconds % 86_400) / 3_600
+        let minutes = (seconds % 3_600) / 60
+        if days > 0 { return "\(days)d \(hours)h" }
+        if hours > 0 { return "\(hours)h \(minutes)m" }
+        return "\(minutes)m"
+    }
+
+    static func versionText(status: DaemonStatusFile?) -> String {
+        if let version = status?.version { return version }
+        return Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
             ?? "Development Build"
+    }
+
+    private static var releasesURL: URL? {
+        AppLinks.repository?.appending(path: "releases")
     }
 
     private func displayPath(_ path: String) -> String {
         (path as NSString).abbreviatingWithTildeInPath
     }
+}
 
-    private func copyToPasteboard(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+private struct ServerStatusRow: View {
+    @ObservedObject var daemon: DaemonStatusModel
+    let starting: Bool
+    let start: () -> Void
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.l) {
+            Image(nsImage: NSApp.applicationIconImage)
+                .resizable()
+                .frame(
+                    width: DesignTokens.SettingsGeneral.appIcon,
+                    height: DesignTokens.SettingsGeneral.appIcon
+                )
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                Text("daVinci Server")
+                    .font(Font(DesignTokens.Font.headline))
+                HStack(spacing: DesignTokens.Space.s) {
+                    Text(subtitle)
+                        .font(Font(DesignTokens.Font.caption1))
+                        .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                    SettingsHelpButton(text: helpText)
+                }
+            }
+            Spacer(minLength: DesignTokens.Space.l)
+            if !daemon.isRunning {
+                if starting {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Button("Start Server", action: start)
+                        .buttonBorderShape(.capsule)
+                }
+            }
+        }
+        .padding(.vertical, DesignTokens.Space.xs)
+    }
+
+    private var subtitle: String {
+        guard daemon.checkedAt != nil else { return DaemonSidebarState.starting.label }
+        guard daemon.isRunning else { return DaemonSidebarState.notRunning.label }
+        guard let status = daemon.status else { return DaemonSidebarState.versionMismatch.label }
+        return "Running for "
+            + ServerPane.runningDuration(from: status.startedAt, now: Date())
+    }
+
+    private var helpText: String {
+        var lines = ["Socket: \(daemon.socketPath)"]
+        if let status = daemon.status {
+            lines.append("PID: \(status.pid)")
+            lines.append(
+                "Started: \(status.startedAt.formatted(date: .abbreviated, time: .standard))"
+            )
+        }
+        if !daemon.isRunning {
+            lines.append("The server is not running.")
+        }
+        return lines.joined(separator: "\n")
+    }
+}
+
+private struct ServerSocketRow: View {
+    let path: String
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.l) {
+            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                Text("Socket")
+                    .font(Font(DesignTokens.Font.body))
+                Text(verbatim: path)
+                    .font(Font(DesignTokens.Font.mono))
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+            }
+            Spacer(minLength: DesignTokens.Space.l)
+            SettingsCopyButton(value: path, label: "Copy the server socket path")
+        }
+    }
+}
+
+private struct ServerInstalledRow: View {
+    let version: String
+    let socketPath: String
+    let pid: Int32?
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.l) {
+            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                Text("Installed")
+                    .font(Font(DesignTokens.Font.body))
+                Text("Bundled with daVinci.")
+                    .font(Font(DesignTokens.Font.caption1))
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+            }
+            Spacer(minLength: DesignTokens.Space.l)
+            Text(version)
+                .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+            SettingsHelpButton(text: helpText)
+        }
+    }
+
+    private var helpText: String {
+        var lines = ["The server ships inside this build and updates with the app."]
+        lines.append("Socket: \(socketPath)")
+        if let pid { lines.append("PID: \(pid)") }
+        return lines.joined(separator: "\n")
+    }
+}
+
+private struct ServerCompatibilityRow: View {
+    let compatible: Bool
+    let releases: URL?
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.s) {
+            Image(systemName: compatible ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                .foregroundStyle(
+                    Color(
+                        nsColor: compatible
+                            ? DesignTokens.Text.secondary
+                            : DesignTokens.Color.settingsStatusConnecting
+                    )
+                )
+                .accessibilityHidden(true)
+            Text(
+                compatible
+                    ? "Fully compatible with this app version"
+                    : "Restart daVinci to update the server."
+            )
+            Spacer(minLength: DesignTokens.Space.l)
+            if let releases {
+                Link("What's New", destination: releases)
+            }
+        }
     }
 }

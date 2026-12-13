@@ -598,6 +598,36 @@ behind-window material per card. Revisit if AppKit exposes a glass state that
 keeps one uniform edge and one inactive tone, or if the material's cost shows
 up in a budget.
 
+## D49 — General, Server and Developer in native cards
+
+**Accepted.** The owner asked for the Settings pages to match the native
+grouped-card layout and to hold only controls that act. The three pages keep
+the system `Form`/`Section` cards and supply live state behind every string.
+
+- **General.** One update card draws the app icon at `SettingsStatus.appIcon`
+  (32) with a state badge, the live controller title, a relative last-checked
+  line read from the persisted date, and one Check Now or Install Update…
+  capsule. The launch card keeps Show window on launch and adds Open at login
+  through `SMAppService.mainApp`; its description reads the system status on
+  a background queue and an approval state adds the system Login Items button.
+  The client label and App Icon sections are omitted because the app has no
+  such setting or icon choice. The update channel is omitted because the
+  build has one signed feed and no beta feed.
+- **Server.** A status card reports the live start time as a duration, with a
+  help popover for the socket and PID. A Socket row copies the socket, the
+  Server Version card reports the installed version and a real compatibility
+  state, and Diagnostics opens the log or reveals the socket. Start Server
+  uses the same `TerminalDaemonLocator.ensureDaemon` path as the first
+  terminal, off the main thread. There is still no stop or restart: stopping
+  the daemon ends the owner's sessions.
+- **Developer.** Developer Mode, a real "no experimental features" note, the
+  configuration file with copy, Open, Reveal in Finder, Reload and its parse
+  state, and the local socket as a percent-encoded `unix://` URL.
+
+Every value is live: the update controller, the login item service, the daemon
+status file or the settings model. No page adds a config key, so existing
+files keep loading unchanged.
+
 ## D54 — Shortcuts page: catalogue, global keys and custom shortcuts
 
 **Accepted.** The owner asked for a settings page that looks like the target

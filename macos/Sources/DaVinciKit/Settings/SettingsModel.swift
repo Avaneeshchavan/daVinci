@@ -159,6 +159,26 @@ public final class SettingsModel: ObservableObject {
         externalError = error?.description
     }
 
+    /// Reads the file again for the Developer pane's Reload button. The read
+    /// happens off the main actor, and a parse failure is reported in the pane
+    /// without replacing the values already shown.
+    public func reloadFromDisk() {
+        let url = self.url
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                ConfigFile.load(at: url, createIfMissing: false)
+            }.value
+            guard let self else { return }
+            switch result {
+            case let .success(config):
+                self.applyExternal(config)
+                self.applyExternalError(nil)
+            case let .failure(error):
+                self.applyExternalError(error)
+            }
+        }
+    }
+
     public func commitFontFamily() {
         let family = fontFamily
         guard family.utf8.count <= ConfigLoader.maxFontFamilyBytes,

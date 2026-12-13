@@ -3,18 +3,11 @@ import Combine
 import Foundation
 import SwiftUI
 
-/// Developer: the real developer flag, the config file every setting writes,
-/// and — while developer mode is on — the daemon files and a diagnostics
-/// summary. There are no experimental flags in this build.
+/// Developer: the real developer flag, the config file every setting writes
+/// and the local socket clients use. This build has no experimental flags, so
+/// the card says so instead of offering a switch that does nothing.
 struct DeveloperPane: View {
     @ObservedObject var model: SettingsModel
-    @StateObject private var daemon = DaemonStatusModel()
-
-    private let refresh = Timer.publish(
-        every: DaemonStatusModel.refreshInterval,
-        on: .main,
-        in: .common
-    ).autoconnect()
 
     var body: some View {
         SettingsForm(model: model) {
@@ -22,155 +15,123 @@ struct DeveloperPane: View {
                 SettingsToggle(
                     model: model,
                     flag: .developerMode,
-                    title: "Developer mode",
-                    detail: "Show daemon files, diagnostics and connection details."
+                    title: "Enable developer mode",
+                    detail: "Expose settings for development and debugging."
                 )
             } header: {
                 Text("Developer Mode")
-            } footer: {
-                SettingsFooterNote("This build has no experimental settings.")
             }
 
-            Section("Configuration File") {
-                LabeledContent("Location") {
-                    Text(displayPath(model.fileURL.path))
-                        .lineLimit(1)
-                        .truncationMode(.middle)
-                        .foregroundStyle(.secondary)
-                        .textSelection(.enabled)
-                }
-                SettingsNavigationRow(
-                    "Configuration File",
-                    detail: "Hand edits apply live. A line that can't be used is reported in this window.",
-                    icon: "doc.text"
+            SettingsSection("Experimental Features") {
+                Text("This build has no experimental features.")
+                    .font(Font(DesignTokens.Font.caption1))
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+            }
+
+            SettingsSection("Configuration File") {
+                DeveloperPathRow(
+                    title: "Path",
+                    path: displayPath(model.fileURL.path),
+                    copyText: model.fileURL.path,
+                    copyLabel: "Copy the configuration file path"
+                )
+                SettingsControlRow(
+                    title: "Actions",
+                    detail: "Hand edits apply live. Reload reads the file again now."
                 ) {
-                    SettingsConfigurationPage(model: model)
+                    HStack(spacing: DesignTokens.Space.m) {
+                        Button("Open") {
+                            NSWorkspace.shared.open(model.fileURL)
+                        }
+                        Button("Reveal in Finder") {
+                            NSWorkspace.shared.activateFileViewerSelecting([model.fileURL])
+                        }
+                        Button("Reload") {
+                            model.reloadFromDisk()
+                        }
+                    }
                 }
+                DeveloperConfigStateRow(
+                    error: model.externalError ?? model.saveError
+                )
             }
 
-            if model.developerMode {
-                Section {
-                    SettingsControlRow(
-                        title: "Control socket",
-                        detail: displayPath(daemon.socketPath)
-                    ) {
-                        Button("Copy") {
-                            copyToPasteboard(daemon.socketPath)
-                        }
-                        .help("Copy the socket path")
-                        .accessibilityLabel("Copy the daemon socket path")
-                    }
-                    SettingsControlRow(
-                        title: "Status file",
-                        detail: daemon.statusExists
-                            ? displayPath(daemon.statusURL.path)
-                            : "No status file yet."
-                    ) {
-                        Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([daemon.statusURL])
-                        }
-                        .disabled(!daemon.statusExists)
-                    }
-                    SettingsControlRow(
-                        title: "Log",
-                        detail: daemon.logExists
-                            ? displayPath(daemon.logURL.path)
-                            : "No log file yet."
-                    ) {
-                        Button("Open Log") {
-                            NSWorkspace.shared.open(daemon.logURL)
-                        }
-                        .disabled(!daemon.logExists)
-                    }
-                } header: {
-                    Text("Daemon")
-                } footer: {
-                    SettingsFooterNote(
-                        "The status file is the daemon's own snapshot. The log is a bounded event log with no terminal contents."
-                    )
-                }
-
-                Section {
-                    SettingsControlRow(
-                        title: "Diagnostics",
-                        detail: "Copy the app version, macOS version and local daemon state. No terminal contents or paths."
-                    ) {
-                        Button("Copy Summary") {
-                            copyToPasteboard(diagnosticsSummary)
-                        }
-                    }
-                    SettingsControlRow(
-                        title: "Server files",
-                        detail: daemon.hasRuntimeFiles
-                            ? displayPath(daemon.stateDirectory.path)
-                            : "No daemon files yet."
-                    ) {
-                        Button("Show in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([daemon.stateDirectory])
-                        }
-                        .disabled(!daemon.hasRuntimeFiles)
-                    }
-                } header: {
-                    Text("Diagnostics")
-                }
-
-                if let status = daemon.status, daemon.isRunning {
-                    Section {
-                        SettingsControlRow(title: "Phase", detail: "The daemon's current lifecycle phase.") {
-                            Text(status.phaseLabel)
-                                .foregroundStyle(.secondary)
-                        }
-                        SettingsControlRow(title: "Started", detail: "Instance \(status.shortID)") {
-                            Text(status.startedAt.formatted(date: .abbreviated, time: .standard))
-                                .foregroundStyle(.secondary)
-                        }
-                    } header: {
-                        Text("Daemon State")
-                    }
-                }
+            SettingsSection("Local Socket") {
+                DeveloperPathRow(
+                    title: "URL",
+                    path: Self.unixSocketURL(for: socketPath),
+                    copyText: Self.unixSocketURL(for: socketPath),
+                    copyLabel: "Copy the local socket URL"
+                )
+                Text("Clients on this Mac connect here.")
+                    .font(Font(DesignTokens.Font.caption1))
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
             }
-        }
-        .task { daemon.refresh() }
-        .onReceive(refresh) { _ in
-            guard model.developerMode else { return }
-            daemon.refresh()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            daemon.refresh()
         }
     }
 
-    private var diagnosticsSummary: String {
-        var lines = [
-            "daVinci \(Self.appVersion)",
-            "macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
-        ]
-        if daemon.isRunning {
-            lines.append("Local daemon: running")
-            if let status = daemon.status {
-                lines.append("Phase: \(status.phaseLabel)")
-                lines.append("PID: \(status.pid)")
-                lines.append("Started: \(status.startedAt.formatted(.iso8601))")
-                lines.append("Panes: \(status.panes), clients: \(status.clients)")
-                lines.append("Crash recovered: \(status.crashRecovered ? "yes" : "no")")
-            }
-        } else {
-            lines.append("Local daemon: not running")
-        }
-        return lines.joined(separator: "\n") + "\n"
+    /// The daemon's socket as a URL clients can paste. The path is
+    /// percent-encoded, so a profile directory with a space stays one URL.
+    static func unixSocketURL(for path: String) -> String {
+        let encoded = path.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? path
+        return "unix://" + encoded
     }
 
-    private static var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-            ?? "Development Build"
+    private var socketPath: String {
+        TerminalDaemonLocator.selectedSocketPath()
     }
 
     private func displayPath(_ path: String) -> String {
         (path as NSString).abbreviatingWithTildeInPath
     }
+}
 
-    private func copyToPasteboard(_ text: String) {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
+private struct DeveloperPathRow: View {
+    let title: String
+    let path: String
+    let copyText: String
+    let copyLabel: String
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.l) {
+            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                Text(title)
+                    .font(Font(DesignTokens.Font.body))
+                Text(verbatim: path)
+                    .font(Font(DesignTokens.Font.mono))
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+            }
+            Spacer(minLength: DesignTokens.Space.l)
+            SettingsCopyButton(value: copyText, label: copyLabel)
+        }
+    }
+}
+
+private struct DeveloperConfigStateRow: View {
+    let error: String?
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.s) {
+            if let error {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .foregroundStyle(Color(nsColor: DesignTokens.Color.settingsStatusConnecting))
+                    .accessibilityHidden(true)
+                Text(error)
+                    .font(Font(DesignTokens.Font.caption1))
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                    .textSelection(.enabled)
+            } else {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+                    .accessibilityHidden(true)
+                Text("Loaded")
+                    .font(Font(DesignTokens.Font.caption1))
+                    .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
+            }
+            Spacer(minLength: 0)
+        }
     }
 }
