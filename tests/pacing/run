@@ -22,6 +22,7 @@ swiftc \
   -o "$tmp/pacing" \
   "$here/PacingBenchmark.swift" \
   "$root/macos/Sources/TerminalView"/*.swift \
+  "$root/macos/Sources/TerminalView/Themes"/*.swift \
   "$root/macos/Sources/Renderer"/*.swift
 
 exec "$tmp/pacing"

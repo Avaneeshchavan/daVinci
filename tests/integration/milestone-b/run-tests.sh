@@ -41,6 +41,7 @@ swiftc \
     -O \
     -o "$work/milestone-b" \
     "$terminal_view"/*.swift \
+    "$terminal_view"/Themes/*.swift \
     "$restore"/*.swift \
     tests/integration/milestone-b/*.swift
 
