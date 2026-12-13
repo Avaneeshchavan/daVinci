@@ -27,7 +27,9 @@ accidental bump cannot ship unnoticed.
 
 `terminal.font.family` defaults to `"Menlo"` at `terminal.font.size = 12` with
 the regular weight. An empty family selects the system monospaced face, which
-the picker lists as "SF Mono", so that choice stays available.
+the picker lists as "SF Mono", so that choice stays available. When the chosen
+face lacks a glyph, daVinci draws it from an installed fixed-pitch face that
+has it; a private-use prompt glyph is never a box.
 
 `config.toml` carries no version field; the schema number is a source constant
 because the file must keep working when it is absent or hand-edited. The drift

@@ -1224,6 +1224,56 @@ Every future control reuses these tokens rather than adding a size.
   glyphs stay leading-aligned and truncate, and the clear button stays inside
   the trailing edge.
 
+## D70 — An installed symbol face for glyphs the chosen face lacks, and a live font list
+
+**Accepted.** A private-use prompt glyph such as `U+E0B0` drew as a boxed
+question mark whenever the terminal face was Menlo or SF Mono, even with a
+symbol font installed. `CTFontCreateForString` answers LastResort for those
+codepoints, and LastResort is the face that draws the box, so the renderer was
+showing the lookup's own answer. CoreText does not map private-use codepoints
+into its system cascade by design.
+
+- **Cascade, not a synthetic font.** `CTFontCreateCopyWithAttributes` with a
+  `kCTFontCascadeListAttribute` behind the chosen face lets CoreText pick the
+  covering face per glyph run. A synthetic font would have to size and place
+  every glyph itself, and a user-facing font key would ask the user to solve a
+  lookup macOS already has the data for. Family names are not matched, because
+  a name would have to be chosen in advance and the installed set varies.
+- **How the face is found.** Each probe codepoint becomes a font descriptor
+  with `kCTFontCharacterSetAttribute`, and
+  `CTFontDescriptorCreateMatchingFontDescriptors` returns the installed faces
+  that cover it. The matched PostScript names are intersected across all four
+  probes, so a math font that covers one symbol is not chosen. The ranking
+  prefers `.traitMonoSpace`, then a face that is neither bold nor italic, then
+  the first PostScript name, so the choice is stable. LastResort is excluded.
+  The probes are `U+E0B0`, `U+E0A0`, `U+F015` and `U+F179`: private-use
+  separators and icons a Powerline or status prompt prints, none mapped by
+  macOS. A symbol font covers all four.
+- **One face.** The cascade holds at most one face so icon weight and width
+  stay consistent across a prompt. The face is added behind the primary face
+  for all four roles and for the system face; advancing, ascent, descent and
+  leading still come from the primary face, so the grid does not move. Latin
+  keeps the selected face, and CJK and emoji keep the system faces CoreText
+  already chose.
+- **The same rule in the shaped path.** `FontCatalog` resolves a cluster
+  through the primary face, the user fallback list, CoreText's cascade, then an
+  installed covering face, then LastResort. The cascade and the catalog agree,
+  and the catalog's matcher is injectable so a test never depends on the fonts
+  installed on the machine.
+- **Measured cost on this Mac.** The first descriptor lookup takes about 50 ms
+  (49.8 ms measured) and is cached for the process; later calls are free. One
+  `CTFontDescriptorCreateMatchingFontDescriptors` call takes 5–27 ms and
+  returns the 72–73 faces that cover `U+E0B0`. `CTFontManagerCopyAvailableFontFamilyNames`
+  takes 22 ms for 193 families, and filtering all of them with
+  `CTFontCreateWithFontDescriptor` plus `.traitMonoSpace` takes 194 ms. The
+  cache is invalidated only when the fallback lookup or a font change needs it.
+- **Live font list.** The Settings picker no longer reads a `static let` that
+  froze at the first visit. The first scan runs off the main thread; later
+  visits return the cache. When the app becomes active, the installed family
+  names are read again (about 22 ms) and the list is rescanned only when that
+  set changed; an unchanged set does not rescan, and a changed one also
+  invalidates the fallback lookup.
+
 ## D65 — Vouch-gated pull requests, actionable issues and Discussions for ideas
 
 **Accepted.** daVinci now accepts pull requests only from vouched accounts.

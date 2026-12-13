@@ -29,6 +29,8 @@ The daemon sends a snapshot at sequence **N**, followed by every event after **N
 
 IDs are random 128-bit values and never reused. UI position and PID are not IDs.
 
+A glyph's face is the primary face, then the user fallback list, then CoreText's cascade, then an installed covering face, then LastResort. The CoreText renderer's cascade list and the shaped catalog use the same rule.
+
 ```text
 window → tab → split tree → pane
 pane → terminal(PTY) | browser(URL, profile reference)
