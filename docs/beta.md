@@ -34,10 +34,12 @@ because the file must keep working when it is absent or hand-edited. The drift
 test also pins the eight active keys (`appearance`, `window.restoreFrames`,
 `terminal.font.family`, `terminal.font.size`, `history.save`,
 `window.showOnLaunch`, `terminal.copyOnSelect`, `developer.mode`). The last
-three are additive: an older file without them still loads. Adding, removing
-or redefining a setting therefore fails the app-shell test until
-`ConfigLoader.schemaVersion` and this table are updated together. Deleting the
-file still restores every default.
+three are additive: an older file without them still loads. `developer.mode`
+also adds a Developer menu and the configuration actions and local socket in
+the Developer page while it is on, and removes them when it is off; the change
+applies live. Adding, removing or redefining a setting therefore fails the
+app-shell test until `ConfigLoader.schemaVersion` and this table are updated
+together. Deleting the file still restores every default.
 
 These more keys are accepted, documented in the default file and additive, so
 an older file without them still loads:

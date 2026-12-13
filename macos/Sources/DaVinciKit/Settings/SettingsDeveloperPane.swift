@@ -18,6 +18,12 @@ struct DeveloperPane: View {
                     title: "Enable developer mode",
                     detail: "Expose settings for development and debugging."
                 )
+            } footer: {
+                SettingsFooterNote(
+                    "Developer mode adds a Developer menu with reload, open and "
+                        + "log actions, and shows the configuration actions and "
+                        + "local socket below."
+                )
             }
 
             SettingsSection("Experimental Features") {
@@ -30,35 +36,48 @@ struct DeveloperPane: View {
                     path: displayPath(model.fileURL.path),
                     copyLabel: "Copy the configuration file path"
                 )
-                SettingsControlRow(
-                    title: "Actions",
-                    detail: "Hand edits apply live. Reload reads the file again now."
-                ) {
-                    HStack(spacing: DesignTokens.Space.m) {
-                        Button("Open") {
-                            NSWorkspace.shared.open(model.fileURL)
-                        }
-                        Button("Reveal in Finder") {
-                            NSWorkspace.shared.activateFileViewerSelecting([model.fileURL])
-                        }
-                        Button("Reload") {
-                            model.reloadFromDisk()
+                if model.developerMode {
+                    SettingsControlRow(
+                        title: "Actions",
+                        detail: "Hand edits apply live. Reload reads the file again now."
+                    ) {
+                        HStack(spacing: DesignTokens.Space.m) {
+                            Button("Open") {
+                                NSWorkspace.shared.open(model.fileURL)
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.regular)
+                            Button("Reveal in Finder") {
+                                NSWorkspace.shared.activateFileViewerSelecting([model.fileURL])
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.regular)
+                            Button("Reload") {
+                                model.reloadFromDisk()
+                            }
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.regular)
                         }
                     }
+                    DeveloperConfigStateRow(
+                        error: model.externalError ?? model.saveError
+                    )
                 }
-                DeveloperConfigStateRow(
-                    error: model.externalError ?? model.saveError
-                )
             }
 
-            SettingsSection("Local Socket") {
-                SettingsPathRow(
-                    title: "URL",
-                    path: Self.unixSocketURL(for: socketPath),
-                    copyLabel: "Copy the local socket URL"
-                )
-            } footer: {
-                SettingsFooterNote("Clients on this Mac connect here.")
+            if model.developerMode {
+                SettingsSection("Local Socket") {
+                    SettingsPathRow(
+                        title: "URL",
+                        path: Self.unixSocketURL(for: socketPath),
+                        copyLabel: "Copy the local socket URL"
+                    )
+                } footer: {
+                    SettingsFooterNote("Clients on this Mac connect here.")
+                }
             }
         }
     }

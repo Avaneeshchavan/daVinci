@@ -1540,6 +1540,94 @@ enum SettingsChecks {
                             .appendingPathComponent("davincid.log")
             )
         }
+
+        let main = NSMenu(title: "Main")
+        for title in ["daVinci", "File", "Edit", "View", "Window", "Help"] {
+            let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            item.submenu = NSMenu(title: title)
+            main.addItem(item)
+        }
+        let controller = DeveloperMenuController()
+        controller.mainMenu = main
+        var handled: [DeveloperMenuAction] = []
+        controller.handler = { handled.append($0) }
+
+        func developerItem() -> NSMenuItem? {
+            main.items.first { $0.submenu?.title == DeveloperMenuController.title }
+        }
+
+        controller.apply(enabled: true)
+        let inserted = developerItem()
+        let windowIndex = main.items.firstIndex { $0.submenu?.title == "Window" } ?? -1
+        let developerIndex = main.items.firstIndex { $0 === inserted } ?? -1
+        check(
+            "settings developer: the menu appears before Window with every real action",
+            inserted != nil
+                && developerIndex >= 0
+                && developerIndex < windowIndex
+                && inserted?.submenu?.items.map(\.title)
+                    == DeveloperMenuAction.allCases.map(\.title)
+        )
+        if let item = inserted?.submenu?.items.first {
+            _ = NSApp.sendAction(item.action!, to: item.target, from: item)
+        }
+        check(
+            "settings developer: a menu item runs its action",
+            handled == [.reloadConfiguration]
+        )
+
+        controller.apply(enabled: false)
+        check(
+            "settings developer: turning the flag off removes the menu",
+            developerItem() == nil
+                && main.items.compactMap { $0.submenu?.title }
+                    == ["daVinci", "File", "Edit", "View", "Window", "Help"]
+        )
+
+        withTemporaryConfig { url in
+            _ = ConfigWriter.write([], to: url)
+            let model = SettingsModel(url: url, config: .default)
+            controller.observe(model)
+            model.developerMode = true
+            check(
+                "settings developer: toggling the model installs the menu live",
+                developerItem() != nil
+            )
+            model.developerMode = false
+            check(
+                "settings developer: toggling the model removes the menu live",
+                developerItem() == nil
+            )
+            model.developerMode = true
+            model.commit(.developerMode)
+            _ = waitUntil(2) { !model.isSaving }
+            if let data = try? Data(contentsOf: url),
+               let config = try? ConfigLoader.parse(data) {
+                check(
+                    "settings developer: developer.mode round-trips through the writer",
+                    config.developerMode
+                )
+            } else {
+                check(
+                    "settings developer: developer.mode round-trips through the writer",
+                    false
+                )
+            }
+            _ = model
+        }
+        check(
+            "settings developer: the socket and config actions follow developer mode",
+            sourceFile("SettingsDeveloperPane.swift").contains("if model.developerMode")
+        )
+    }
+
+    private static func sourceFile(_ name: String) -> String {
+        let directory = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("DaVinciKit/Settings")
+        return (try? String(contentsOf: directory.appendingPathComponent(name), encoding: .utf8))
+            ?? ""
     }
 
     private static func parseError(_ text: String) -> ConfigError? {

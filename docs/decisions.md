@@ -923,3 +923,41 @@ catalogue because the pane it opened no longer exists.
   effective palette. Colors and Cursor keep only controls backed by real keys;
   there is no advanced-font sub-page because the app has no font-feature
   settings to put in one.
+## D57 — Settings panes: one small control, two-line paths and a live Developer menu
+
+**Accepted.** The General, Server, Remote Hosts, Notifications and Developer
+pages use the shared kit's small controls and the native grouped form, so the
+same element measures the same on every page and no pane draws a bezel or a
+hover of its own.
+
+- **Small controls.** The info button is a 16 pt `info.circle` in the
+  secondary label colour; inline after a subtitle it uses the caption size so
+  it never outweighs the sentence. The copy button is a regular bordered
+  capsule measuring 36 × 24 pt with a body-sized `doc.on.doc`, and it keeps
+  its short checkmark feedback.
+- **Path rows.** A path row puts the title on the first line and the path
+  beneath it in the caption size with middle truncation and selection, and the
+  copy capsule is centred on the trailing edge. Server's socket, Developer's
+  config file and local socket and the diagnostics rows all use this shape.
+- **Server.** The header shows the live running time with the inline info
+  button next to it, not at the far edge. Installed version, compatibility and
+  diagnostics follow the same target; "What's New" is a borderless secondary
+  button rather than a blue link. The page still never offers a stop or
+  restart, because that would end the owner's sessions; it offers Start Server
+  only while the daemon is stopped.
+- **Remote Hosts.** Connect, Retry and Disconnect are the system's bordered
+  capsule, the info button is the shared glyph and the SSH agent picker is the
+  same `Picker(.menu)` construction as every other grouped-form pop-up. A long
+  host name truncates before the trailing controls.
+- **Notifications.** The toast picker keeps its 112 × 64 pt box and continuous
+  corner, and its six slots grow to 30 × 16 pt with even gutters. The selected
+  slot is a step lighter with a larger checkmark; the row's title block is
+  centred against the picker.
+- **Developer mode.** `developer.mode` now reads live. While it is on, the app
+  installs a Developer menu before Window and the pane shows the
+  configuration actions, the loaded state and the local socket; turning it off
+  removes the menu and those rows. The menu holds only actions the app already
+  performs: reload the configuration, open it, reveal the socket in Finder,
+  open the daemon log and copy the socket path. The flag is observed through
+  the Settings model, so a hand edit and the switch both apply without a
+  relaunch, and the key still round-trips through the config writer.

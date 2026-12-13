@@ -20,6 +20,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     private var globalHotkeys: GlobalHotkeyController?
     /// The Settings scene's model, made once the config file has loaded.
     @Published public private(set) var settingsModel: SettingsModel?
+    /// The Developer menu, present only while developer mode is on.
+    private var developerMenu: DeveloperMenuController?
     private var machines: MachineWorkspaceController?
     private var launchAgent: LaunchAgentController?
     private var terminalSession: TerminalWindowSession?
@@ -831,6 +833,40 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         FileHandle.standardError.write(Data("daVinci: config \(message)\n".utf8))
     }
 
+    /// Builds the Developer menu once and lets it follow the live flag. The
+    /// menu is installed before Window and removed when the flag is off.
+    private func installDeveloperMenu(for model: SettingsModel) {
+        let controller = DeveloperMenuController()
+        controller.mainMenu = NSApp.mainMenu
+        controller.handler = { [weak self] action in
+            self?.performDeveloperAction(action)
+        }
+        controller.observe(model)
+        developerMenu = controller
+    }
+
+    private func performDeveloperAction(_ action: DeveloperMenuAction) {
+        guard let store = configStore else { return }
+        let socketPath = TerminalDaemonLocator.selectedSocketPath()
+        let socketURL = URL(fileURLWithPath: socketPath)
+        switch action {
+        case .reloadConfiguration:
+            store.reload()
+        case .openConfigurationFile:
+            NSWorkspace.shared.open(store.fileURL)
+        case .revealSocket:
+            NSWorkspace.shared.activateFileViewerSelecting([socketURL])
+        case .openLog:
+            let log = socketURL.deletingLastPathComponent()
+                .appendingPathComponent("davincid.log")
+            NSWorkspace.shared.open(log)
+        case .copySocketPath:
+            let pasteboard = NSPasteboard.general
+            pasteboard.clearContents()
+            pasteboard.setString(socketPath, forType: .string)
+        }
+    }
+
     private func startConfig() {
         let store = ConfigStore(url: ConfigFile.defaultURL())
         ActivityNotificationCenter.shared.configureSystemDelivery()
@@ -878,11 +914,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         preferences.onChange = { [weak self] next in
             self?.applyShortcutPreferences(next)
         }
-        settingsModel = SettingsModel(
+        let model = SettingsModel(
             url: store.fileURL,
             config: store.config,
             shortcutPreferences: preferences
         )
+        settingsModel = model
+        installDeveloperMenu(for: model)
         SSHAgentEnvironment.apply(
             store.config.sshAgent,
             socket: store.config.sshAgentSocket
