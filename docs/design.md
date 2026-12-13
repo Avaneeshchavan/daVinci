@@ -331,7 +331,10 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.cardTop` | 64 | first card top |
 | `Settings.cardLeading` / `cardTrailing` | 21 / 20 | card insets from the sidebar and the window |
 | `Settings.cardRowInset` | 10 | row text inset inside a card |
-| `Settings.formTopCorrection` | 8 | grouped form inset removed to reach `cardTop` |
+| `Settings.rowInsetVertical` / `systemRowInsetVertical` | 7 / 10 | the measured one-line row's inset and the system grouped inset each kit row removes |
+| `Settings.rowContentHeight` / `rowContentHeightTwoLine` | 25 / 31 | the measured label block the kit row raises its content to |
+| `Settings.filterFieldHeight` | 24 | the Shortcuts filter field's inner height |
+| `Settings.formTopCorrection` | 9 | grouped form inset removed to reach `cardTop` |
 | `Settings.sectionHeaderGap` | 18 | section header to its card |
 | `Settings.toolbarControl` | 36 | one trailing toolbar button |
 | `Settings.helpSymbol` | 20 | help button and its `info.circle` |
@@ -355,7 +358,21 @@ grouped look from the light palette background with `lightContentBlacken`
 `lightControlBlacken` (0.080). In dark this lands the content at `#0f0f0f`,
 the sidebar at `#131313` and the card at `#161616`, the sampled native tones.
 The card's native grouped fill composites over the derived base; the sampled
-result stays within three levels of the card tone. With
+result stays within three levels of the card tone.
+
+Every pane reaches the one form recipe through `SettingsForm` or
+`SettingsStaticForm`, so the content base, the native grouped cards and the
+content margins are identical on every page. A section header comes only from
+`SettingsSection` (13 pt semibold `labelColor`, an optional semibold
+`secondaryLabelColor` suffix and accessory, and an optional subtitle and
+footer). A row's vertical rhythm comes from the kit: the native grouped row
+insets its content 10 pt above and below, and every kit row removes 3 pt so a
+one-line row measures 38 pt and a two-line row 45 pt from the same tokens.
+The Server, Developer, Shortcuts and activity rows reuse the kit's
+`SettingsPathRow`, `SettingsNavigationRow`, `SettingsFilterField` and toggle
+rows instead of carrying their own. The appearance tiles and the theme cards
+draw their selected ring in `secondaryLabelColor`, measured at `#898989` on
+the dark frame. With
 `window.tintWithTheme = false` the surface resolves to the neutral system
 grouped tones (`windowBackgroundColor`, `controlBackgroundColor`) and the
 sidebar keeps its material with no tint, so the chrome follows macOS without

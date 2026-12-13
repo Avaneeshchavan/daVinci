@@ -58,6 +58,11 @@ public final class SettingsWindowController: NSWindowController, NSWindowDelegat
         window.identifier = NSUserInterfaceItemIdentifier("settings")
         window.isReleasedWhenClosed = false
         window.tabbingMode = .disallowed
+        // The pane draws its own dark base under the transparent title bar, so
+        // the unified toolbar row shares the content tone instead of the
+        // window's system colour (D48, measured at 2×).
+        window.titlebarAppearsTransparent = true
+        window.backgroundColor = .clear
         // A settings window accommodates its pane; it does not enter full
         // screen (HIG settings.md).
         window.collectionBehavior = [.fullScreenNone]

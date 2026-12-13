@@ -163,6 +163,7 @@ public struct SettingsView: View {
         }
         .environment(\.settingsSurface, surface)
         .background(surface.content)
+        .toolbarBackground(.hidden, for: .windowToolbar)
         .toolbar {
             ToolbarItem(placement: .navigation) { navigationGroup }
         }

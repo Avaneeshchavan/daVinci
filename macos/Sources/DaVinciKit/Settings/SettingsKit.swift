@@ -38,6 +38,7 @@ extension EnvironmentValues {
 struct SettingsSection<Content: View, Accessory: View, Footer: View>: View {
     let title: String
     var subtitle: String?
+    var titleSuffix: String?
     @ViewBuilder var content: Content
     @ViewBuilder var accessory: Accessory
     @ViewBuilder var footer: Footer
@@ -45,12 +46,14 @@ struct SettingsSection<Content: View, Accessory: View, Footer: View>: View {
     init(
         _ title: String,
         subtitle: String? = nil,
+        titleSuffix: String? = nil,
         @ViewBuilder content: () -> Content,
         @ViewBuilder accessory: () -> Accessory,
         @ViewBuilder footer: () -> Footer
     ) {
         self.title = title
         self.subtitle = subtitle
+        self.titleSuffix = titleSuffix
         self.content = content()
         self.accessory = accessory()
         self.footer = footer()
@@ -62,9 +65,16 @@ struct SettingsSection<Content: View, Accessory: View, Footer: View>: View {
         } header: {
             HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Space.s) {
                 VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
-                    Text(title)
-                        .font(.headline)
-                        .foregroundStyle(.primary)
+                    HStack(alignment: .firstTextBaseline, spacing: DesignTokens.Space.xs) {
+                        Text(title)
+                            .font(.headline)
+                            .foregroundStyle(.primary)
+                        if let titleSuffix {
+                            Text("\u{2014} \(titleSuffix)")
+                                .font(.headline)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
                     if let subtitle {
                         Text(subtitle)
                             .font(.subheadline)
@@ -93,6 +103,25 @@ extension SettingsSection where Accessory == EmptyView, Footer == EmptyView {
     }
 }
 
+extension SettingsSection where Footer == EmptyView {
+    init(
+        _ title: String,
+        subtitle: String? = nil,
+        titleSuffix: String? = nil,
+        @ViewBuilder content: () -> Content,
+        @ViewBuilder accessory: () -> Accessory
+    ) {
+        self.init(
+            title,
+            subtitle: subtitle,
+            titleSuffix: titleSuffix,
+            content: content,
+            accessory: accessory,
+            footer: { EmptyView() }
+        )
+    }
+}
+
 extension SettingsSection where Accessory == EmptyView {
     init(
         _ title: String,
@@ -115,6 +144,24 @@ extension SettingsSection where Accessory == EmptyView {
 /// that would crowd the row.
 struct SettingsHelpButton: View {
     let text: String
+
+    var body: some View {
+        SettingsInfoButton(label: "More information") {
+            Text(text)
+                .font(.body)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: DesignTokens.Settings.helpPopoverWidth, alignment: .leading)
+        }
+    }
+}
+
+/// The kit's `info.circle` button and popover. A help sentence passes `Text`;
+/// a row that shows live facts passes its own content, so every pane uses the
+/// same glyph, hit area and popover instead of copying the button.
+struct SettingsInfoButton<Content: View>: View {
+    let label: String
+    @ViewBuilder var content: Content
     @State private var showsPopover = false
 
     var body: some View {
@@ -126,14 +173,10 @@ struct SettingsHelpButton: View {
                 .foregroundStyle(.secondary)
         }
         .buttonStyle(.borderless)
-        .help("More information")
-        .accessibilityLabel("More information")
+        .help(label)
+        .accessibilityLabel(label)
         .popover(isPresented: $showsPopover, arrowEdge: .bottom) {
-            Text(text)
-                .font(.body)
-                .foregroundStyle(.primary)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(width: DesignTokens.Settings.helpPopoverWidth, alignment: .leading)
+            content
                 .padding(DesignTokens.Space.l)
         }
     }
@@ -145,6 +188,7 @@ struct SettingsNavigationRow<Destination: View>: View {
     let title: String
     var detail: String?
     var icon: String?
+    var leading: AnyView?
     @ViewBuilder var destination: Destination
     @Environment(\.settingsPush) private var push
 
@@ -152,11 +196,13 @@ struct SettingsNavigationRow<Destination: View>: View {
         _ title: String,
         detail: String? = nil,
         icon: String? = nil,
+        leading: AnyView? = nil,
         @ViewBuilder destination: () -> Destination
     ) {
         self.title = title
         self.detail = detail
         self.icon = icon
+        self.leading = leading
         self.destination = destination()
     }
 
@@ -171,7 +217,10 @@ struct SettingsNavigationRow<Destination: View>: View {
             )
         } label: {
             HStack(spacing: DesignTokens.Space.m) {
-                if let icon {
+                if let leading {
+                    leading
+                        .accessibilityHidden(true)
+                } else if let icon {
                     Image(systemName: icon)
                         .font(.system(size: DesignTokens.Icon.settingsTile))
                         .foregroundStyle(.secondary)
@@ -190,6 +239,7 @@ struct SettingsNavigationRow<Destination: View>: View {
         .buttonStyle(.plain)
         .accessibilityValue(detail ?? "")
         .accessibilityHint("Opens \(title)")
+        .settingsRowChrome(twoLine: detail != nil)
     }
 }
 
@@ -336,7 +386,7 @@ struct SettingsTilePicker<Value: Hashable>: View {
                 style: .continuous
             )
             .strokeBorder(
-                Color(nsColor: .tertiaryLabelColor),
+                Color(nsColor: .secondaryLabelColor),
                 lineWidth: DesignTokens.Settings.pickerRingWidth
             )
             .padding(-(DesignTokens.Settings.pickerRingGap + DesignTokens.Settings.pickerRingWidth))
@@ -475,6 +525,7 @@ struct SettingsStatusHeaderRow: View {
                     .buttonBorderShape(.capsule)
             }
         }
+        .settingsRowChrome(twoLine: subtitle != nil)
     }
 }
 

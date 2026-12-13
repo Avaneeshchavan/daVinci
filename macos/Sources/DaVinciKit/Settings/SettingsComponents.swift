@@ -9,7 +9,7 @@ struct SettingsForm<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        Form {
+        SettingsFormLayout {
             content
             if let error = model.saveError ?? model.externalError {
                 Section {
@@ -20,15 +20,39 @@ struct SettingsForm<Content: View>: View {
                 }
             }
         }
+    }
+}
+
+/// A pane whose content has no settings model of its own, such as Server. It
+/// shares the exact form, card tone, row insets and margins with every other
+/// pane, so the same element measures the same on every page.
+struct SettingsStaticForm<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        SettingsFormLayout {
+            content
+        }
+    }
+}
+
+/// The one grouped form recipe. Every pane reaches it through `SettingsForm`
+/// or `SettingsStaticForm`; the row background and insets live here so a page
+/// cannot drift from the measured card and row metrics.
+private struct SettingsFormLayout<Content: View>: View {
+    @ViewBuilder var content: Content
+    @Environment(\.settingsSurface) private var surface
+
+    var body: some View {
+        Form {
+            content
+        }
         .formStyle(.grouped)
         .scrollContentBackground(.hidden)
         .background(surface.content)
         .contentMargins(.top, -DesignTokens.Settings.formTopCorrection, for: .scrollContent)
         .contentMargins(.horizontal, 0, for: .scrollContent)
-        .listRowBackground(surface.card)
     }
-
-    @Environment(\.settingsSurface) private var surface
 }
 
 /// A row title with an optional one-line explanation beneath it.
@@ -85,6 +109,36 @@ struct SettingsFooterNote: View {
     }
 }
 
+/// One row's card fill, height and insets. SwiftUI only honours the card
+/// background on a row view itself, so every kit row applies it here and no
+/// pane can drift. The label block is raised to the measured 25 pt (one line)
+/// or 31 pt (two lines), then the system's 10 pt inset is reduced to 7 so the
+/// row lands on the target's 39 pt or 45 pt.
+private struct SettingsRowChrome: ViewModifier {
+    let twoLine: Bool
+    @Environment(\.settingsSurface) private var surface
+
+    func body(content: Content) -> some View {
+        content
+            .frame(
+                minHeight: twoLine
+                    ? DesignTokens.Settings.rowContentHeightTwoLine
+                    : DesignTokens.Settings.rowContentHeight
+            )
+            .padding(
+                .vertical,
+                DesignTokens.Settings.rowInsetVertical - DesignTokens.Settings.systemRowInsetVertical
+            )
+            .listRowBackground(surface.card)
+    }
+}
+
+extension View {
+    func settingsRowChrome(twoLine: Bool = false) -> some View {
+        modifier(SettingsRowChrome(twoLine: twoLine))
+    }
+}
+
 /// A system switch bound to one of the plain on/off settings.
 struct SettingsToggle: View {
     @ObservedObject var model: SettingsModel
@@ -100,6 +154,24 @@ struct SettingsToggle: View {
             SettingsRowLabel(title, detail: detail)
         }
         .toggleStyle(.switch)
+        .settingsRowChrome(twoLine: detail != nil)
+    }
+}
+
+/// A system switch for a setting that lives outside the plain flags, such as
+/// a notification channel or the login item. The label and switch metrics are
+/// the same as `SettingsToggle`.
+struct SettingsToggleRow: View {
+    @Binding var isOn: Bool
+    let title: String
+    var detail: String?
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            SettingsRowLabel(title, detail: detail)
+        }
+        .toggleStyle(.switch)
+        .settingsRowChrome(twoLine: detail != nil)
     }
 }
 
@@ -115,6 +187,61 @@ struct SettingsControlRow<Control: View>: View {
         } label: {
             SettingsRowLabel(title, detail: detail)
         }
+        .settingsRowChrome(twoLine: detail != nil)
+    }
+}
+
+/// A path or URL row: the label, one selectable monospaced value and the
+/// kit's copy button. Server and Developer show the same two paths with the
+/// same row.
+struct SettingsPathRow: View {
+    let title: String
+    let path: String
+    let copyLabel: String
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.l) {
+            SettingsRowLabel(title, detail: nil)
+            Text(verbatim: path)
+                .font(Font(DesignTokens.Font.mono))
+                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .textSelection(.enabled)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            SettingsCopyButton(value: path, label: copyLabel)
+        }
+        .settingsRowChrome()
+    }
+}
+
+/// The pane's own filter field: a magnifier inside a native rounded field.
+/// Shortcuts uses it so its filter reads as a search field, not a text box.
+struct SettingsFilterField: View {
+    let title: String
+    @Binding var text: String
+    @Environment(\.settingsSurface) private var surface
+
+    var body: some View {
+        HStack(spacing: DesignTokens.Space.xs) {
+            Image(systemName: "magnifyingglass")
+                .font(.body)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            TextField(title, text: $text, prompt: Text(title))
+                .textFieldStyle(.plain)
+                .labelsHidden()
+                .accessibilityLabel(title)
+        }
+        .padding(.horizontal, DesignTokens.Space.s)
+        .frame(height: DesignTokens.Settings.filterFieldHeight)
+        .background(
+            RoundedRectangle(
+                cornerRadius: DesignTokens.Radius.control,
+                style: .continuous
+            )
+            .fill(surface.control)
+        )
     }
 }
 

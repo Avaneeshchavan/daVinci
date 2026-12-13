@@ -664,11 +664,24 @@ public enum DesignTokens {
         /// The grouped form's own top inset is measured at 20 pt; the form
         /// content starts 12 pt below the toolbar, so the form removes 8 pt to
         /// put the first card top at `cardTop`.
-        public static let formTopCorrection: CGFloat = 8
+        public static let formTopCorrection: CGFloat = 9
         public static let cardLeading: CGFloat = 21
         public static let cardTrailing: CGFloat = 20
         /// A row's text inset inside a card.
         public static let cardRowInset: CGFloat = 10
+        /// A row's vertical inset inside a card. The measured one-line row is
+        /// 38 pt and the two-line row 45 pt: the system's 16 pt title-plus-body
+        /// block plus this inset either side, and a 24 pt control plus the same.
+        public static let rowInsetVertical: CGFloat = 7
+        /// The system grouped form row inset. The measured row is three points
+        /// shorter, so each kit row removes the difference from its content.
+        public static let systemRowInsetVertical: CGFloat = 10
+        /// The measured label block inside a row: one line and two lines.
+        public static let rowContentHeight: CGFloat = 25
+        public static let rowContentHeightTwoLine: CGFloat = 31
+        /// The Shortcuts filter field's one row height, the native search
+        /// field's inner height plus its padding.
+        public static let filterFieldHeight: CGFloat = 24
         /// The distance from a section header's baseline to its card.
         public static let sectionHeaderGap: CGFloat = 18
         /// The help button, its popover width and the copy button.
