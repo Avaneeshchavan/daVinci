@@ -28,101 +28,66 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The sidebar row's SF Symbol. The glyphs are the outline or regular
-    /// variants, as the system's own settings icons are, so a tile reads as
-    /// an object rather than a filled badge. The Interface and Terminal rows
-    /// draw their own composed art instead.
+    /// The sidebar row's filled SF Symbol. Every pane gets its own glyph, so a
+    /// glance reads the section before the title does. The symbols are Apple's
+    /// own SF Symbols; no pane shares one.
     var symbol: String {
         switch self {
         case .server: "server.rack"
         case .general: "gear"
-        case .interface: "macwindow"
-        case .terminal: "chevron.right"
-        case .shortcuts: "command"
-        case .notifications: "bell.badge"
-        case .machines: "globe"
-        case .developer: "hammer.fill"
+        case .interface: "rectangle.split.2x1.fill"
+        case .terminal: "apple.terminal.fill"
+        case .shortcuts: "keyboard.fill"
+        case .notifications: "bell.badge.fill"
+        case .machines: "network"
+        case .developer: "wrench.and.screwdriver.fill"
         }
     }
 
-    /// How a tile draws its glyph: a single outline symbol, or the composed
-    /// Interface window and Terminal prompt.
-    enum TileArt: Equatable {
-        case symbol
-        case interfaceWindow
-        case terminalPrompt
-    }
-
-    var tileArt: TileArt {
-        switch self {
-        case .interface: .interfaceWindow
-        case .terminal: .terminalPrompt
-        default: .symbol
-        }
-    }
-
-    /// A tile's fill. A tinted tile uses one system category colour's own
-    /// gradient with a white symbol; the near-black tile uses a coloured or
-    /// multicolour symbol.
+    /// A tile's colour family: the neutral grey of macOS's utility settings,
+    /// one system category colour, or the graphite family of the Terminal.
     enum TileStyle: Equatable {
-        case tinted(NSColor)
-        case dark
+        case grey
+        case system(NSColor)
+        case graphite
     }
 
     var tileStyle: TileStyle {
         switch self {
-        case .server: .tinted(DesignTokens.Color.settingsTileIndigo)
-        case .general: .tinted(DesignTokens.Color.settingsTileGrey)
-        case .interface: .dark
-        case .terminal: .dark
-        case .shortcuts: .dark
-        case .notifications: .tinted(DesignTokens.Settings.tileOrangeRed)
-        case .machines: .tinted(DesignTokens.Color.settingsTilePurple)
-        case .developer: .tinted(DesignTokens.Settings.tileSteel)
+        case .server, .general, .shortcuts: .grey
+        case .machines: .system(DesignTokens.Color.settingsTileBlue)
+        case .interface: .system(DesignTokens.Color.settingsTileIndigo)
+        case .terminal: .graphite
+        case .notifications: .system(DesignTokens.Color.settingsTileRed)
+        case .developer: .system(DesignTokens.Color.settingsTileTeal)
         }
     }
 
-    /// The tile's base fill. The two near-black utility tiles use their own
-    /// graphite and green-black tones; every other tile is its system tint.
-    var tileFill: NSColor {
-        switch self {
-        case .interface: DesignTokens.Color.settingsTileDark
-        case .terminal: DesignTokens.Settings.tileTerminal
-        case .shortcuts: DesignTokens.Settings.tileGraphite
-        default: tileColor
+    /// The family colour the colour-style tile ramps from.
+    var tileTint: NSColor {
+        switch tileStyle {
+        case .grey: DesignTokens.Color.settingsTileGrey
+        case .system(let color): color
+        case .graphite: DesignTokens.Color.settingsTileDark
         }
     }
 
-    /// The symbol colour on a tile. The Terminal prompt is the system green;
-    /// every other glyph is white.
-    var tileSymbolColor: NSColor {
-        switch self {
-        case .terminal: DesignTokens.Color.settingsTileGreen
-        default: DesignTokens.Color.settingsTileSymbol
-        }
-    }
-
-    /// A per-symbol optical scale on the shared tile symbol size, so a thin
-    /// window glyph and a heavy gear read at the same size in every tile.
+    /// A per-symbol optical scale on the shared tile symbol size, so a wide
+    /// window glyph and a compact gear keep the same ink box in every tile.
     var tileSymbolScale: CGFloat {
         switch self {
-        case .server, .general: 1.0
-        case .machines: 1.05
-        case .interface: 1.0
-        case .terminal: 1.0
-        case .shortcuts: 1.0
-        case .notifications: 1.0
-        case .developer: 0.95
+        case .server, .general: 0.88
+        case .machines: 1.0
+        case .interface: 0.95
+        case .terminal: 0.95
+        case .shortcuts: 0.85
+        case .notifications: 0.95
+        case .developer: 0.88
         }
     }
 
     /// The representative tile colour, for checks that every row has a tile.
-    var tileColor: NSColor {
-        switch tileStyle {
-        case .tinted(let color): color
-        case .dark: DesignTokens.Color.settingsTileDark
-        }
-    }
+    var tileColor: NSColor { tileTint }
 
     /// The controls the pane presents. Checks use this to keep a setting in
     /// one pane, and the search terms are derived from the same list.

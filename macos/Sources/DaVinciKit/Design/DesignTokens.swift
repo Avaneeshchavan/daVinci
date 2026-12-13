@@ -113,10 +113,19 @@ public enum DesignTokens {
         /// callers outside the shell; the sidebar selection now derives from
         /// the terminal palette.
         public static var settingsSelection: NSColor { .unemphasizedSelectedContentBackgroundColor }
-        /// A neutral tile: System Settings convention for utility sections.
-        public static var settingsTileGrey: NSColor { .systemGray }
+        /// A neutral tile: the system grey lifted 11 % toward black, which
+        /// puts General's colour ramp on the measured #A3A3A8 → #76767B range
+        /// instead of the brighter stock system grey.
+        public static var settingsTileGrey: NSColor {
+            NSColor(name: nil) { appearance in
+                var blended: NSColor?
+                appearance.performAsCurrentDrawingAppearance {
+                    blended = NSColor.systemGray.blended(withFraction: 0.11, of: .black)
+                }
+                return blended ?? .systemGray
+            }
+        }
         public static var settingsTileBlue: NSColor { .systemBlue }
-        public static var settingsTilePurple: NSColor { .systemPurple }
         /// A symbol tint on the near-black tile, as the native Settings uses
         /// for its terminal section.
         public static var settingsTileGreen: NSColor { .systemGreen }
@@ -644,10 +653,12 @@ public enum DesignTokens {
     /// theme, the appearance and the system accessibility settings.
     public enum Settings {
         /// The search field's frame: top edge from the window, width and
-        /// height, and the inset from each sidebar edge.
+        /// height, and the inset from each sidebar edge. `searchFieldHeight`
+        /// is the native large search field's own height, shared by the
+        /// sidebar search and the Shortcuts filter so both render equal.
         public static let searchTop: CGFloat = 64
         public static let searchWidth: CGFloat = 194
-        public static let searchHeight: CGFloat = 27
+        public static let searchFieldHeight: CGFloat = 29
         public static let searchInset: CGFloat = 10
         /// The gap from the search field to the Server status row, the status
         /// row's height, and the gap on to the first group.
@@ -664,6 +675,10 @@ public enum DesignTokens {
         /// The selection fill's inset from the sidebar edge and its height.
         public static let selectionInset: CGFloat = 10
         public static let selectionHeight: CGFloat = 31
+        /// The status row's fill is as tall as its 28 pt icon plus the same
+        /// 5 pt gap above, below and to the left, as the owner's rule asks.
+        public static let statusSelectionHeight: CGFloat =
+            Size.settingsStatusTile + 2 * (statusLeading - selectionInset)
         public static let selectionRadius: CGFloat = 8
         /// The gap between two sidebar groups.
         public static let groupGap: CGFloat = 13
@@ -672,63 +687,92 @@ public enum DesignTokens {
         /// and `tileSymbolScale` puts every symbol at one optical size.
         public static let tileRadius: CGFloat = 5
         public static let tileSymbol: CGFloat = 13
-        /// A near-black tile's hairline inner stroke, so the tile separates
-        /// from the sidebar, and its white alpha.
+        /// A tile's hairline inner stroke, so the tile separates from the
+        /// sidebar, and its white alpha.
         public static let tileStroke: CGFloat = 0.5
         public static let tileStrokeAlpha: CGFloat = 0.18
-        /// The tile's real vertical gradient: a white top highlight and a
-        /// black bottom shade over the system tint. The near-black tiles use
-        /// a quieter highlight so they keep their own depth.
-        public static let tileGradientHighlight: CGFloat = 0.26
-        public static let tileGradientShade: CGFloat = 0.22
-        public static let tileDarkHighlight: CGFloat = 0.12
-        public static let tileHighlightFade: CGFloat = 0.55
-        /// The graphite Shortcuts tile and the green-black Terminal tile. A
-        /// tile is a fixed object, not a surface, so these do not follow the
-        /// window appearance; the gradient and hairline still do.
-        public static var tileGraphite: NSColor { NSColor(white: 0.32, alpha: 1) }
-        public static var tileTerminal: NSColor {
-            NSColor(srgbRed: 0.055, green: 0.105, blue: 0.065, alpha: 1)
+        /// The colour tile's vertical ramp: the top lifts 18 % toward white
+        /// and the bottom sinks 14 % toward black, so every family keeps a
+        /// 25–45 level green step and the tile reads as one smooth Apple tile
+        /// rather than a wash.
+        public static let tileColourLift: CGFloat = 0.18
+        public static let tileColourShade: CGFloat = 0.14
+        /// The dark icon style's near-black tile, measured from the system's
+        /// own dark icon style at 2×: #202022 at the top to #151617 at the
+        /// bottom. A tile is a fixed object, so these do not follow the
+        /// window appearance.
+        public static var tileDarkTop: NSColor { NSColor(white: 0.126, alpha: 1) }
+        public static var tileDarkBottom: NSColor { NSColor(white: 0.086, alpha: 1) }
+        /// The dark tile's rim: white 22 % at the top, fading to 6 % at the
+        /// bottom, as the system's dark icon style draws it.
+        public static let tileDarkRimTop: CGFloat = 0.22
+        public static let tileDarkRimBottom: CGFloat = 0.06
+        /// The dark icon style's glyphs: the family colour's dark-appearance
+        /// value, because the tile is near-black in both window appearances.
+        /// The grey family lifts 55 % toward white and the graphite family
+        /// uses white at 92 %.
+        public static let tileDarkGreyLift: CGFloat = 0.55
+        public static let tileDarkGraphiteAlpha: CGFloat = 0.92
+        /// The colour tile's top and bottom stops, resolved for the window
+        /// appearance so a light and a dark window each get their own ramp.
+        public static func tileTop(_ colour: NSColor) -> NSColor {
+            resolvedTileColour(colour) {
+                $0.blended(withFraction: tileColourLift, of: .white) ?? $0
+            }
         }
-        /// The Developer tile is system blue washed toward grey, and the
-        /// Notifications tile is system orange washed toward red. Both stay
-        /// system colours and resolve for the current appearance.
-        public static var tileSteel: NSColor {
-            tileBlend(.systemBlue, .systemGray, 0.80)
+
+        public static func tileBottom(_ colour: NSColor) -> NSColor {
+            resolvedTileColour(colour) {
+                $0.blended(withFraction: tileColourShade, of: .black) ?? $0
+            }
         }
-        public static var tileOrangeRed: NSColor {
-            tileBlend(.systemOrange, .systemRed, 0.45)
+
+        /// The dark-appearance value of a family colour, for a glyph on a
+        /// near-black tile that is dark in both window appearances.
+        public static func tileDarkGlyph(_ colour: NSColor) -> NSColor {
+            var resolved: NSColor?
+            NSAppearance(named: .darkAqua)?.performAsCurrentDrawingAppearance {
+                resolved = colour.usingColorSpace(.sRGB)
+            }
+            return resolved ?? colour
         }
-        /// The Interface tile's three system traffic-light dots and two
-        /// rounded panels, drawn from shapes rather than artwork.
-        public static let tileDot: CGFloat = 3.2
-        public static let tileDotGap: CGFloat = 1.6
-        public static let tilePanelHeight: CGFloat = 6.5
-        public static let tilePanelRadius: CGFloat = 1.5
-        public static let tilePanelGap: CGFloat = 2
-        public static let tilePanelAlpha: CGFloat = 0.22
+
+        public static var tileDarkGreyGlyph: NSColor {
+            tileDarkGlyph(.systemGray).blended(
+                withFraction: tileDarkGreyLift,
+                of: .white
+            ) ?? .white
+        }
+
+        public static var tileDarkGraphiteGlyph: NSColor {
+            NSColor(white: 1, alpha: tileDarkGraphiteAlpha)
+        }
+
+        private static func resolvedTileColour(
+            _ colour: NSColor,
+            _ transform: @escaping (NSColor) -> NSColor
+        ) -> NSColor {
+            NSColor(name: nil) { appearance in
+                var transformed: NSColor?
+                appearance.performAsCurrentDrawingAppearance {
+                    transformed = transform(colour)
+                }
+                return transformed ?? colour
+            }
+        }
         /// The one interactive part of a navigation row: a 24 pt circular
         /// chevron button with a circular hover and press fill.
         public static let chevronTarget: CGFloat = 24
         public static let chevronGlyph: CGFloat = 12
         public static var chevronHover: NSColor { .quaternarySystemFill }
         public static var chevronPressed: NSColor { .tertiarySystemFill }
-        /// A tile colour blended from two system tints for the current
-        /// appearance, so the steel and orange-red families stay system
-        /// colours in light and dark.
-        private static func tileBlend(
-            _ base: NSColor,
-            _ other: NSColor,
-            _ fraction: CGFloat
-        ) -> NSColor {
-            NSColor(name: nil) { appearance in
-                var blended: NSColor?
-                appearance.performAsCurrentDrawingAppearance {
-                    blended = base.blended(withFraction: fraction, of: other)
-                }
-                return blended ?? base
-            }
-        }
+        /// The sidebar divider's separator alpha. In dark the in-card row
+        /// separators resolve to about #1E1E1E, and one 0.5 pt line at the
+        /// dark alpha lands on the same value. In light the sidebar sits about
+        /// 16 levels below the card, so the light alpha keeps the same 11-level
+        /// step below its own surface instead of a value that is not visible.
+        public static let settingsDividerAlphaDark: CGFloat = 0.15
+        public static let settingsDividerAlphaLight: CGFloat = 0.40
         /// The Settings window's neutral control tint. Switches, segmented
         /// selections, sliders and keyboard focus are graphite, not the
         /// accent blue, as the measured window shows.
@@ -758,9 +802,15 @@ public enum DesignTokens {
         /// The measured label block inside a row: one line and two lines.
         public static let rowContentHeight: CGFloat = 25
         public static let rowContentHeightTwoLine: CGFloat = 31
-        /// The Shortcuts filter field's height: the native search field's
-        /// capsule on the measured content background.
-        public static let filterFieldHeight: CGFloat = 29
+        /// The Shortcuts filter field's edge, focus ring and fill. The field
+        /// spans the card width, draws one 1 pt edge in the separator tone,
+        /// and shows a graphite ring while editing instead of the accent
+        /// focus ring. The ring is 3 pt and hugs the edge with no gap.
+        public static let filterEdge: CGFloat = 1
+        public static let filterFocusRing: CGFloat = 3
+        public static let filterFocusRingAlpha: CGFloat = 0.36
+        public static var filterEdgeColour: NSColor { .separatorColor }
+        public static var filterFill: NSColor { .controlBackgroundColor }
         /// The distance from a section header's baseline to its card.
         public static let sectionHeaderGap: CGFloat = 18
         /// The navigation row's icon column keeps its measured 20 pt frame.
