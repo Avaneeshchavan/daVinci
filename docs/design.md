@@ -810,6 +810,9 @@ settles in about 0.4 s; the token is the pace people perceive.
   the buttons sit inside the first pane's paper. Measured in the isolated app,
   `.unified` places the close button 13 pt inside the pane's leading edge;
   `.unifiedCompact` places it 6 pt, so `.unified` is the style.
+- A window never shows a bare pane. Until the first workspace is built the
+  window shows only its base, so the first pane frame on screen is already
+  inside its card with the configured gap, header and insets.
 - The top row of every card keeps `Space.paneGap` from the window edge. The
   cards also derive their header row from `WindowChrome.buttonsFrame(in:)`
   (`B`), never from constants:

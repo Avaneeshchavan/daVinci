@@ -977,6 +977,27 @@ compact approximation. Every visual value is a `DesignTokens.Settings` or
 Revisit if a future SDK changes the large search field's magnifier metric or
 adds a public way to style the recorder field without drawing its ring.
 
+## D68 — The configured pane gap is in place from a window's first frame
+
+**Accepted.** A pane's card, never a bare terminal, is the first thing a window
+shows. Before this fix `TerminalWindowSession` placed the standalone pane view
+straight into the window at the content view's bounds until the daemon's first
+layout built a workspace. A cold launch logged the standalone pane at
+`(0, 0, 1440 × 844)` and the first card only about 0.1 s later at
+`(6, 6, 1428 × 832)`, so the outer inset jumped from 0 to `Space.paneGap`. A new
+window showed the same edge-to-edge frame while its daemon answered.
+
+- The standalone pane stays hidden until a workspace card takes it. The window
+  shows its base for that turn, so the first pane frame anyone sees already
+  carries the card's gap, header and insets. No presentation moves a pane.
+- The workspace already receives `paneGap` before `cardStyle` and the window
+  buttons' frame before it is unhidden. That order is now tested: a workspace
+  laid out with a nil gap and no button frame, then given 6 pt, 2 pt and a
+  button frame, keeps every outer inset and divider on the gap in effect and
+  ends on the same frames as one given the values before its first layout.
+- `TerminalSplitChecks` proves no pane is shown edge to edge before a
+  workspace exists and that the first pane appears inside its card.
+
 ## D58 — Appearance is one card, Themes is gone, and Terminal matches the target
 
 **Accepted.** The Settings sidebar has no Themes page. There are three
