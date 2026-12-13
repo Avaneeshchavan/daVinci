@@ -361,8 +361,9 @@ enum MenuChecks {
             let settings = menu.items.first?.submenu?.items
                 .first { $0.title == "Settings\u{2026}" }
             check(
-                "menu: Settings shows the gear on macOS 26 and later",
+                "menu: Settings shows the spoked gear on macOS 26 and later",
                 settings?.image != nil
+                    && settings?.image?.accessibilityDescription == "Settings"
             )
             #if compiler(>=6.4)
             if #available(macOS 27.0, *) {

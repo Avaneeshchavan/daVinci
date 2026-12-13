@@ -28,18 +28,36 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The sidebar row's SF Symbol. The fill symbol is the native Settings
-    /// convention; the tile supplies the colour.
+    /// The sidebar row's SF Symbol. The glyphs are the outline or regular
+    /// variants, as the system's own settings icons are, so a tile reads as
+    /// an object rather than a filled badge. The Interface and Terminal rows
+    /// draw their own composed art instead.
     var symbol: String {
         switch self {
         case .server: "server.rack"
-        case .general: "gearshape.fill"
+        case .general: "gear"
         case .interface: "macwindow"
-        case .terminal: "apple.terminal.fill"
+        case .terminal: "chevron.right"
         case .shortcuts: "command"
-        case .notifications: "bell.badge.fill"
+        case .notifications: "bell.badge"
         case .machines: "globe"
         case .developer: "hammer.fill"
+        }
+    }
+
+    /// How a tile draws its glyph: a single outline symbol, or the composed
+    /// Interface window and Terminal prompt.
+    enum TileArt: Equatable {
+        case symbol
+        case interfaceWindow
+        case terminalPrompt
+    }
+
+    var tileArt: TileArt {
+        switch self {
+        case .interface: .interfaceWindow
+        case .terminal: .terminalPrompt
+        default: .symbol
         }
     }
 
@@ -57,28 +75,26 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .general: .tinted(DesignTokens.Color.settingsTileGrey)
         case .interface: .dark
         case .terminal: .dark
-        case .shortcuts: .tinted(DesignTokens.Color.settingsTileGrey)
-        case .notifications: .tinted(DesignTokens.Color.settingsTileRed)
+        case .shortcuts: .dark
+        case .notifications: .tinted(DesignTokens.Settings.tileOrangeRed)
         case .machines: .tinted(DesignTokens.Color.settingsTilePurple)
-        case .developer: .tinted(DesignTokens.Color.settingsTileGrey)
+        case .developer: .tinted(DesignTokens.Settings.tileSteel)
         }
     }
 
-    /// How the symbol renders on a near-black tile. The palette is multicolour
-    /// on the appearance tile; the terminal glyph takes the green tint.
-    enum TileRendering: Equatable {
-        case monochrome
-        case multicolor
-    }
-
-    var tileRendering: TileRendering {
+    /// The tile's base fill. The two near-black utility tiles use their own
+    /// graphite and green-black tones; every other tile is its system tint.
+    var tileFill: NSColor {
         switch self {
-        default: .monochrome
+        case .interface: DesignTokens.Color.settingsTileDark
+        case .terminal: DesignTokens.Settings.tileTerminal
+        case .shortcuts: DesignTokens.Settings.tileGraphite
+        default: tileColor
         }
     }
 
-    /// The symbol colour on a near-black tile. The appearance glyph is white;
-    /// the terminal glyph is the system green.
+    /// The symbol colour on a tile. The Terminal prompt is the system green;
+    /// every other glyph is white.
     var tileSymbolColor: NSColor {
         switch self {
         case .terminal: DesignTokens.Color.settingsTileGreen
@@ -90,12 +106,12 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
     /// window glyph and a heavy gear read at the same size in every tile.
     var tileSymbolScale: CGFloat {
         switch self {
-        case .server, .general: 0.95
+        case .server, .general: 1.0
         case .machines: 1.05
-        case .interface: 1.15
-        case .terminal: 1.1
+        case .interface: 1.0
+        case .terminal: 1.0
         case .shortcuts: 1.0
-        case .notifications: 0.95
+        case .notifications: 1.0
         case .developer: 0.95
         }
     }

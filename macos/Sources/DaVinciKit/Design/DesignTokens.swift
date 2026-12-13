@@ -420,12 +420,25 @@ public enum DesignTokens {
     public enum SettingsShortcuts {
         public static let recorderWidth: CGFloat = 160
         public static let recorderHeight: CGFloat = 24
+        /// The recorder's continuous corner. Measured from the target at 2×:
+        /// 12 px, and a rounded rectangle, not the capsule a bordered button
+        /// takes elsewhere in Settings.
+        public static let recorderRadius: CGFloat = 6
         /// A bound chord on the grouped card.
-        public static var recorderFill: NSColor { .quaternarySystemFill }
+        public static var recorderFill: NSColor { .secondarySystemFill }
         /// An unbound row stays one step quieter than a bound one.
-        public static var recorderUnboundFill: NSColor { .tertiarySystemFill }
-        /// The accent ring while a chord is being recorded.
+        public static var recorderUnboundFill: NSColor { .quaternarySystemFill }
+        /// The field tone while recording, a step above the card but below
+        /// a bound chord, as the target shows a quieter recording field.
+        public static var recorderRecordingFill: NSColor { .tertiarySystemFill }
+        /// The graphite focus ring while a chord is being recorded. The
+        /// outer ring is the separator tone and the inner hairline the quiet
+        /// label tone, so the ring reads as two tones without using blue.
         public static let recorderRing: CGFloat = 1.5
+        public static let recorderRingInner: CGFloat = 0.5
+        public static var recorderRingInnerColor: NSColor { .quaternaryLabelColor }
+        /// The clear control's hit area inside the recording field.
+        public static let recorderClearHit: CGFloat = 18
         public static var recorderFont: NSFont {
             NSFont.systemFont(ofSize: 13, weight: .medium)
         }
@@ -650,13 +663,68 @@ public enum DesignTokens {
         public static let selectionRadius: CGFloat = 8
         /// The gap between two sidebar groups.
         public static let groupGap: CGFloat = 13
-        /// The tile's corner radius and symbol size.
+        /// The tile's corner radius and symbol size. The glyph is a 13 pt
+        /// regular outline at 20 pt, so it reads at about 65 % of the tile,
+        /// and `tileSymbolScale` puts every symbol at one optical size.
         public static let tileRadius: CGFloat = 5
-        public static let tileSymbol: CGFloat = 12
+        public static let tileSymbol: CGFloat = 13
         /// A near-black tile's hairline inner stroke, so the tile separates
         /// from the sidebar, and its white alpha.
         public static let tileStroke: CGFloat = 0.5
         public static let tileStrokeAlpha: CGFloat = 0.18
+        /// The tile's real vertical gradient: a white top highlight and a
+        /// black bottom shade over the system tint. The near-black tiles use
+        /// a quieter highlight so they keep their own depth.
+        public static let tileGradientHighlight: CGFloat = 0.26
+        public static let tileGradientShade: CGFloat = 0.22
+        public static let tileDarkHighlight: CGFloat = 0.12
+        public static let tileHighlightFade: CGFloat = 0.55
+        /// The graphite Shortcuts tile and the green-black Terminal tile. A
+        /// tile is a fixed object, not a surface, so these do not follow the
+        /// window appearance; the gradient and hairline still do.
+        public static var tileGraphite: NSColor { NSColor(white: 0.32, alpha: 1) }
+        public static var tileTerminal: NSColor {
+            NSColor(srgbRed: 0.055, green: 0.105, blue: 0.065, alpha: 1)
+        }
+        /// The Developer tile is system blue washed toward grey, and the
+        /// Notifications tile is system orange washed toward red. Both stay
+        /// system colours and resolve for the current appearance.
+        public static var tileSteel: NSColor {
+            tileBlend(.systemBlue, .systemGray, 0.72)
+        }
+        public static var tileOrangeRed: NSColor {
+            tileBlend(.systemOrange, .systemRed, 0.45)
+        }
+        /// The Interface tile's three system traffic-light dots and two
+        /// rounded panels, drawn from shapes rather than artwork.
+        public static let tileDot: CGFloat = 3
+        public static let tileDotGap: CGFloat = 1.6
+        public static let tilePanelHeight: CGFloat = 6
+        public static let tilePanelRadius: CGFloat = 1.5
+        public static let tilePanelGap: CGFloat = 2
+        public static let tilePanelAlpha: CGFloat = 0.16
+        /// The one interactive part of a navigation row: a 24 pt circular
+        /// chevron button with a circular hover and press fill.
+        public static let chevronTarget: CGFloat = 24
+        public static let chevronGlyph: CGFloat = 12
+        public static var chevronHover: NSColor { .quaternarySystemFill }
+        public static var chevronPressed: NSColor { .tertiarySystemFill }
+        /// A tile colour blended from two system tints for the current
+        /// appearance, so the steel and orange-red families stay system
+        /// colours in light and dark.
+        private static func tileBlend(
+            _ base: NSColor,
+            _ other: NSColor,
+            _ fraction: CGFloat
+        ) -> NSColor {
+            NSColor(name: nil) { appearance in
+                var blended: NSColor?
+                appearance.performAsCurrentDrawingAppearance {
+                    blended = base.blended(withFraction: fraction, of: other)
+                }
+                return blended ?? base
+            }
+        }
         /// The Settings window's neutral control tint. Switches, segmented
         /// selections, sliders and keyboard focus are graphite, not the
         /// accent blue, as the measured window shows.

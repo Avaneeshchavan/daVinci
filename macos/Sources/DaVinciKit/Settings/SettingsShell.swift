@@ -206,6 +206,12 @@ struct SettingsSearchField: NSViewRepresentable {
         field.isBordered = true
         field.isBezeled = true
         field.bezelStyle = .roundedBezel
+        // The large control size is what gives the native bezel the measured
+        // 27 and 29 pt height and the 15–16 pt magnifier; the frame keeps the
+        // exact heights on each surface. SwiftUI may apply its own control
+        // size to the view, so the cell is set directly as well.
+        field.controlSize = .large
+        field.cell?.controlSize = .large
         field.focusRingType = .none
         field.sendsSearchStringImmediately = true
         field.sendsWholeSearchString = false
@@ -302,67 +308,142 @@ struct SettingsSidebarRow: View {
     }
 }
 
-/// The rounded-square symbol tile. A tinted section uses the system category
-/// colour's own gradient with a white symbol; the near-black utility tile uses
-/// a coloured or multicolour symbol, as the native Settings does.
+/// The rounded-square symbol tile. Every tile is a 20 pt continuous squircle
+/// with a real vertical gradient over its system tint: a white top highlight
+/// fading into a black bottom shade, then a hairline edge. The Interface and
+/// Terminal tiles compose their art from system shapes and symbols instead
+/// of taking a single glyph.
 struct SettingsSymbolTile: View {
     let pane: SettingsPane
     let side: CGFloat
     let symbolSize: CGFloat
 
-    var body: some View {
+    private var shape: RoundedRectangle {
         RoundedRectangle(
             cornerRadius: DesignTokens.Settings.tileRadius,
             style: .continuous
         )
-        .fill(fillStyle)
-        .frame(width: side, height: side)
-        .overlay {
-            RoundedRectangle(
-                cornerRadius: DesignTokens.Settings.tileRadius,
-                style: .continuous
-            )
-            .strokeBorder(
-                Color.white.opacity(
-                    pane.tileStyle == .dark
-                        ? DesignTokens.Settings.tileStrokeAlpha
-                        : 0
+    }
+
+    var body: some View {
+        shape
+            .fill(Color(nsColor: pane.tileFill))
+            .overlay { gradient }
+            .overlay { hairline }
+            .overlay { art }
+            .frame(width: side, height: side)
+            .accessibilityHidden(true)
+    }
+
+    /// The top highlight fades out before the bottom shade starts, so the
+    /// tile has one clean light-to-dark ramp rather than two washes.
+    private var gradient: some View {
+        LinearGradient(
+            stops: [
+                .init(
+                    color: .white.opacity(highlight),
+                    location: 0
                 ),
-                lineWidth: DesignTokens.Settings.tileStroke
-            )
-        }
-        .overlay {
+                .init(color: .white.opacity(0), location: DesignTokens.Settings.tileHighlightFade),
+                .init(color: .black.opacity(shade), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .clipShape(shape)
+    }
+
+    private var highlight: CGFloat {
+        pane.tileStyle == .dark
+            ? DesignTokens.Settings.tileDarkHighlight
+            : DesignTokens.Settings.tileGradientHighlight
+    }
+
+    private var shade: CGFloat {
+        DesignTokens.Settings.tileGradientShade
+    }
+
+    private var hairline: some View {
+        shape.strokeBorder(
+            Color.white.opacity(DesignTokens.Settings.tileStrokeAlpha),
+            lineWidth: DesignTokens.Settings.tileStroke
+        )
+    }
+
+    @ViewBuilder private var art: some View {
+        switch pane.tileArt {
+        case .symbol:
             Image(systemName: pane.symbol)
-                .symbolRenderingMode(
-                    pane.tileRendering == .multicolor ? .multicolor : .monochrome
-                )
                 .font(
                     .system(
                         size: symbolSize * pane.tileSymbolScale,
-                        weight: .semibold
+                        weight: .regular
                     )
                 )
-                .foregroundStyle(symbolStyle)
-        }
-        .accessibilityHidden(true)
-    }
-
-    private var fillStyle: AnyShapeStyle {
-        switch pane.tileStyle {
-        case .tinted(let color):
-            return AnyShapeStyle(Color(nsColor: color).gradient)
-        case .dark:
-            return AnyShapeStyle(Color(nsColor: DesignTokens.Color.settingsTileDark))
+                .foregroundStyle(Color(nsColor: pane.tileSymbolColor))
+        case .interfaceWindow:
+            interfaceWindow
+        case .terminalPrompt:
+            terminalPrompt
         }
     }
 
-    private var symbolStyle: Color {
-        switch pane.tileStyle {
-        case .tinted:
-            return Color(nsColor: DesignTokens.Color.settingsTileSymbol)
-        case .dark:
-            return Color(nsColor: pane.tileSymbolColor)
+    /// The Interface tile: three traffic-light dots over two rounded panels,
+    /// composed from shapes in the system's own colours.
+    private var interfaceWindow: some View {
+        VStack(spacing: DesignTokens.Settings.tilePanelGap) {
+            HStack(spacing: DesignTokens.Settings.tileDotGap) {
+                dot(DesignTokens.Color.settingsTileRed)
+                dot(DesignTokens.Color.settingsTileOrange)
+                dot(DesignTokens.Color.settingsTileGreen)
+            }
+            HStack(spacing: DesignTokens.Settings.tilePanelGap) {
+                panel
+                panel
+            }
         }
+    }
+
+    private func dot(_ color: NSColor) -> some View {
+        Circle()
+            .fill(Color(nsColor: color))
+            .frame(
+                width: DesignTokens.Settings.tileDot,
+                height: DesignTokens.Settings.tileDot
+            )
+    }
+
+    private var panel: some View {
+        RoundedRectangle(
+            cornerRadius: DesignTokens.Settings.tilePanelRadius,
+            style: .continuous
+        )
+        .fill(Color.white.opacity(DesignTokens.Settings.tilePanelAlpha))
+        .frame(
+            width: (side - DesignTokens.Settings.tilePanelGap * 3)
+                / 2,
+            height: DesignTokens.Settings.tilePanelHeight
+        )
+    }
+
+    /// The Terminal tile: a green outline chevron and the underscore bar,
+    /// composed so the prompt reads at any symbol scale.
+    private var terminalPrompt: some View {
+        ZStack {
+            Image(systemName: "chevron.right")
+                .font(
+                    .system(
+                        size: side * 0.52,
+                        weight: .medium
+                    )
+                )
+                .offset(x: -side * 0.1, y: -side * 0.04)
+            Capsule()
+                .fill(Color(nsColor: pane.tileSymbolColor))
+                .frame(width: side * 0.34, height: side * 0.075)
+                .offset(x: side * 0.17, y: side * 0.21)
+        }
+        .foregroundStyle(Color(nsColor: pane.tileSymbolColor))
     }
 }
 

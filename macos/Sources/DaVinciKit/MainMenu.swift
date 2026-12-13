@@ -126,8 +126,8 @@ public enum MainMenuBuilder {
         #if compiler(>=6.2)
         if #available(macOS 26.0, *) {
             settings.image = NSImage(
-                systemSymbolName: "gearshape",
-                accessibilityDescription: nil
+                systemSymbolName: "gear",
+                accessibilityDescription: "Settings"
             )
             // macOS 27 hides menu item images by default. The gear is the one
             // image this item carries, so ask for it explicitly.
