@@ -2,6 +2,7 @@ import AppKit
 import DaVinciKit
 import Darwin
 import SwiftUI
+import TerminalView
 
 /// `--settings-shots <dir>` renders the real Settings window and every pane in
 /// light, dark and high-contrast dark to 2x PNG for review. It writes a
@@ -123,6 +124,31 @@ enum SettingsShots {
                 search: "font"
             ) {
                 written += 1
+            }
+        }
+
+        // The Cursor preview: every shape with the Text and Accent colour in
+        // both appearances, captured steady so a blink phase cannot hide the
+        // cursor.
+        for (appearanceName, appearance) in appearances where appearanceName != "high-contrast" {
+            for style in TerminalCursorStyle.allCases {
+                for color in [CursorColorMode.text, .accent] {
+                    var config = AppConfig.default
+                    config.cursorBlinkSpeed = .off
+                    config.cursorStyle = style
+                    config.cursorColor = color
+                    expected += 1
+                    if render(
+                        section: "terminal",
+                        appearance: appearance,
+                        name: "settings-terminal-cursor-\(style.rawValue)-\(color.rawValue)-\(appearanceName)",
+                        directory: directory,
+                        scratch: scratch,
+                        config: config
+                    ) {
+                        written += 1
+                    }
+                }
             }
         }
 
