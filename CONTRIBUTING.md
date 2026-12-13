@@ -1,15 +1,80 @@
-# Contributing
+# Contributing to daVinci
+
+This page is for anyone about to open an issue, a discussion or a pull request. Code contributors should also read [AGENTS.md](AGENTS.md) and the [architecture](docs/architecture.md).
+
+> [!NOTE]
+> daVinci has one maintainer. Reading this page first is the fastest way to get a change accepted.
+
+## The rule that matters most
+
+You must understand every line you submit, and you must be able to explain how it fits the system without asking a tool.
+
+Most of daVinci is written with coding agents, and that is welcome. The person who opens the pull request is still its author and answers for all of it. A pull request whose author can't explain it is closed. See [working with coding agents](#working-with-coding-agents).
+
+## First-time contributors
+
+daVinci only accepts pull requests from vouched contributors.
+
+1. Open a [Vouch request](https://github.com/aaravbangsmetal/daVinci/issues/new?template=vouch_request.yml).
+2. Say what you want to change and why, in your own words. Keep it brief.
+3. A maintainer adds your handle to [`.github/VOUCHED.td`](.github/VOUCHED.td) when they agree.
+4. From then on your pull requests stay open.
+
+A pull request from an account that isn't vouched is closed automatically within about 15 minutes, with a comment explaining why. Your branch is untouched. Open the pull request again once you are vouched.
+
+Generated code made plausible-looking but low-effort pull requests cheap to produce, so trust is now earned first rather than assumed.
+
+If you contributed before this system started, you aren't on the list automatically. Ask the same way. Pull requests opened before the start stay open.
+
+## Denounced accounts
+
+Accounts that repeatedly ignore this guide or keep sending low-effort work are denounced: they are listed in [`.github/VOUCHED.td`](.github/VOUCHED.td) with a leading `-`. The bot closes their new issues and pull requests. The list is public, so other projects can reuse it.
+
+## Quick guide
+
+### I want to help
+
+Pick an open issue. Every issue in the tracker is ready to work on. Start with a [`good first issue`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [`help wanted`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) filter if you like. Get vouched, then claim the issue as described under [find and claim work](#find-and-claim-work).
+
+### I found a bug
+
+Search open and closed issues first. If someone has already reported it, add a reaction instead of a "me too" comment: every comment notifies everyone on the thread. If it is new, open a bug report and fill in the template completely.
+
+### I have an idea
+
+Search existing issues and discussions first. Then start a discussion in [Ideas](https://github.com/aaravbangsmetal/daVinci/discussions/new?category=ideas). When an idea is agreed and well defined, a maintainer turns it into an issue.
+
+### I have a question
+
+Start a discussion in [Q&A](https://github.com/aaravbangsmetal/daVinci/discussions/new?category=q-a). Questions in issues are closed.
+
+### I already wrote a change
+
+If an issue exists and you are vouched, open the pull request. If no issue exists, start a discussion that links your branch first. A pull request with no agreed issue may sit or be closed.
+
+### I found a security problem
+
+Never open a public issue. Follow [SECURITY.md](SECURITY.md).
+
+## How work moves
+
+### Issues are actionable
+
+The tracker holds only work that is understood and ready to start. A bug with a complete report qualifies. Ideas and open questions live in Discussions until they are.
+
+### A pull request implements an issue
+
+Every pull request links an accepted issue with `Fixes #123`. Pull requests aren't the place to design a feature. Use a discussion and link your branch.
 
 ## Find and claim work
 
-1. Read the [architecture](docs/architecture.md).
-2. Look for [`good first issue`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [`help wanted`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). For a phase task, check its dependencies and make sure nobody has an open PR for its task ID.
-3. Use the existing issue and comment that you're taking it. If someone has already claimed it, pick another issue. If it has no issue, open one using the Task template. Agree on scope with a maintainer before starting a new feature.
-4. Start a fresh branch from `main`. If you lack write access, push the branch to your fork and open the PR against daVinci's `main`. Open a draft PR early to record the claim.
+1. Look for [`good first issue`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [`help wanted`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). For a phase task, check its dependencies and make sure nobody has an open PR for its task ID.
+2. Use the existing issue and comment that you are taking it. If someone has already claimed it, pick another issue. If approved work has no issue, open one using the Task template. Feature ideas go to [Discussions](#i-have-an-idea) first. Agree on scope with a maintainer before starting a new feature.
+3. Start a fresh branch from `main`. If you lack write access, push the branch to your fork and open the PR against daVinci's `main`. Open a draft PR early to record the claim.
 
 A claim with no draft PR, commit or comment for 7 days lapses, and anyone can take the issue after saying so on it. Keep at most three open PRs at a time unless a maintainer asks for more.
 
-Use the [issue chooser](https://github.com/aaravbangsmetal/daVinci/issues/new/choose) for bugs, feature ideas, and implementation tasks. Search for duplicates first. Use [private reporting](SECURITY.md) for vulnerabilities.
+Use the [issue chooser](https://github.com/aaravbangsmetal/daVinci/issues/new/choose) for bug reports and implementation tasks. Search for duplicates first. Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
 
 ## Open and track a pull request
 
@@ -104,4 +169,4 @@ Only maintainers merge. A PR merges into `main` by squash once `check` passes an
 
 Reviewers check correctness, ownership, bounds, failure cleanup, compatibility and tests, in that order. Protocol, security and persistence changes need maintainer approval.
 
-Be respectful; see the [code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities through [SECURITY.md](SECURITY.md), never a public issue.
+Report vulnerabilities through [SECURITY.md](SECURITY.md), never a public issue.
