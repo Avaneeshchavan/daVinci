@@ -31,34 +31,64 @@ public struct TerminalFont: @unchecked Sendable {
         size: CGFloat = TerminalFont.defaultSize,
         weight: TerminalFontWeight = .regular,
         face: String = "",
-        lineHeightPercent: CGFloat = TerminalLineHeight.defaultPercent
+        lineHeightPercent: CGFloat = TerminalLineHeight.defaultPercent,
+        fallbackDescriptors: [CTFontDescriptor]? = nil
     ) {
         self.weight = weight
         self.face = face
         self.lineHeightPercent = TerminalLineHeight.clamped(lineHeightPercent)
+        let fallbacks = fallbackDescriptors ?? TerminalFallbackFonts.descriptors()
         // A missing or proportional family would spread glyphs across cells
         // sized for its widest letter, so anything else uses the system face.
         let base = family.isEmpty || family == TerminalFont.systemFamilyName
             ? nil
             : TerminalFont.monospaced(family: family, size: size)
-        guard let base else {
-            self.regular = TerminalFont.system(size: size, weight: weight, bold: false, italic: false)
-            self.bold = TerminalFont.system(size: size, weight: weight, bold: true, italic: false)
-            self.italic = TerminalFont.system(size: size, weight: weight, bold: false, italic: true)
-            self.boldItalic = TerminalFont.system(size: size, weight: weight, bold: true, italic: true)
-            return
+        let faces: (regular: CTFont, bold: CTFont, italic: CTFont, boldItalic: CTFont)
+        if let base {
+            let chosen = face.isEmpty
+                ? nil
+                : TerminalFont.memberFace(family: family, face: face, size: size)
+            let regular = chosen
+                ?? TerminalFont.weightedFace(family: family, size: size, suffix: weight.faceSuffix)
+                ?? base
+            let bold = TerminalFont.weightedFace(family: family, size: size, suffix: "Bold")
+                ?? TerminalFont.styled(regular, .traitBold)
+                ?? regular
+            let italic = TerminalFont.styled(regular, .traitItalic) ?? regular
+            faces = (
+                regular,
+                bold,
+                italic,
+                TerminalFont.styled(bold, .traitItalic) ?? bold
+            )
+        } else {
+            faces = (
+                TerminalFont.system(size: size, weight: weight, bold: false, italic: false),
+                TerminalFont.system(size: size, weight: weight, bold: true, italic: false),
+                TerminalFont.system(size: size, weight: weight, bold: false, italic: true),
+                TerminalFont.system(size: size, weight: weight, bold: true, italic: true)
+            )
         }
-        let chosen = face.isEmpty
-            ? nil
-            : TerminalFont.memberFace(family: family, face: face, size: size)
-        let regular = chosen
-            ?? TerminalFont.weightedFace(family: family, size: size, suffix: weight.faceSuffix)
-            ?? base
-        self.regular = regular
-        let boldFace = TerminalFont.weightedFace(family: family, size: size, suffix: "Bold")
-        self.bold = boldFace ?? TerminalFont.styled(regular, .traitBold) ?? regular
-        self.italic = TerminalFont.styled(regular, .traitItalic) ?? regular
-        self.boldItalic = TerminalFont.styled(self.bold, .traitItalic) ?? self.bold
+        // The cascade only adds faces behind the primary one, so the grid
+        // stays measured from the primary face alone.
+        self.regular = TerminalFont.cascaded(faces.regular, size: size, fallbacks: fallbacks)
+        self.bold = TerminalFont.cascaded(faces.bold, size: size, fallbacks: fallbacks)
+        self.italic = TerminalFont.cascaded(faces.italic, size: size, fallbacks: fallbacks)
+        self.boldItalic = TerminalFont.cascaded(faces.boldItalic, size: size, fallbacks: fallbacks)
+    }
+
+    /// Adds the installed covering faces behind the primary face. The copy
+    /// keeps every other attribute, so metrics and styling do not move.
+    private static func cascaded(
+        _ font: CTFont,
+        size: CGFloat,
+        fallbacks: [CTFontDescriptor]
+    ) -> CTFont {
+        guard !fallbacks.isEmpty else { return font }
+        let descriptor = CTFontDescriptorCreateWithAttributes(
+            [kCTFontCascadeListAttribute: fallbacks] as CFDictionary
+        )
+        return CTFontCreateCopyWithAttributes(font, size, nil, descriptor)
     }
 
     /// The CSS-style numeric weight of the regular face: 400 for a regular

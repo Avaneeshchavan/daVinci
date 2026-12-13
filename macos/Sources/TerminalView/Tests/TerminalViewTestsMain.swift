@@ -111,6 +111,9 @@ struct TerminalViewTestsMain {
         FontChecks.run { name, condition, detail in
             reporter.check(name, condition, detail)
         }
+        FallbackFontChecks.run { name, condition in
+            reporter.check(name, condition)
+        }
         GlyphWeightChecks.run { name, condition, detail in
             reporter.check(name, condition, detail)
         }

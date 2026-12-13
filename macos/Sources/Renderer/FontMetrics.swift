@@ -98,6 +98,7 @@ public struct ResolvedFace: @unchecked Sendable {
         case primary
         case userFallback = "user-fallback"
         case systemFallback = "system-fallback"
+        case installedFallback = "installed-fallback"
         case emoji
         case lastResort = "last-resort"
     }

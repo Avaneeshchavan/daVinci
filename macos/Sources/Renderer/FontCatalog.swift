@@ -9,7 +9,8 @@ import Foundation
 /// 2. the primary face;
 /// 3. user fallback families in order;
 /// 4. CoreText's system cascade;
-/// 5. LastResort, reported rather than hidden.
+/// 5. an installed face that covers the cluster;
+/// 6. LastResort, reported rather than hidden.
 ///
 /// Styles are applied to the chosen face afterwards. A real bold/italic face
 /// wins; otherwise the face is returned unchanged with the synthetic flag set,
@@ -23,6 +24,7 @@ public final class FontCatalog {
 
     private let primaryFont: CTFont
     private let emojiFont: CTFont?
+    private let installedFontMatcher: (String, CGFloat) -> CTFont?
     private var cache: [CacheKey: ResolvedFace] = [:]
     private var cacheOrder: [CacheKey] = []
 
@@ -38,12 +40,16 @@ public final class FontCatalog {
         primaryFamily: String = "Menlo",
         size: CGFloat = 12,
         userFallbackFamilies: [String] = [],
-        maxFallbackCache: Int = 512
+        maxFallbackCache: Int = 512,
+        installedFontMatcher: ((String, CGFloat) -> CTFont?)? = nil
     ) {
         self.primaryFamily = primaryFamily
         self.size = size
         self.userFallbackFamilies = userFallbackFamilies
         self.maxFallbackCacheEntries = max(1, maxFallbackCache)
+        self.installedFontMatcher = installedFontMatcher ?? { cluster, size in
+            FontCatalog.installedFont(covering: cluster, size: size)
+        }
 
         let primary = FontCatalog.makePrimary(family: primaryFamily, size: size)
         self.primaryFont = primary
@@ -114,7 +120,52 @@ public final class FontCatalog {
         if !isLastResort(system) {
             return (system, .systemFallback)
         }
+
+        if let installed = installedFontMatcher(cluster, size), !isLastResort(installed) {
+            return (installed, .installedFallback)
+        }
         return (system, .lastResort)
+    }
+
+    /// A regular, non-LastResort installed face that covers the cluster. macOS
+    /// does not map private-use codepoints to a face in the system cascade, so
+    /// the descriptor match is the only lookup that finds an installed symbol
+    /// font. Mono candidates win, then a plain face, then the first name.
+    static func installedFont(covering cluster: String, size: CGFloat) -> CTFont? {
+        guard !cluster.isEmpty else { return nil }
+        let characters = CFCharacterSetCreateWithCharactersInString(nil, cluster as CFString)
+        let query = CTFontDescriptorCreateWithAttributes(
+            [kCTFontCharacterSetAttribute: characters] as CFDictionary
+        )
+        let descriptors = CTFontDescriptorCreateMatchingFontDescriptors(query, nil)
+            as? [CTFontDescriptor] ?? []
+
+        var best: (name: String, monospaced: Bool, plain: Bool, descriptor: CTFontDescriptor)?
+        for descriptor in descriptors {
+            let font = CTFontCreateWithFontDescriptor(descriptor, size, nil)
+            guard !isLastResort(font) else { continue }
+            let traits = CTFontGetSymbolicTraits(font)
+            let candidate = (
+                name: postScriptName(font),
+                monospaced: traits.contains(.traitMonoSpace),
+                plain: !traits.contains(.traitBold) && !traits.contains(.traitItalic),
+                descriptor: descriptor
+            )
+            if isBetter(candidate, than: best) {
+                best = candidate
+            }
+        }
+        return best.map { CTFontCreateWithFontDescriptor($0.descriptor, size, nil) }
+    }
+
+    private static func isBetter(
+        _ candidate: (name: String, monospaced: Bool, plain: Bool, descriptor: CTFontDescriptor),
+        than best: (name: String, monospaced: Bool, plain: Bool, descriptor: CTFontDescriptor)?
+    ) -> Bool {
+        guard let best else { return true }
+        if candidate.monospaced != best.monospaced { return candidate.monospaced }
+        if candidate.plain != best.plain { return candidate.plain }
+        return candidate.name < best.name
     }
 
     private func fallbackFont(for cluster: String) -> CTFont {

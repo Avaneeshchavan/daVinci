@@ -77,11 +77,14 @@ private struct RunGolden: Codable {
 struct RendererTestsMain {
     static func main() {
         let reporter = Reporter()
+        // The goldens must be the same on every machine, so this catalog never
+        // consults fonts installed on the runner.
         let catalog = FontCatalog(
             primaryFamily: "Menlo",
             size: 13,
             userFallbackFamilies: [],
-            maxFallbackCache: 512
+            maxFallbackCache: 512,
+            installedFontMatcher: { _, _ in nil }
         )
 
         runMetricsTests(catalog: catalog, reporter: reporter)
@@ -320,9 +323,29 @@ struct RendererTestsMain {
         reporter.check("emoji face is a colour font", emoji.isColorGlyph)
         reporter.check("emoji face is not LastResort", !emoji.isLastResort)
 
-        let lastResort = primary.resolve("\u{F0001}")
+        let uncovered = FontCatalog(
+            primaryFamily: "Menlo",
+            size: 13,
+            maxFallbackCache: 8,
+            installedFontMatcher: { _, _ in nil }
+        )
+        let lastResort = uncovered.resolve("\u{10FFFD}")
         reporter.check("uncovered private-use character reports LastResort", lastResort.isLastResort)
         reporter.check("LastResort source is explicit", lastResort.source == .lastResort)
+
+        let installed = FontCatalog(
+            primaryFamily: "Menlo",
+            size: 13,
+            maxFallbackCache: 8,
+            installedFontMatcher: { _, _ in CTFontCreateWithName("Menlo" as CFString, 13, nil) }
+        )
+        let resolved = installed.resolve("\u{10FFFD}")
+        reporter.check(
+            "an installed covering face is used before LastResort",
+            resolved.source == .installedFallback,
+            "\(resolved.source.rawValue) \(resolved.postScriptName)"
+        )
+        reporter.check("the installed covering face is the matcher's face", !resolved.isLastResort)
 
         let cache = FontCatalog(primaryFamily: "Menlo", size: 13, maxFallbackCache: 3)
         _ = cache.resolve("A")
