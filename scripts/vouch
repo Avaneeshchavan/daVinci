@@ -1,0 +1,356 @@
+#!/bin/sh
+# Vouch list and pull request gate for daVinci.
+#
+# The list lives in .github/VOUCHED.td. One GitHub login per line, without
+# @, optionally prefixed github:. A leading - denounces the account. A note
+# may follow the handle after one space. Lines starting with # are comments.
+# The format comes from the vouch tool (MIT).
+#
+# Subcommands:
+#   status <login> [file]          print vouched, denounced or unknown
+#   self-test                      check the parser against a fixture
+#   sweep --since <time> [--apply] decide every open pull request
+#   check-issue <number> [--apply] decide one issue
+#
+# Only IDs and logins read back from the API are used, and every number is
+# checked to be digits and every login against the GitHub login rules before
+# it reaches a command. Nothing from a pull request is run or interpolated.
+
+set -eu
+
+REPO=${REPO:-aaravbangsmetal/daVinci}
+LOGIN_RE='^[A-Za-z0-9](-?[A-Za-z0-9])*(\[bot\])?$'
+SINCE_RE='^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9][0-9]:[0-9][0-9]:[0-9][0-9]Z$'
+
+script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+vouch_file=$script_dir/../.github/VOUCHED.td
+message_dir=$script_dir/../.github
+
+usage() {
+  echo "usage: vouch status <login> [file] | self-test | sweep --since <time> [--apply] | check-issue <number> [--apply]" >&2
+}
+
+valid_login() {
+  printf '%s\n' "$1" | grep -Eq "$LOGIN_RE"
+}
+
+valid_number() {
+  case $1 in
+    ''|*[!0-9]*) return 1 ;;
+  esac
+}
+
+lower() {
+  printf '%s' "$1" | tr '[:upper:]' '[:lower:]'
+}
+
+# Print "vouched <handle>" or "denounced <handle>" for every usable entry,
+# lowercased. Skipped entries: comments, blank lines, other platforms, bot
+# accounts and handles that don't match the GitHub login rules.
+list_entries() {
+  tr -d '\r' < "$1" | awk '
+    {
+      line = $0
+      sub(/^[ \t]+/, "", line)
+      if (line == "" || substr(line, 1, 1) == "#") next
+      handle = line
+      sub(/[ \t].*$/, "", handle)
+      verdict = "vouched"
+      if (substr(handle, 1, 1) == "-") {
+        verdict = "denounced"
+        handle = substr(handle, 2)
+      }
+      if (substr(handle, 1, 7) == "github:") {
+        handle = substr(handle, 8)
+      } else if (index(handle, ":") > 0) {
+        next
+      }
+      if (handle == "" || tolower(handle) ~ /\[bot\]$/) next
+      if (handle !~ /^[A-Za-z0-9](-?[A-Za-z0-9])*$/) next
+      print verdict, tolower(handle)
+    }
+  '
+}
+
+cmd_status() {
+  if [ $# -lt 1 ] || [ $# -gt 2 ]; then
+    usage
+    exit 2
+  fi
+  login=$1
+  file=${2:-$vouch_file}
+  if ! valid_login "$login"; then
+    echo "vouch: invalid login: $login" >&2
+    return 2
+  fi
+  if [ ! -f "$file" ]; then
+    echo "vouch: no list at $file" >&2
+    return 2
+  fi
+  wanted=$(lower "$login")
+  case $wanted in
+    *'[bot]')
+      echo unknown
+      return 0
+      ;;
+  esac
+  if list_entries "$file" | grep -Fxq "denounced $wanted"; then
+    echo denounced
+  elif list_entries "$file" | grep -Fxq "vouched $wanted"; then
+    echo vouched
+  else
+    echo unknown
+  fi
+}
+
+self_test() {
+  tmpdir=$(mktemp -d "${TMPDIR:-/tmp}/vouch-test.XXXXXX")
+  trap 'rm -rf "$tmpdir"' EXIT INT TERM
+  list=$tmpdir/VOUCHED.td
+  cat > "$list" <<'FIXTURE'
+# comment naming zoe
+alice
+github:bob
+gitlab:carol
+-dave
+eve note after the handle
+  frank is indented
+# gina
+henry
+-frank
+Ivan
+FIXTURE
+  printf 'judy\r\n' >> "$list"
+  printf 'dependabot[bot]\n' >> "$list"
+
+  passed=0
+  failed=0
+  expect() {
+    want=$1
+    login=$2
+    got=$(cmd_status "$login" "$list" 2>/dev/null) || got=rejected
+    if [ "$got" = "$want" ]; then
+      passed=$((passed + 1))
+    else
+      failed=$((failed + 1))
+      echo "FAIL: status $login was $got, want $want" >&2
+    fi
+  }
+
+  expect vouched alice
+  expect vouched bob
+  expect unknown carol
+  expect denounced dave
+  expect vouched eve
+  expect denounced frank
+  expect unknown zoe
+  expect unknown gina
+  expect vouched judy
+  expect vouched IVAN
+  expect denounced Frank
+  expect unknown nobody
+  expect rejected bad_login!
+  expect rejected -alice
+  expect unknown 'dependabot[bot]'
+
+  if [ "$failed" -ne 0 ]; then
+    echo "vouch self-test: $failed failed" >&2
+    return 1
+  fi
+  echo "vouch self-test: $passed passed"
+}
+
+post_comment() {
+  login=$1
+  number=$2
+  message=$3
+  body=$(mktemp "${TMPDIR:-/tmp}/vouch-comment.XXXXXX")
+  {
+    printf '@%s\n\n' "$login"
+    cat "$message"
+  } > "$body"
+  gh api -X POST "repos/$REPO/issues/$number/comments" -F "body=@$body" >/dev/null
+  rm -f "$body"
+}
+
+close_pull_request() {
+  login=$1
+  number=$2
+  message=$3
+  post_comment "$login" "$number" "$message"
+  gh api -X PATCH "repos/$REPO/pulls/$number" -f state=closed >/dev/null
+}
+
+close_issue() {
+  login=$1
+  number=$2
+  message=$3
+  post_comment "$login" "$number" "$message"
+  gh api -X PATCH "repos/$REPO/issues/$number" -f state=closed >/dev/null
+  gh api -X PUT "repos/$REPO/issues/$number/lock" >/dev/null
+}
+
+cmd_sweep() {
+  since=
+  apply=0
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --since)
+        [ $# -ge 2 ] || { usage; exit 2; }
+        since=$2
+        shift 2
+        ;;
+      --since=*)
+        since=${1#--since=}
+        shift
+        ;;
+      --apply)
+        apply=1
+        shift
+        ;;
+      *)
+        usage
+        exit 2
+        ;;
+    esac
+  done
+  if [ -z "$since" ]; then
+    echo "vouch: sweep requires --since <ISO-8601 UTC>" >&2
+    exit 2
+  fi
+  if ! printf '%s\n' "$since" | grep -Eq "$SINCE_RE"; then
+    echo "vouch: --since must look like 2026-12-14T00:00:00Z" >&2
+    exit 2
+  fi
+
+  prs=$(mktemp "${TMPDIR:-/tmp}/vouch-prs.XXXXXX")
+  trap 'rm -f "$prs"' EXIT INT TERM
+  gh api --paginate "repos/$REPO/pulls?state=open&per_page=100" \
+    --jq '.[] | [.number, .user.login, .user.type, .author_association, .created_at] | @tsv' > "$prs"
+
+  tab=$(printf '\t')
+  total=0
+  allowed=0
+  closed=0
+  skipped=0
+  while IFS="$tab" read -r number login type assoc created; do
+    total=$((total + 1))
+    if ! valid_number "$number" || ! valid_login "$login"; then
+      echo "vouch: skipping invalid pull request entry: $number $login" >&2
+      skipped=$((skipped + 1))
+      continue
+    fi
+    if awk -v a="$created" -v b="$since" 'BEGIN { exit !(a < b) }'; then
+      decision=skip
+      reason='before policy start'
+    elif [ "$type" = "Bot" ] || [ "$assoc" = "OWNER" ] || [ "$assoc" = "MEMBER" ] || [ "$assoc" = "COLLABORATOR" ]; then
+      decision=allow
+      reason='maintainer or bot'
+    else
+      status=$(cmd_status "$login")
+      if [ "$status" = "denounced" ]; then
+        decision=close
+        reason='denounced'
+      elif [ "$status" = "vouched" ]; then
+        decision=allow
+        reason='vouched'
+      else
+        decision=close
+        reason='not vouched'
+      fi
+    fi
+    printf '#%s %s %s (%s)\n' "$number" "$login" "$decision" "$reason"
+    case $decision in
+      allow) allowed=$((allowed + 1)) ;;
+      close)
+        closed=$((closed + 1))
+        if [ "$apply" -eq 1 ]; then
+          if [ "$reason" = "denounced" ]; then
+            close_pull_request "$login" "$number" "$message_dir/vouch-denounced-message.md"
+          else
+            close_pull_request "$login" "$number" "$message_dir/vouch-unvouched-message.md"
+          fi
+        fi
+        ;;
+      skip) skipped=$((skipped + 1)) ;;
+    esac
+  done < "$prs"
+
+  echo "vouch sweep: $total open pull requests, $allowed allow, $closed close, $skipped skip"
+}
+
+cmd_check_issue() {
+  if [ $# -lt 1 ]; then
+    usage
+    exit 2
+  fi
+  number=$1
+  apply=0
+  shift
+  while [ $# -gt 0 ]; do
+    case $1 in
+      --apply)
+        apply=1
+        shift
+        ;;
+      *)
+        usage
+        exit 2
+        ;;
+    esac
+  done
+  if ! valid_number "$number"; then
+    echo "vouch: invalid issue number: $number" >&2
+    exit 2
+  fi
+
+  row=$(gh api "repos/$REPO/issues/$number" \
+    --jq '[.user.login, .user.type, .author_association, (.pull_request != null)] | @tsv')
+  tab=$(printf '\t')
+  IFS="$tab" read -r login type assoc is_pr <<EOF
+$row
+EOF
+  if ! valid_login "$login"; then
+    echo "vouch: skipping issue with an invalid login" >&2
+    exit 0
+  fi
+
+  if [ "$is_pr" = "true" ]; then
+    printf '#%s %s skip (pull request)\n' "$number" "$login"
+    return 0
+  fi
+  if [ "$type" = "Bot" ] || [ "$assoc" = "OWNER" ] || [ "$assoc" = "MEMBER" ] || [ "$assoc" = "COLLABORATOR" ]; then
+    printf '#%s %s allow (maintainer or bot)\n' "$number" "$login"
+    return 0
+  fi
+  if [ "$(cmd_status "$login")" = "denounced" ]; then
+    printf '#%s %s close (denounced)\n' "$number" "$login"
+    if [ "$apply" -eq 1 ]; then
+      close_issue "$login" "$number" "$message_dir/vouch-denounced-message.md"
+    fi
+    return 0
+  fi
+  printf '#%s %s allow (unvouched issues allowed)\n' "$number" "$login"
+}
+
+case ${1:-} in
+  status)
+    shift
+    cmd_status "$@"
+    ;;
+  self-test)
+    self_test
+    ;;
+  sweep)
+    shift
+    cmd_sweep "$@"
+    ;;
+  check-issue)
+    shift
+    cmd_check_issue "$@"
+    ;;
+  *)
+    usage
+    exit 2
+    ;;
+esac
