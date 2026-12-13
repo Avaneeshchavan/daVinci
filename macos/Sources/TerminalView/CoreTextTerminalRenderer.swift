@@ -171,6 +171,46 @@ public struct TerminalRenderPlan: Equatable, Sendable {
     public var textRows: [String] { resolved.textRows }
 }
 
+/// The one cursor geometry rule. The renderer and the Settings cursor preview
+/// both call it, so the preview draws the shape, size and position the grid
+/// draws instead of approximating them.
+public enum TerminalCursorGeometry {
+    /// The cursor's rectangle inside one cell. A block fills the whole square
+    /// cell; a bar and an underline take the shared fractional thickness; a
+    /// hollow block insets so its outline stays inside the cell.
+    public static func rect(
+        for shape: CursorShape,
+        cell: CGRect,
+        metrics: TerminalMetrics
+    ) -> CGRect {
+        switch shape {
+        case .block:
+            return cell
+        case .bar:
+            let width = max(1, metrics.cellWidth * 0.14)
+            return CGRect(x: cell.minX, y: cell.minY, width: width, height: cell.height)
+        case .underline:
+            let height = max(1, metrics.cellHeight * 0.1)
+            return CGRect(x: cell.minX, y: cell.minY, width: cell.width, height: height)
+        case .hollowBlock:
+            let insetX = max(1, metrics.cellWidth * 0.08)
+            let insetY = max(1, metrics.cellHeight * 0.08)
+            return cell.insetBy(dx: insetX, dy: insetY)
+        }
+    }
+
+    /// A hollow block draws as an outline; every other shape is filled.
+    public static func isStroked(_ shape: CursorShape) -> Bool {
+        shape == .hollowBlock
+    }
+
+    /// A block fills behind its glyph so the glyph inverts; every other shape
+    /// draws above the text and stays sharp.
+    public static func placement(for shape: CursorShape) -> TerminalCursorPlan.Placement {
+        shape == .block ? .behindText : .aboveText
+    }
+}
+
 /// The CoreText reference renderer. It is deliberately simple: one measured
 /// cell, styled runs whose glyphs are placed on the cell grid, box drawing as
 /// geometry, manual decoration rectangles and a cursor plan. P8.3 must match this output, so behaviour changes here need
@@ -541,42 +581,11 @@ public final class CoreTextTerminalRenderer {
         else { return nil }
 
         let cell = metrics.cellRect(column: cursor.column, row: row, in: bounds)
-        let rect: CGRect
-        let placement: TerminalCursorPlan.Placement
-        let stroked: Bool
-        let widthCells: CGFloat
-        let heightCells: CGFloat
-
-        switch cursor.shape {
-        case .block:
-            rect = cell
-            placement = .behindText
-            stroked = false
-            widthCells = 1
-            heightCells = 1
-        case .bar:
-            let width = max(1, metrics.cellWidth * 0.14)
-            rect = CGRect(x: cell.minX, y: cell.minY, width: width, height: cell.height)
-            placement = .aboveText
-            stroked = false
-            widthCells = width / metrics.cellWidth
-            heightCells = 1
-        case .underline:
-            let height = max(1, metrics.cellHeight * 0.1)
-            rect = CGRect(x: cell.minX, y: cell.minY, width: cell.width, height: height)
-            placement = .aboveText
-            stroked = false
-            widthCells = 1
-            heightCells = height / metrics.cellHeight
-        case .hollowBlock:
-            let insetX = max(1, metrics.cellWidth * 0.08)
-            let insetY = max(1, metrics.cellHeight * 0.08)
-            rect = cell.insetBy(dx: insetX, dy: insetY)
-            placement = .aboveText
-            stroked = true
-            widthCells = 1 - (2 * insetX / metrics.cellWidth)
-            heightCells = 1 - (2 * insetY / metrics.cellHeight)
-        }
+        let rect = TerminalCursorGeometry.rect(for: cursor.shape, cell: cell, metrics: metrics)
+        let placement = TerminalCursorGeometry.placement(for: cursor.shape)
+        let stroked = TerminalCursorGeometry.isStroked(cursor.shape)
+        let widthCells = rect.width / metrics.cellWidth
+        let heightCells = rect.height / metrics.cellHeight
 
         let cursorColor = cursor.color.map {
             palette.resolve(
