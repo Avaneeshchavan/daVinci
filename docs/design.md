@@ -327,8 +327,16 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.groupGap` | 13 | gap between two sidebar groups |
 | `Settings.rowTextLeading` | 43.5 | row title leading edge from the sidebar edge |
 | `Settings.rowTileGap` | 7.5 | tile to title |
-| `Settings.tileRadius` × `tileSymbol` | 5 × 12 | tile shape and symbol, scaled per symbol by `tileSymbolScale` so every glyph reads at one optical size |
-| `Settings.tileStroke` × `tileStrokeAlpha` | 0.5 × 0.18 | the near-black tile's inner hairline, so it separates from the sidebar |
+| `Settings.tileRadius` × `tileSymbol` | 5 × 13 | tile shape and the 13 pt regular outline glyph, scaled per symbol by `tileSymbolScale` so every glyph reads at one optical size |
+| `Settings.tileStroke` × `tileStrokeAlpha` | 0.5 × 0.18 | the tile's inner hairline, so it separates from the sidebar |
+| `Settings.tileGradientHighlight` / `tileGradientShade` / `tileDarkHighlight` | 0.26 / 0.22 / 0.12 | the white top highlight and black bottom shade over the system tint; the near-black tiles use the quieter highlight |
+| `Settings.tileHighlightFade` | 0.55 | where the top highlight reaches zero, before the bottom shade |
+| `Settings.tileGraphite` / `tileTerminal` | fixed tile tones | the graphite Shortcuts tile and the green-black Terminal tile |
+| `Settings.tileSteel` / `tileOrangeRed` | blended system tints | the Developer and Notifications tile bases, blended from system colours for the current appearance |
+| `Settings.tileDot` × `tileDotGap` | 3 × 1.6 | the Interface tile's traffic-light dots |
+| `Settings.tilePanelHeight` / `tilePanelRadius` / `tilePanelGap` / `tilePanelAlpha` | 6 / 1.5 / 2 / 0.16 | the Interface tile's two rounded panels |
+| `Settings.chevronTarget` × `chevronGlyph` | 24 × 12 | the circular chevron button and its glyph |
+| `Settings.chevronHover` / `chevronPressed` | `quaternarySystemFill` / `tertiarySystemFill` | the chevron's circular pointer states |
 | `Settings.controlTint` | `NSColor.systemGray` | the Settings window's neutral control tint: switches, segmented selection, sliders and focus are graphite, never accent blue |
 | `Settings.cardTop` | 64 | first card top |
 | `Settings.cardLeading` / `cardTrailing` | 21 / 20 | card insets from the sidebar and the window |
@@ -388,16 +396,23 @@ The window is resizable, keeps the sidebar at a fixed 214 pt and never enters
 full screen. The sidebar draws no hover fill and no focus effect: only the
 selected row carries the continuous 8 pt fill, and the column's focus ring is
 disabled for every focus state. The search is one native `NSSearchField` with
-its rounded bezel; it owns its fill, magnifier, centred placeholder and caret,
-and no shape or glyph is drawn behind it. Every tile is a 20 pt continuous
-squircle with a visible fill; the near-black tiles add the
-`tileStroke`/`tileStrokeAlpha` hairline and each symbol applies its
-`tileSymbolScale` so all glyphs read at one size.
+its rounded bezel at the large control size, so its magnifier measures about
+15–16 pt; it owns its fill, centred placeholder and caret, and no shape or
+glyph is drawn behind it. Every tile is a 20 pt continuous squircle with a
+visible fill and a real vertical gradient: a white top highlight fades into a
+black bottom shade over the system tint, with a faint hairline edge. The
+glyphs are the outline or regular variants at 13 pt, about 65 % of the tile,
+so they read as objects rather than filled badges. The Interface tile composes
+three traffic-light dots over two rounded panels, and the Terminal tile
+composes a green chevron and underscore bar, both from shapes and system
+symbols. The graphite Shortcuts tile, the green-black Terminal tile, and the
+steel Developer and orange-red Notifications tiles complete the set; the last
+two blend system colours for the current appearance.
 
 Every bordered button and every hover affordance in Settings is a capsule or
-a circle, set once by the root's capsule border shape. Chevron rows take the
-native grouped-form pressed highlight, a continuous rounded fill inside the
-card, with no hover fill. The window's controls use `controlTint`: switch
+a circle, set once by the root's capsule border shape. A navigation row is
+plain content; only its trailing 24 pt chevron is a button, and only that
+circle takes the pointer fill. The window's controls use `controlTint`: switch
 tracks, segmented selection, sliders and keyboard focus are graphite, not the
 accent blue. On macOS 26 and later the detail view asks for the system soft
 scroll edge effect above the unified toolbar, so scrolled cards stay legible
@@ -588,19 +603,31 @@ the same 24 pt size as a native status glyph.
 
 | Token | Value | Use |
 |---|---|---|
-| `SettingsShortcuts.recorderWidth` | 160 | the recorder capsule's width on a shortcut row |
-| `SettingsShortcuts.recorderHeight` | 24 | the recorder capsule's height, fully rounded |
-| `SettingsShortcuts.recorderFill` | `quaternarySystemFill` | a bound chord's fill, one step above the card; a recording uses it too |
-| `SettingsShortcuts.recorderUnboundFill` | `tertiarySystemFill` | an unbound row's quieter fill |
-| `SettingsShortcuts.recorderRing` | 1.5 | the neutral `separatorColor` ring while recording; never the accent |
+| `SettingsShortcuts.recorderWidth` | 160 | the recorder's width on a shortcut row |
+| `SettingsShortcuts.recorderHeight` | 24 | the recorder's height |
+| `SettingsShortcuts.recorderRadius` | 6 | the recorder's continuous corner; a rounded rectangle, not a capsule |
+| `SettingsShortcuts.recorderFill` | `secondarySystemFill` | a bound chord's fill, one step above the card |
+| `SettingsShortcuts.recorderUnboundFill` | `quaternarySystemFill` | an unbound row's quieter fill |
+| `SettingsShortcuts.recorderRecordingFill` | `tertiarySystemFill` | the recording field, between the two |
+| `SettingsShortcuts.recorderRing` / `recorderRingInner` | 1.5 / 0.5 | the graphite two-tone ring while recording; never the accent |
+| `SettingsShortcuts.recorderRingInnerColor` | `quaternaryLabelColor` | the inner hairline of the graphite ring |
+| `SettingsShortcuts.recorderClearHit` | 18 | the clear button's circular hit area inside the field |
 | `SettingsShortcuts.recorderFont` | 13 pt medium | the chord glyphs; one fixed size, matching the 13 pt row title |
 
 The recorder is the page's only measured control. The grouped form supplies
 every other size, fill and separator, so the page follows the native card
-metrics above. The filter field is a native `NSSearchField` with its rounded
-bezel sitting on the content background outside any card. The page has no
-custom-shortcut section; old files that still contain `[[custom]]` rows load,
-and their rows are ignored.
+metrics above. A bound chord reads in the label colour; an unbound one reads
+"Record Shortcut" in the tertiary colour. While recording, the field shows
+the held modifiers at its leading edge in menu order (`⇧⌘`), the clear button
+at its trailing edge, and the graphite ring; Escape cancels and Delete clears.
+An invalid chord adds one inline `exclamationmark.triangle.fill` sentence
+under the action title in the same card row. A chord already bound elsewhere
+opens a window-modal `NSAlert` that names the other action and where it came
+from; accepting moves the chord and unbinds the other action, Cancel keeps
+both. The filter field is a native `NSSearchField` with its rounded bezel
+sitting on the content background outside any card, spanning the card width
+at 29 pt. The page has no custom-shortcut section; old files that still
+contain `[[custom]]` rows load, and their rows are ignored.
 
 ### About
 

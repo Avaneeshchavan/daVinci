@@ -891,6 +891,44 @@ at both edges.
 
 Revisit if the system search field's bezel tone moves away from the measured
 sidebar fill, or if AppKit gains a public way to tint a control's focus ring.
+## D59 — Settings icons, chevron targets and the Shortcuts recorder are native
+
+**Accepted.** The Settings sidebar tiles, the navigation rows and the
+Shortcuts page follow the system's own construction instead of drawing a
+compact approximation. Every visual value is a `DesignTokens.Settings` or
+`DesignTokens.SettingsShortcuts` token documented in `design.md`.
+
+- **Sidebar tiles.** Each 20 pt continuous squircle has a real vertical
+  gradient: a white top highlight and a black bottom shade over the tile's
+  system tint, plus a faint hairline. The glyphs are the outline or regular
+  variants at 13 pt (about 65 % of the tile), so they read as objects rather
+  than filled badges. Interface composes the traffic-light dots and two
+  rounded panels, and Terminal composes the green prompt chevron and bar,
+  from SwiftUI shapes and SF Symbols. The Developer and Notifications tiles
+  blend two system colours for the current appearance rather than carrying a
+  fixed steel or red-orange value.
+- **Search.** The single native `NSSearchField` uses the large control size,
+  which raises its own magnifier to the measured 15–16 pt; the 27 pt sidebar
+  and 29 pt filter frames stay the measured sizes.
+- **Navigation rows.** The title, detail and leading icon are plain content.
+  Only the trailing 24 pt chevron is a button: circular hover and press
+  fills, a focus stop, Space and Return activation, and an "Open <title>"
+  VoiceOver label. This applies wherever `SettingsNavigationRow` is used.
+- **Shortcuts recorder.** The recorder is a 160 × 24 pt rounded rectangle with
+  a 6 pt continuous corner (the one intentional exception to the capsule
+  rule) and no fixed text inset. While recording it shows the held modifiers
+  at its leading edge, a circular clear button at its trailing edge and a
+  graphite two-tone ring. An invalid chord adds one inline warning sentence
+  under the action title. A chord owned elsewhere opens a window-modal
+  `NSAlert`; accepting moves the chord and unbinds the owner, Cancel keeps
+  both. The decision lives in `ShortcutConflictResolution` so it is testable
+  without the alert.
+- **Menu.** The app menu's Settings item uses the spoked `gear` symbol on
+  macOS 26 and later.
+
+Revisit if a future SDK changes the large search field's magnifier metric or
+adds a public way to style the recorder field without drawing its ring.
+
 ## D58 — Appearance is one card, Themes is gone, and Terminal matches the target
 
 **Accepted.** The Settings sidebar has no Themes page. There are three
