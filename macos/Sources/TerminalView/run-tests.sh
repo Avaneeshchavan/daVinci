@@ -16,6 +16,7 @@ swiftc \
   -framework Metal \
   -o "$tmp/tests" \
   "$here"/*.swift \
+  "$here"/Themes/*.swift \
   "$here"/../Renderer/*.swift \
   "$here"/Tests/*.swift
 

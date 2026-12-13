@@ -699,11 +699,11 @@ public final class TerminalView: NSView {
         }
     }
 
-    /// Apply a light or dark theme in one display pass. Repeating the active
-    /// palette is a no-op, so a duplicate appearance notification cannot
-    /// damage the view twice.
+    /// Apply the theme selected for this appearance in Settings. The active
+    /// palette resolves through `TerminalThemeSelection`, so a custom theme
+    /// paints open panes as soon as it is chosen.
     public func apply(theme variant: TerminalThemeVariant) {
-        apply(TerminalTheme.palette(for: variant))
+        apply(TerminalThemeSelection.palette(for: variant))
     }
 
     public func apply(_ palette: TerminalPalette) {
