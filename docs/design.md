@@ -472,6 +472,27 @@ The app icon and its badge are measured from the native status card at 2×
 (the icon is 64 px and the badge 36 px). The info button is the kit's
 `Settings.helpSymbol` (20) with `Settings.helpPopoverWidth`.
 
+### Settings — Notifications
+
+The page's one custom control is measured from the target at 2×; its fills are
+the system fill tones and the derived Settings surfaces. The state circles use
+the same 24 pt size as a native status glyph.
+
+| Token | Value | Use |
+|---|---|---|
+| `SettingsNotifications.positionWidth` × `positionHeight` | 112 × 64 | the toast-position mini screen |
+| `SettingsNotifications.positionRadius` | 8 | the mini screen's continuous corner |
+| `SettingsNotifications.positionInset` | 6 | slot inset from the mini screen's edge |
+| `SettingsNotifications.positionSlotWidth` × `positionSlotHeight` | 26 × 12 | one corner capsule |
+| `SettingsNotifications.positionSlotGap` | 11 | between two capsules in a row |
+| `SettingsNotifications.positionRowGap` | 28 | between the top and bottom rows |
+| `SettingsNotifications.positionCheckSymbol` | 9 | the selected corner's checkmark |
+| `SettingsNotifications.stateGlyph` | 24 | an activity state's circular glyph |
+| `SettingsNotifications.stateSymbol` | 12 | the white symbol inside it |
+| `SettingsNotifications.soundPickerWidth` | 160 | the sound pop-up on a state page |
+| `SettingsNotifications.volumeMarks` | 10 | tick marks on the native volume slider |
+| `SettingsNotifications.volumeSliderWidth` × `volumeSliderHeight` | 150 × 24 | the volume slider's frame |
+
 ### Shortcuts
 
 | Token | Value | Use |
@@ -1054,8 +1075,9 @@ settles in about 0.4 s; the token is the pace people perceive.
 
 ### Toasts
 
-Every window-level progress or failure state is one toast in the bottom
-trailing corner of the window content. The pane area always shows the panes,
+Every window-level progress or failure state is one toast in the configured
+corner of the window content: the bottom trailing corner until the user picks
+another one in Settings › Notifications. The pane area always shows the panes,
 or the empty pane paper while the first frame arrives.
 
 - **Cases.**
@@ -1103,8 +1125,11 @@ or the empty pane paper while the first frame arrives.
   I-beam cursor rects, because AppKit does not clip a view's cursor rects to
   the views drawn above it.
 - **Placement.** Inside the content safe area, inset `Space.l` from the
-  bottom and trailing edges, above the panes and below sheets. Full screen
-  keeps the inset. It is never on the rim.
+  edges the configured corner names: bottom trailing by default, or any of
+  the six corners set in Settings › Notifications (`notifications.position`).
+  A bottom toast stacks upward, a top toast stacks downward, and it fades and
+  slides in from its own edge. Full screen keeps the inset. It is never on the
+  rim.
 - Retry and Reconnect run in place and the warning glyph becomes a spinner.
   While focus is inside the toast, Return runs its action and Escape closes
   it. The toast is an accessibility group labelled with the title, its buttons
@@ -1269,41 +1294,31 @@ or the empty pane paper while the first frame arrives.
     Import Shortcuts…, Export Shortcuts… and Open Shortcuts File. The pane has
     no fake controls: every row reads and writes `config.toml` or the
     shortcuts file.
-  - Notifications: only the real system-notification permission and the
-    finished-command alert behaviour. Show the real state and a link to System
-    Settings; do not add fake position, sound or badge controls.
-  - Remote Hosts: one card with a row per saved host in file order. A row is a
-    16 pt drag handle, a 20 pt globe with a 7 pt live status dot, the host
-    name in `Font.body`, and `<user@host:port> · <live status>` in
-    `Font.subheadline` and `textSecondary`. The status text is the last real
-    connection result, not a fixed string. Failed rows offer a Retry capsule
-    (`systemOrange` text on the same colour at `actionFillAlpha`) and
-    connected rows Disconnect; idle rows Connect. Every row has a 20 pt
-    `info.circle` popover with host, user, port, identity, status, the last
-    connected time, and Edit…/Remove…, plus a context menu with Connect,
-    Duplicate…, Edit… and Remove…. Rows reorder by dragging the handle and
-    the order is written back to `machines.toml`. Add Remote Host… is a
-    right-aligned capsule under the card and opens the quick-connect panel.
-    The empty state is a globe, "No remote hosts", one caption and the same
-    add action. The SSH card has one row, SSH agent, with the description
-    "Where ssh finds keys for ssh:// hosts." and a native pop-up: System,
-    None or Custom…. The choice writes `ssh.agent` (and `ssh.agentSocket`)
-    and sets `SSH_AUTH_SOCK` for new ssh connections. A footnote with
-    `info.circle` reports the live agent: the key count only, or that ssh
-    uses key files; it never prints a key. There is no install-on-other-
-    devices card.
-  - Developer: Developer Mode, an Experimental Features card that says this
-    build has none, the configuration file (path with a copy control, Open,
-    Reveal in Finder and Reload, and the live parse state) and the local socket
-    as a percent-encoded `unix://` URL with a copy control.
-  - Server/status: a status card with the app icon, "daVinci Server", the live
-    "Running for 1d 7h" duration and a help button with the socket and PID; a
-    Socket row with a copy control; a Server Version card with the installed
-    version, the compatibility state and a What's New link; and a Diagnostics
-    card with Open Log and Reveal Socket in Finder. When the daemon is not
-    running, the status card offers Start Server. There is no stop or restart:
-    stopping the daemon ends the owner's sessions. There is no remote address
-    and no Tailscale.
+  - Notifications: the in-app toast position, the master activity channels
+    and one row per state daVinci can detect. The position control is a
+    112 × 64 pt mini screen with two rows of three 26 × 12 pt capsules, the
+    selected one filled a step lighter with a 9 pt checkmark; clicking chooses
+    a corner and the arrow keys move it. Program activity carries the real
+    master switches, a native `NSSlider` volume control with ten ticks and
+    speaker glyphs, and the live system-notification authorisation with a link
+    to System Settings when it is off. Each state row is a 24 pt system-colour
+    gradient circle with a white 12 pt SF Symbol, the state's name and a
+    `ListFormatter` summary of its channels, and it pushes a sub-page with the
+    state's own switches and its system-sound pop-up. The states are Working,
+    Failed and Done, all from a program's OSC 9;4 progress report; a bell or
+    attention request is not reported by the daemon, so there is no state for
+    it.
+  - Remote Hosts: a globe empty state with one caption and Add Remote Host…,
+    then saved SSH host rows with a status dot, host, user, key path and
+    connect/remove, and an SSH agent section that says the system agent and
+    key files are used. Adding opens the quick-connect panel.
+  - Developer: developer mode, the config file location and open action, the
+    daemon socket and status/log, a diagnostics summary and the real
+    experimental flags. This build has none, so the pane says so.
+  - Server/status: the local daemon's running state, version, socket, start
+    time, copy-socket and open-log actions. It has no start, stop or restart:
+    stopping the daemon ends the owner's sessions.
+
 - Do not add Integrations, iOS/iPadOS, Tailscale, device pairing or a web
   client. Every control reads and writes `config.toml` or opens a system
   panel, and a change applies live.

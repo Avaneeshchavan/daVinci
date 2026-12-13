@@ -761,3 +761,40 @@ a native `NSAlert`.
 - **Not a fake page.** Every row and control drives a real saved host, the
   machine controller or a config key. There is no install-on-other-devices
   card; other devices are reached over SSH, as the product already does.
+
+## D55 — Notifications: toast corners and the activity channels
+
+**Accepted.** The Notifications page now carries the owner's settings: the
+toast position, the master activity channels and one sub-page per activity
+state. Every control reads and writes a `notifications.*` key that the running
+app applies through the config store, so nothing on the page is a placeholder.
+
+- **Toast position.** `notifications.position` names one of six corners
+  (bottom right by default). Every in-app toast reads it when it appears: the
+  connection and failure toasts anchor and slide from that edge, and their
+  stack grows away from it; the undo toast uses the same corner. The picker is
+  the page's one custom control: a 112 × 64 pt mini screen with two rows of
+  three capsules, measured from the target at 2×, drawn in SwiftUI from the
+  system fill tones and the derived Settings surfaces. No `NSView` subclass is
+  added.
+- **Real states only.** The daemon reports a foreground program's OSC 9;4
+  progress through `pane.info`; that is the one live activity source. Working
+  is a present report, Failed is a report that asks for the error state, and
+  Done is a working report that clears after the ten-second command threshold.
+  A bell, an attention request or a non-zero exit status is not reported to the
+  app, so there is no state for them; a protocol change would be needed and is
+  deliberately out of this page's scope.
+- **Channels.** Each state has a system-notification, Dock-badge and sound
+  switch, gated by the three master switches; the sound pop-up lists the
+  system's sound folder and previews a choice. `ActivityRouting` is a pure
+  table, so the state → channel routing is tested without a notification
+  centre. The Dock badge counts the panes in badged states and clears when the
+  app becomes active; a still-working pane re-adds itself on the next poll.
+- **System permission.** Notices are only posted while the app is not active,
+  and only after the live `UNUserNotificationCenter` authorisation says yes.
+  The page shows the real state and opens System Settings when it is denied;
+  the Allow button is the only place that asks.
+
+This gives up a session-row activity indicator: the main window has no session
+sidebar, so the sidebar channel has nothing to draw on. Revisit if the window
+gains one.

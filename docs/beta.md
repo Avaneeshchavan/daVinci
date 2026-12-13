@@ -61,6 +61,30 @@ an older file without them still loads:
 | `ssh.agent` | `"system"` / `"none"` / `"custom"` | `"system"` | where ssh finds keys: the launchd agent, none, or the custom socket |
 | `ssh.agentSocket` | an absolute socket path | `""` | the socket used when `ssh.agent = "custom"` |
 
+Settings › Notifications adds seventeen more additive keys: one toast
+position, four master switches, and a system, badge, sound and sound-name row
+for each detected activity state.
+
+| Key | Values | Default | Effect |
+|---|---|---|---|
+| `notifications.position` | `"top-left"`, `"top-centre"`, `"top-right"`, `"bottom-left"`, `"bottom-centre"` / `"bottom-right"` | `"bottom-right"` | the corner every in-app toast uses |
+| `notifications.system` | `true` / `false` | `true` | master switch for system notifications |
+| `notifications.badge` | `true` / `false` | `true` | master switch for the Dock badge |
+| `notifications.sound` | `true` / `false` | `true` | master switch for sounds |
+| `notifications.volume` | 0 through 100 | `70` | `NSSound.volume` for every activity sound |
+| `notifications.working.system` | `true` / `false` | `false` | a notice while a program reports progress |
+| `notifications.working.badge` | `true` / `false` | `false` | count working panes in the Dock badge |
+| `notifications.working.sound` | `true` / `false` | `false` | play a sound when a program starts working |
+| `notifications.working.soundName` | a system sound name | `"Glass"` | the sound that plays |
+| `notifications.failed.system` | `true` / `false` | `true` | a notice when a report asks for the error state |
+| `notifications.failed.badge` | `true` / `false` | `true` | count failed panes in the Dock badge |
+| `notifications.failed.sound` | `true` / `false` | `true` | play a sound on a failure |
+| `notifications.failed.soundName` | a system sound name | `"Glass"` | the sound that plays |
+| `notifications.done.system` | `true` / `false` | `true` | a notice when a long report clears |
+| `notifications.done.badge` | `true` / `false` | `true` | count finished panes in the Dock badge |
+| `notifications.done.sound` | `true` / `false` | `false` | play a sound on Done |
+| `notifications.done.soundName` | a system sound name | `"Glass"` | the sound that plays |
+
 The saved-layout schema (`src/persist/snapshot.zig`) and the client C ABI
 (`include/davinci_client.h`) remain version 1 and keep their existing tests.
 
