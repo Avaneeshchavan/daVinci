@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import SwiftUI
 import TerminalView
 
@@ -103,6 +104,12 @@ struct TerminalPane: View {
             if showsCursor {
                 SettingsSection("Cursor") {
                     CursorPreview(
+                        family: model.fontFamily,
+                        fontStyle: model.fontStyle,
+                        size: model.fontSize,
+                        weight: model.fontWeight,
+                        lineHeight: model.fontLineHeight,
+                        cursorColor: model.cursorColor,
                         style: model.cursorStyle,
                         speed: model.cursorBlinkSpeed
                     )
@@ -527,9 +534,10 @@ private struct TerminalPreview: View {
     let lineHeight: Double
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.settingsSurface) private var surface
+    @State private var themeRevision = 0
 
     private var palette: TerminalPalette {
-        TerminalTheme.palette(for: colorScheme == .dark ? .dark : .light)
+        TerminalThemeSelection.palette(for: colorScheme == .dark ? .dark : .light)
     }
 
     /// The inset paper follows the Settings surface; only the sample text
@@ -596,19 +604,69 @@ private struct TerminalPreview: View {
             )
         }
         .padding(.vertical, DesignTokens.SettingsTerminal.previewInset)
+        .onReceive(NotificationCenter.default.publisher(for: TerminalThemeSelection.didChange)) { _ in
+            themeRevision += 1
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Terminal preview")
     }
 }
 
-/// The cursor paper: one prompt line with the chosen cursor shape, blinking at
-/// the chosen speed. Reduce Motion keeps it steady.
-private struct CursorPreview: View {
+/// The cursor paper: one prompt line on the terminal's own cell grid with the
+/// configured face and the chosen cursor shape, blinking at the chosen speed.
+/// The palette is the theme selected for this appearance and the fill follows
+/// the Cursor colour row, so the preview draws the cursor the pane draws.
+/// Reduce Motion keeps it steady.
+struct CursorPreview: View {
+    let family: String
+    let fontStyle: String
+    let size: Double
+    let weight: TerminalFontWeight
+    let lineHeight: Double
+    let cursorColor: CursorColorMode
     let style: TerminalCursorStyle
     let speed: TerminalCursorBlinkSpeed
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.displayScale) private var displayScale
     @Environment(\.settingsSurface) private var surface
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var themeRevision = 0
+
+    /// The prompt sample is sixteen cells including the trailing space, so the
+    /// cursor lands in cell sixteen on the same row, as it does after a shell
+    /// prompt.
+    static let prompt = "~/src/davinci $ "
+    static let promptCells = 16
+
+    /// The palette the pane resolves through: the configured theme for this
+    /// appearance, not the built-in default.
+    static func palette(for colorScheme: ColorScheme) -> TerminalPalette {
+        TerminalThemeSelection.palette(for: colorScheme == .dark ? .dark : .light)
+    }
+
+    /// The renderer's colour rule: the theme foreground for Text, the theme
+    /// cursor for Accent.
+    static func resolvedCursorColor(
+        _ mode: CursorColorMode,
+        in palette: TerminalPalette
+    ) -> RGBAColor {
+        mode == .accent ? palette.cursor : palette.foreground
+    }
+
+    /// The face and cell grid a pane builds from the same settings.
+    var font: TerminalFont {
+        TerminalFont(
+            family: family,
+            size: CGFloat(min(72, max(8, size))),
+            weight: weight,
+            face: fontStyle,
+            lineHeightPercent: CGFloat(lineHeight)
+        )
+    }
+
+    var metrics: TerminalMetrics {
+        TerminalMetrics(font: font, displayScale: displayScale)
+    }
 
     @ViewBuilder private var paper: some View {
         if colorScheme == .dark {
@@ -616,10 +674,6 @@ private struct CursorPreview: View {
         } else {
             Color(nsColor: .textBackgroundColor)
         }
-    }
-
-    private var palette: TerminalPalette {
-        TerminalTheme.palette(for: colorScheme == .dark ? .dark : .light)
     }
 
     private var period: TimeInterval {
@@ -635,6 +689,9 @@ private struct CursorPreview: View {
             } else {
                 line(phase: 0)
             }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: TerminalThemeSelection.didChange)) { _ in
+            themeRevision += 1
         }
         .padding(DesignTokens.SettingsTerminal.cursorPreviewPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -662,37 +719,59 @@ private struct CursorPreview: View {
 
     private func line(phase: TimeInterval) -> some View {
         let visible = period <= 0 || Int(phase / period) % 2 == 0
-        return HStack(spacing: DesignTokens.Space.xxs) {
-            Text("~/src/davinci $")
-                .font(.system(size: DesignTokens.Font.monoSize, design: .monospaced))
-                .foregroundStyle(palette.foreground.swiftUIColor)
-            cursor
-                .opacity(visible ? 1 : 0)
+        let metrics = self.metrics
+        let font = self.font
+        return Canvas { context, canvasSize in
+            draw(
+                in: &context,
+                size: canvasSize,
+                font: font,
+                metrics: metrics,
+                cursorVisible: visible
+            )
         }
+        .frame(height: metrics.cellHeight)
     }
 
-    @ViewBuilder
-    private var cursor: some View {
-        let color = palette.cursor.swiftUIColor
-        switch style {
-        case .block:
-            RoundedRectangle(cornerRadius: DesignTokens.Radius.control / 3)
-                .fill(color)
-                .frame(width: DesignTokens.Font.monoSize * 0.6, height: DesignTokens.Font.monoSize * 1.2)
-        case .bar:
-            Rectangle()
-                .fill(color)
-                .frame(
-                    width: DesignTokens.SettingsTerminal.cursorBarWidth,
-                    height: DesignTokens.Font.monoSize * 1.2
-                )
-        case .underline:
-            Rectangle()
-                .fill(color)
-                .frame(
-                    width: DesignTokens.Font.monoSize * 0.6,
-                    height: DesignTokens.SettingsTerminal.cursorUnderlineHeight
-                )
+    /// Draw one cell-grid line. The context flips to the terminal's y-up space
+    /// so the shared geometry, the baseline and CoreText agree with the pane.
+    private func draw(
+        in context: inout GraphicsContext,
+        size: CGSize,
+        font: TerminalFont,
+        metrics: TerminalMetrics,
+        cursorVisible: Bool
+    ) {
+        guard size.width > 0, size.height > 0 else { return }
+        let palette = Self.palette(for: colorScheme)
+        let color = Self.resolvedCursorColor(cursorColor, in: palette)
+        let bounds = CGRect(origin: .zero, size: size)
+        let cell = metrics.cellRect(column: Self.promptCells, row: 0, in: bounds)
+        let rect = TerminalCursorGeometry.rect(for: style.shape, cell: cell, metrics: metrics)
+        let stroked = TerminalCursorGeometry.isStroked(style.shape)
+        let attributes: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font.regular,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String):
+                palette.foreground.cgColor,
+        ]
+        let attributed = NSAttributedString(string: Self.prompt, attributes: attributes)
+        let line = CTLineCreateWithAttributedString(attributed as CFAttributedString)
+        let baseline = metrics.baselineY(0, in: bounds)
+        let fill = color.cgColor
+        context.withCGContext { cg in
+            cg.translateBy(x: 0, y: size.height)
+            cg.scaleBy(x: 1, y: -1)
+            if cursorVisible {
+                if stroked {
+                    cg.setStrokeColor(fill)
+                    cg.stroke(rect)
+                } else {
+                    cg.setFillColor(fill)
+                    cg.fill(rect)
+                }
+            }
+            cg.textPosition = CGPoint(x: bounds.minX, y: baseline)
+            CTLineDraw(line, cg)
         }
     }
 }

@@ -1074,9 +1074,9 @@ public enum DesignTokens {
         /// The extra leading a positive line-height setting adds between the
         /// preview's three lines, as a share of the font size.
         public static let previewLineHeightShare: CGFloat = 0.2
-        /// The cursor preview's one line, and its drawing sizes.
-        public static let cursorBarWidth: CGFloat = 2
-        public static let cursorUnderlineHeight: CGFloat = 2
+        /// The cursor preview's one line, and its drawing inset. The cursor's
+        /// shape, size and colour come from the terminal's own geometry and
+        /// palette, so no preview-only drawing sizes live here.
         public static let cursorPreviewPadding: CGFloat = 12
         /// How long the preview's cursor holds one phase, in seconds. The
         /// speeds match `TerminalCursorBlinkTiming`; the preview is chrome, so

@@ -859,6 +859,204 @@ enum SettingsChecks {
                 model.saveError != nil && model.fontLineHeight == 20
             )
         }
+        cursorPreviewChecks(check)
+    }
+
+    /// The Cursor preview draws the pane's own cursor: one shared geometry
+    /// rule, the configured theme's palette and the Cursor colour mode.
+    private static func cursorPreviewChecks(_ check: (String, Bool) -> Void) {
+        let font = TerminalFont(
+            family: "Menlo",
+            size: 13,
+            weight: .regular,
+            face: "",
+            lineHeightPercent: 0
+        )
+        let metrics = TerminalMetrics(font: font, displayScale: 2)
+        let bounds = CGRect(x: 0, y: 0, width: 400, height: 40)
+        let cell = metrics.cellRect(column: 1, row: 0, in: bounds)
+        let renderer = CoreTextTerminalRenderer(
+            font: font,
+            palette: .reference,
+            displayScale: 2
+        )
+        let shapes: [CursorShape] = [.block, .bar, .underline, .hollowBlock]
+        var geometryMatches = true
+        var flagsMatch = true
+        for shape in shapes {
+            let frame = TerminalFrame(
+                columns: 4,
+                rows: 1,
+                screenRows: [TerminalRow(text: "a")],
+                cursor: TerminalCursor(column: 1, row: 0, shape: shape)
+            )
+            guard let plan = renderer.plan(frame, in: bounds).cursor else {
+                geometryMatches = false
+                flagsMatch = false
+                continue
+            }
+            let rect = TerminalCursorGeometry.rect(for: shape, cell: cell, metrics: metrics)
+            geometryMatches = geometryMatches
+                && plan.rect == rect
+                && plan.widthCells == rect.width / metrics.cellWidth
+                && plan.heightCells == rect.height / metrics.cellHeight
+            flagsMatch = flagsMatch
+                && plan.stroked == TerminalCursorGeometry.isStroked(shape)
+                && plan.placement == TerminalCursorGeometry.placement(for: shape)
+        }
+        check(
+            "settings terminal: the preview and the renderer share one cursor rect",
+            geometryMatches
+        )
+        check(
+            "settings terminal: the shared cursor rule owns the stroke and placement",
+            flagsMatch
+        )
+        check(
+            "settings terminal: a block is the whole square cell",
+            TerminalCursorGeometry.rect(for: .block, cell: cell, metrics: metrics) == cell
+        )
+        let rendererSource = (try? String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("TerminalView/CoreTextTerminalRenderer.swift"),
+            encoding: .utf8
+        )) ?? ""
+        check(
+            "settings terminal: the renderer calls the shared cursor geometry",
+            rendererSource.contains("TerminalCursorGeometry.rect(for: cursor.shape")
+        )
+
+        let dark = TerminalThemeSelection.palette(for: .dark)
+        let light = TerminalThemeSelection.palette(for: .light)
+        check(
+            "settings terminal: the preview cursor is the theme foreground on Text",
+            CursorPreview.resolvedCursorColor(.text, in: dark) == dark.foreground
+                && CursorPreview.resolvedCursorColor(.text, in: light) == light.foreground
+        )
+        check(
+            "settings terminal: the preview cursor is the theme cursor on Accent",
+            CursorPreview.resolvedCursorColor(.accent, in: dark) == dark.cursor
+                && CursorPreview.resolvedCursorColor(.accent, in: light) == light.cursor
+        )
+
+        let previousLight = TerminalThemeSelection.lightName
+        let previousDark = TerminalThemeSelection.darkName
+        let previousCustom = TerminalThemeSelection.customThemes
+        defer {
+            _ = TerminalThemeSelection.configure(
+                lightName: previousLight,
+                darkName: previousDark,
+                customThemes: previousCustom
+            )
+        }
+        _ = TerminalThemeSelection.configure(
+            lightName: previousLight,
+            darkName: "Rain Barrel",
+            customThemes: previousCustom
+        )
+        check(
+            "settings terminal: the cursor preview follows the configured theme",
+            TerminalThemeSelection.definition(for: .dark).name == "Rain Barrel"
+                && CursorPreview.palette(for: .dark).background
+                    == TerminalThemeSelection.palette(for: .dark).background
+                && CursorPreview.palette(for: .dark).foreground
+                    == TerminalThemeSelection.palette(for: .dark).foreground
+                && CursorPreview.palette(for: .light).background == light.background
+        )
+
+        guard let (shot, preview) = renderCursorPreview(cursorColor: .text, style: .block) else {
+            check("settings terminal: the cursor preview renders for the pixel check", false)
+            return
+        }
+        let previewMetrics = TerminalMetrics(font: preview.font, displayScale: 2)
+        let expected = CursorPreview.resolvedCursorColor(.text, in: TerminalThemeSelection.palette(for: .dark))
+        let target = RGB(
+            Int((expected.red * 255).rounded()),
+            Int((expected.green * 255).rounded()),
+            Int((expected.blue * 255).rounded())
+        )
+        let pixelScale: CGFloat = 2
+        let cursorX = (DesignTokens.SettingsTerminal.cursorPreviewPadding
+            + CGFloat(CursorPreview.promptCells) * previewMetrics.cellWidth) * pixelScale
+        var minX = Int.max
+        var maxX = Int.min
+        var minY = Int.max
+        var maxY = Int.min
+        var promptPixels = 0
+        var cursorPixels = 0
+        for y in 0..<shot.height {
+            for x in 0..<shot.width {
+                guard shot[x, y].distance(to: target) <= 4 else { continue }
+                if CGFloat(x) < cursorX - 3 {
+                    promptPixels += 1
+                    continue
+                }
+                cursorPixels += 1
+                minX = min(minX, x)
+                maxX = max(maxX, x)
+                minY = min(minY, y)
+                maxY = max(maxY, y)
+            }
+        }
+        check(
+            "settings terminal: the preview draws a prompt and a cursor",
+            promptPixels > 0 && cursorPixels > 0
+        )
+        guard cursorPixels > 0 else { return }
+        let cursorWidth = CGFloat(maxX - minX + 1)
+        let cursorHeight = CGFloat(maxY - minY + 1)
+        check(
+            "settings terminal: the preview block fills one cell",
+            abs(cursorWidth - previewMetrics.cellWidth * pixelScale) <= 1
+                && abs(cursorHeight - previewMetrics.cellHeight * pixelScale) <= 1
+        )
+        check(
+            "settings terminal: the preview cursor sits in cell sixteen",
+            abs(CGFloat(minX) - cursorX) <= 1
+        )
+        let corners = [(minX, minY), (maxX, minY), (minX, maxY), (maxX, maxY)]
+        check(
+            "settings terminal: the preview block keeps square corners",
+            corners.allSatisfy { shot[$0.0, $0.1].distance(to: target) <= 4 }
+        )
+        check(
+            "settings terminal: the preview cursor is the theme foreground",
+            shot[(minX + maxX) / 2, (minY + maxY) / 2].distance(to: target) <= 3
+        )
+    }
+
+    private static func renderCursorPreview(
+        cursorColor: CursorColorMode,
+        style: TerminalCursorStyle
+    ) -> (shot: Shot, preview: CursorPreview)? {
+        let preview = CursorPreview(
+            family: AppConfig.default.terminalFontFamily,
+            fontStyle: "",
+            size: AppConfig.default.terminalFontSize,
+            weight: AppConfig.default.terminalFontWeight,
+            lineHeight: 0,
+            cursorColor: cursorColor,
+            style: style,
+            speed: .off
+        )
+        let metrics = TerminalMetrics(font: preview.font, displayScale: 2)
+        let view = NSHostingView(
+            rootView: preview
+                .environment(\.settingsSurface, SettingsSurface(dark: true))
+                .environment(\.displayScale, 2)
+        )
+        view.frame = NSRect(
+            x: 0,
+            y: 0,
+            width: 320,
+            height: DesignTokens.SettingsTerminal.cursorPreviewPadding * 2 + metrics.cellHeight
+        )
+        let previousScale = DesignRenderChecks.scale
+        DesignRenderChecks.scale = 2
+        defer { DesignRenderChecks.scale = previousScale }
+        return (DesignRenderChecks.snapshot(view, appearance: .dark), preview)
     }
 
     private static func paneMaterialChecks(_ check: (String, Bool) -> Void) {

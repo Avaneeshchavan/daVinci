@@ -541,13 +541,24 @@ family outside the list as one last item after a divider. Choosing one writes
 | `SettingsTerminal.previewPadding` | 10 | text inset inside the preview paper |
 | `SettingsTerminal.previewDarkStep` | 0.012 | the dark preview paper's step below the content base, 3 levels at the measured card tone |
 | `SettingsTerminal.previewLineHeightShare` | 0.2 | extra leading per 100% of line height, as a share of the font size |
-| `SettingsTerminal.cursorBarWidth` | 2 | the bar cursor in the preview |
-| `SettingsTerminal.cursorUnderlineHeight` | 2 | the underline cursor in the preview |
 | `SettingsTerminal.cursorPreviewPadding` | 12 | the cursor preview's inner inset |
 
 The preview sample is our own three lines in one monochrome palette tone: a
 prompt with a path and a branch, a build warning, and a bold "Build complete"
-with an italic duration. No ANSI colour is used in chrome.
+with an italic duration. No ANSI colour is used in chrome. Its text takes the
+theme palette the pane uses, so a theme change repaints it.
+
+The cursor preview is a prompt sample drawn on the terminal's own cell grid, at
+the configured face, size and line height, with the cursor in cell sixteen.
+The shape and size come from the renderer's shared `TerminalCursorGeometry`:
+the block is the whole square cell behind the text, and the bar and underline
+take the renderer's thickness. The palette is the theme
+`TerminalThemeSelection` resolves for the current appearance; Cursor colour
+Text fills the cursor with the theme foreground and Accent with the theme
+cursor, exactly as the pane does. It blinks with
+`TerminalCursorBlinkSpeed.periods` and stays steady under Reduce Motion, and a
+theme, appearance or cursor setting change redraws it live without relaying the
+row.
 
 ### Pane header
 

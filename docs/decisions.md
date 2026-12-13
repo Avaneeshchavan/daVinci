@@ -1050,6 +1050,37 @@ by name, and one extra last item after a divider for a configured family outside
 the list so no setting is silently replaced. Choosing one writes the family,
 clears the style and applies live.
 
+## D69 — The cursor preview draws the terminal's own cursor
+
+**Accepted.** The Terminal pane's Cursor preview used the built-in palette's
+accent cursor, a rounded 0.6 × 1.2 em block and fixed 2 pt bar and underline
+tokens, so it showed a blue caret the pane never draws. It now draws the live
+cursor:
+
+- **One geometry rule.** `TerminalCursorGeometry.rect(for:cell:metrics:)` in
+  the TerminalView module owns the cursor rectangle for every shape; the
+  renderer's cursor plan and the preview both call it. `isStroked` and
+  `placement` live beside it, so a shape cannot drift between the grid and the
+  preview. This is a behaviour-preserving extraction; the renderer's plans and
+  tests are unchanged.
+- **Real metrics and grid.** The preview builds the same `TerminalFont` a pane
+  builds from the configured family, face, size, weight and line height, takes
+  `TerminalMetrics` at the window's backing scale, and lays the prompt on that
+  cell grid with the baseline at `metrics.baselineY`. The prompt sample is
+  sixteen cells, so the cursor sits in cell sixteen.
+- **Real colour and theme.** The palette is
+  `TerminalThemeSelection.palette(for:)`, the configured theme the pane uses,
+  not the built-in default. The cursor fill is the theme foreground, or the
+  theme cursor when `terminal.cursor.color = "accent"`, which is the renderer's
+  rule. A theme selection, appearance or cursor setting change redraws the
+  preview.
+- **Real blink.** The preview blinks with `TerminalCursorBlinkSpeed.periods`
+  and stays steady under Reduce Motion. Only the cursor's drawing changes; the
+  row's layout is fixed.
+
+The typography preview reads its text colour from the same configured theme.
+The `cursorBarWidth` and `cursorUnderlineHeight` tokens are removed.
+
 ## D57 — Settings panes: one small control, two-line paths and a live Developer menu
 
 **Accepted.** The General, Server, Remote Hosts, Notifications and Developer
