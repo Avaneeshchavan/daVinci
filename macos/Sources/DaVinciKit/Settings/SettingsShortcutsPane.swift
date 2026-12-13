@@ -414,13 +414,8 @@ private struct ShortcutRowView: View {
 
     var body: some View {
         HStack(spacing: DesignTokens.Space.m) {
-            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
-                Text(title)
-                Text(detail)
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
+            Text(title)
+                .lineLimit(1)
             Spacer(minLength: DesignTokens.Space.m)
             ZStack(alignment: .trailing) {
                 ShortcutRecorder(
@@ -477,6 +472,7 @@ private struct ShortcutRowView: View {
             .onHover { hovered = $0 }
             .accessibilityElement(children: .contain)
         }
+        .help(detail)
     }
 }
 
