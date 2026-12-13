@@ -37,6 +37,28 @@ struct ShortcutsPane: View {
             globalSection
             actionSections
 
+            if showsNoResults {
+                // A header-only section draws no card, so the system search
+                // view sits on the content background exactly where the
+                // grouped sections would start.
+                Section(
+                    content: { EmptyView() },
+                    header: {
+                        ContentUnavailableView.search(text: trimmedFilter)
+                            .textCase(nil)
+                            .frame(maxWidth: .infinity)
+                            // The empty state is not a section heading, so it
+                            // gives back the header's top gap and one notch
+                            // more to sit 32 pt under the field's hint.
+                            .padding(
+                                .top,
+                                -(DesignTokens.Settings.sectionHeaderGap
+                                    + DesignTokens.Space.xs)
+                            )
+                    }
+                )
+            }
+
             if let fileError {
                 Section {
                     Label(fileError, systemImage: "exclamationmark.triangle.fill")
@@ -71,6 +93,37 @@ struct ShortcutsPane: View {
     }
 
     // MARK: - Sections
+
+    private var trimmedFilter: String {
+        filter.trimmingCharacters(in: .whitespaces)
+    }
+
+    /// The native search empty state appears exactly when a non-empty filter
+    /// leaves no global row and no action row, and goes as soon as one does.
+    private var showsNoResults: Bool {
+        Self.showsNoResults(filter: filter, model: model)
+    }
+
+    static func showsNoResults(filter: String, model: SettingsModel) -> Bool {
+        let trimmed = filter.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty else { return false }
+        let globalMatches = GlobalShortcutAction.allCases.contains {
+            ShortcutSearch.matches(
+                trimmed,
+                title: $0.title,
+                detail: $0.detail,
+                binding: model.shortcutPreferences?.globalBinding(for: $0)
+            )
+        }
+        guard !globalMatches else { return false }
+        return !ShortcutAction.allCases.contains {
+            ShortcutSearch.matches(
+                trimmed,
+                action: $0,
+                binding: model.currentShortcut(for: $0)
+            )
+        }
+    }
 
     private var globalSection: some View {
         let rows = GlobalShortcutAction.allCases.filter {
@@ -421,16 +474,15 @@ private struct ShortcutRowView: View {
                     onCancel: onCancel,
                     stopRequests: stopRequests
                 )
-                .frame(
-                    width: DesignTokens.SettingsShortcuts.recorderWidth,
-                    height: DesignTokens.SettingsShortcuts.recorderHeight
-                )
                 if recording {
                     Text(heldModifiers)
                         .font(Font(DesignTokens.SettingsShortcuts.recorderFont))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.leading, DesignTokens.Space.m)
+                        .padding(.trailing, DesignTokens.SettingsShortcuts.recorderClearHit)
                         .allowsHitTesting(false)
                         .accessibilityHidden(true)
                     Button {
@@ -461,6 +513,10 @@ private struct ShortcutRowView: View {
                     .padding(.trailing, DesignTokens.Space.s)
                 }
             }
+            .frame(
+                width: DesignTokens.SettingsShortcuts.recorderWidth,
+                height: DesignTokens.SettingsShortcuts.recorderHeight
+            )
             .background(shape.fill(fieldFill))
             .overlay {
                 if recording {

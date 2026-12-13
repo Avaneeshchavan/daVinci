@@ -779,10 +779,12 @@ public enum DesignTokens {
         public static let statusHeaderIcon: CGFloat = 32
         public static let statusHeaderBadge: CGFloat = 12
         /// The tile picker's tile and its caption. The target's scheme tiles
-        /// are 100 x 70 pt with a 16 pt gap, an 8 pt caption gap and an 18 pt
-        /// gutter either side of the divider between groups. The selected
-        /// ring adds 6 pt outside the tile, so the group label clears it by
-        /// 10 pt and two neighbouring rings stay 10 pt apart.
+        /// are 100 x 70 pt with a 16 pt gap and an 18 pt gutter either side
+        /// of the divider between groups. The selected ring adds 6 pt outside
+        /// the tile, and the group label and the caption each clear the
+        /// ring's outer edge by 8 pt, measured in the 2x render. Both gaps
+        /// subtract the text's own ink inset, so the clearance is the visible
+        /// distance rather than the frame distance.
         public static let pickerTileWidth: CGFloat = 100
         public static let pickerTileHeight: CGFloat = 70
         public static let pickerTileGap: CGFloat = 16
@@ -790,8 +792,24 @@ public enum DesignTokens {
         public static let pickerTileRadius: CGFloat = 12
         public static let pickerRingWidth: CGFloat = 3
         public static let pickerRingGap: CGFloat = 3
-        public static let pickerCaptionGap: CGFloat = 8
-        public static let pickerLabelGap: CGFloat = 4
+        public static let pickerLabelClearance: CGFloat = 8
+        public static let pickerCaptionClearance: CGFloat = 8
+        /// A 13 pt label's ink sits 3 pt above its text frame's bottom and a
+        /// caption's ink 3.5 pt below its frame's top; measured at 2x from a
+        /// label without descenders and a caption whose tops sit on the cap
+        /// height.
+        public static let pickerLabelInkInset: CGFloat = 3
+        public static let pickerCaptionInkInset: CGFloat = 3.5
+        /// Group label frame to tile top: ring width + gap + clearance, less
+        /// the label's ink inset.
+        public static var pickerLabelGap: CGFloat {
+            pickerRingWidth + pickerRingGap + pickerLabelClearance - pickerLabelInkInset
+        }
+        /// Tile frame bottom to caption frame top: the same derivation below
+        /// the tile.
+        public static var pickerCaptionGap: CGFloat {
+            pickerRingWidth + pickerRingGap + pickerCaptionClearance - pickerCaptionInkInset
+        }
         /// The tile gradient's lift toward white at its top edge.
         public static let tileGradientLift: CGFloat = 0.16
         /// The near-black tile's white value, the same in both appearances.
@@ -1021,28 +1039,35 @@ public enum DesignTokens {
     // MARK: Settings — Notifications
 
     /// The Notifications page's measured controls. The position picker is the
-    /// one custom control: a 112 × 64 pt mini window with a hairline edge,
+    /// one custom control: a 96 × 52 pt mini window with a hairline edge,
     /// three traffic-light dots and two rows of three toast-shaped capsules.
     /// Its fills are the system fill tones and the derived Settings surfaces,
     /// so a theme or appearance change moves it with the rest of the window.
     /// The state rows use a 24 pt continuous squircle with a vertical system
     /// gradient and a 14 pt white SF Symbol, the native Settings list glyph.
     public enum SettingsNotifications {
-        public static let positionWidth: CGFloat = 112
-        public static let positionHeight: CGFloat = 64
-        public static let positionRadius: CGFloat = 10
+        public static let positionRadius: CGFloat = 8.5
         public static let positionBorderWidth: CGFloat = 1
-        public static let positionInset: CGFloat = 8
-        public static let positionSlotWidth: CGFloat = 28
-        public static let positionSlotHeight: CGFloat = 12
-        public static let positionSlotGap: CGFloat = 6
-        public static let positionRowGap: CGFloat = 12
-        public static let positionTopInset: CGFloat = 18
-        public static let positionCheckSymbol: CGFloat = 9
-        public static let positionDot: CGFloat = 3
-        public static let positionDotGap: CGFloat = 2
-        public static let positionDotInset: CGFloat = 7
+        public static let positionInset: CGFloat = 7
+        public static let positionSlotWidth: CGFloat = 24
+        public static let positionSlotHeight: CGFloat = 10
+        public static let positionSlotGap: CGFloat = 5
+        public static let positionRowGap: CGFloat = 10
+        public static let positionTopInset: CGFloat = 15
+        public static let positionCheckSymbol: CGFloat = 8
+        public static let positionDot: CGFloat = 2.5
+        public static let positionDotGap: CGFloat = 1.5
+        public static let positionDotInset: CGFloat = 6
         public static let positionDotOpacity: CGFloat = 0.72
+        /// The frame derives from the parts, so the window can never disagree
+        /// with its slots: three slots and two gaps inside side insets, and
+        /// two rows plus their gap between the top inset and the bottom inset.
+        public static var positionWidth: CGFloat {
+            positionInset * 2 + positionSlotWidth * 3 + positionSlotGap * 2
+        }
+        public static var positionHeight: CGFloat {
+            positionTopInset + positionSlotHeight * 2 + positionRowGap + positionInset
+        }
         /// The selected capsule's standard spring, held still under Reduce
         /// Motion.
         public static let positionSelectionResponse: TimeInterval = 0.28
