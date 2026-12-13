@@ -93,6 +93,7 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
     case scrollPageDown = "scroll-page-down"
 
     // Settings: one action per pane the window really has.
+    case settingsServer = "settings-server"
     case settingsGeneral = "settings-general"
     case settingsInterface = "settings-interface"
     case settingsThemes = "settings-themes"
@@ -137,6 +138,7 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
     /// commands. The value is `SettingsPane.rawValue`.
     public var settingsSection: String? {
         switch self {
+        case .settingsServer: "server"
         case .settingsGeneral: "general"
         case .settingsInterface: "interface"
         case .settingsThemes: "themes"
@@ -149,17 +151,18 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         }
     }
 
-    /// Settings groups, in display order.
+    /// The settings sections, in the order the Shortcuts page shows them.
+    /// Window leads because its commands are the ones people re-record most
+    /// often; Find is its own section rather than part of the terminal block.
+    /// The page's Global and Custom sections are not actions.
     public enum Group: String, CaseIterable, Sendable, Identifiable {
-        case app = "App"
         case window = "Window"
+        case app = "App"
         case session = "Sessions"
         case pane = "Panes"
-        case view = "View"
         case terminal = "Terminal"
+        case find = "Find"
         case settings = "Settings"
-        case remote = "Remote"
-        case help = "Help"
 
         public var id: String { rawValue }
 
@@ -171,7 +174,8 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
     public var group: Group {
         switch self {
         case .about, .checkForUpdates, .settings, .commandPalette, .showMainWindow,
-             .hide, .hideOthers, .showAll, .quit:
+             .hide, .hideOthers, .showAll, .quit,
+             .help, .keyboardShortcuts, .diagnostics:
             .app
         case .newWindow, .closeWindow, .minimizeWindow, .zoomWindow, .toggleFullScreen,
              .bringAllToFront, .nextWindow, .previousWindow, .minimizeAllWindows:
@@ -179,27 +183,23 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         case .newTab, .closeSession, .renameSession, .nextTab, .previousTab, .firstSession,
              .lastSession, .openSession1, .openSession2, .openSession3, .openSession4,
              .openSession5, .openSession6, .openSession7, .openSession8, .openSession9,
-             .goToDirectory:
+             .goToDirectory, .addRemoteHost:
             .session
         case .splitRight, .splitDown, .splitLeft, .splitUp, .closePane, .reopenClosedPane,
              .zoomPane, .equalizePanes, .focusLeft, .focusRight, .focusUp, .focusDown,
              .focusNextPane, .focusPreviousPane, .resizeLeft, .resizeRight, .resizeUp,
-             .resizeDown:
+             .resizeDown, .toggleDimInactivePanes, .toggleGlassPanes,
+             .togglePaneHeaderControls:
             .pane
-        case .toggleDimInactivePanes, .toggleGlassPanes, .togglePaneHeaderControls:
-            .view
-        case .find, .findNext, .findPrevious, .useSelectionForFind, .increaseFontSize,
-             .decreaseFontSize, .resetFontSize, .copy, .paste, .selectAll, .scrollToTop,
-             .scrollToBottom, .scrollPageUp, .scrollPageDown:
+        case .increaseFontSize, .decreaseFontSize, .resetFontSize, .copy, .paste,
+             .selectAll, .scrollToTop, .scrollToBottom, .scrollPageUp, .scrollPageDown:
             .terminal
-        case .settingsGeneral, .settingsInterface, .settingsThemes, .settingsTerminal,
-             .settingsShortcuts, .settingsNotifications, .settingsRemoteHosts,
-             .settingsDeveloper:
+        case .find, .findNext, .findPrevious, .useSelectionForFind:
+            .find
+        case .settingsServer, .settingsGeneral, .settingsInterface, .settingsThemes,
+             .settingsTerminal, .settingsShortcuts, .settingsNotifications,
+             .settingsRemoteHosts, .settingsDeveloper:
             .settings
-        case .addRemoteHost:
-            .remote
-        case .help, .keyboardShortcuts, .diagnostics:
-            .help
         }
     }
 
@@ -275,6 +275,7 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         case .scrollToBottom: "Scroll to Bottom"
         case .scrollPageUp: "Scroll Page Up"
         case .scrollPageDown: "Scroll Page Down"
+        case .settingsServer: "Server"
         case .settingsGeneral: "General"
         case .settingsInterface: "Interface"
         case .settingsThemes: "Themes"
@@ -356,6 +357,7 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
         case .scrollToBottom: "Return to live output"
         case .scrollPageUp: "Move back by one screen"
         case .scrollPageDown: "Move forward by one screen"
+        case .settingsServer: "Open Settings on Server"
         case .settingsGeneral: "Open Settings on General"
         case .settingsInterface: "Open Settings on Interface"
         case .settingsThemes: "Open Settings on Themes"
@@ -380,9 +382,10 @@ public enum ShortcutAction: String, CaseIterable, Hashable, Sendable, Identifiab
              .renameSession, .firstSession, .lastSession,
              .splitLeft, .splitUp,
              .toggleDimInactivePanes, .toggleGlassPanes, .togglePaneHeaderControls,
-             .settingsGeneral, .settingsInterface, .settingsThemes, .settingsTerminal,
-             .settingsShortcuts, .settingsNotifications, .settingsRemoteHosts,
-             .settingsDeveloper, .addRemoteHost, .keyboardShortcuts, .diagnostics:
+             .settingsServer, .settingsGeneral, .settingsInterface, .settingsThemes,
+             .settingsTerminal, .settingsShortcuts, .settingsNotifications,
+             .settingsRemoteHosts, .settingsDeveloper, .addRemoteHost,
+             .keyboardShortcuts, .diagnostics:
             nil
         case .settings: ShortcutBinding(.command, .comma)
         case .commandPalette: ShortcutBinding(.command, .k)

@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import TerminalView
 
@@ -50,21 +51,29 @@ public final class SettingsModel: ObservableObject {
 
     public private(set) var config: AppConfig
 
+    /// The global keys and the user's custom shortcuts. The standard actions
+    /// stay in `config.shortcuts`; this file holds only what `config.toml`
+    /// cannot express.
+    public let shortcutPreferences: ShortcutPreferencesStore?
+
     public var fileURL: URL { url }
 
     private let url: URL
     private let service: ConfigWriteService
     private var lastSaved: AppConfig
+    private var shortcutObserver: AnyCancellable?
 
     public init(
         url: URL,
         config: AppConfig,
-        service: ConfigWriteService = ConfigWriteService()
+        service: ConfigWriteService = ConfigWriteService(),
+        shortcutPreferences: ShortcutPreferencesStore? = nil
     ) {
         self.url = url
         self.config = config
         self.lastSaved = config
         self.service = service
+        self.shortcutPreferences = shortcutPreferences
         self.fontFamily = config.terminalFontFamily
         self.fontSize = config.terminalFontSize
         self.fontWeight = config.terminalFontWeight
@@ -81,6 +90,9 @@ public final class SettingsModel: ObservableObject {
         self.hideMouseWhileTyping = config.hideMouseWhileTyping
         self.developerMode = config.developerMode
         self.shortcutText = Self.texts(for: config.shortcuts)
+        shortcutObserver = shortcutPreferences?.objectWillChange.sink { [weak self] _ in
+            self?.objectWillChange.send()
+        }
     }
 
     /// Fold in a configuration that came from the file watcher. A field the
@@ -280,6 +292,73 @@ public final class SettingsModel: ObservableObject {
 
     public func restoreDefaultShortcut(_ action: ShortcutAction) {
         setShortcut(action, to: defaultShortcut(for: action))
+    }
+
+    /// The owner of a chord, for the inline warning. Standard actions and the
+    /// shortcuts file share one namespace, so a recording can never shadow a
+    /// command silently.
+    public func conflict(
+        for binding: ShortcutBinding,
+        excluding action: ShortcutAction? = nil,
+        ignoringCustom id: UUID? = nil
+    ) -> ShortcutConflict? {
+        if let other = lastSaved.shortcuts.action(for: binding), other != action {
+            return .action(other)
+        }
+        return shortcutPreferences?.owner(of: binding, ignoring: id)
+    }
+
+    /// Record a standard action and, in one save, unbind the action it takes
+    /// the chord from. Two separate saves would briefly show the conflict and
+    /// could reject the second edit.
+    public func replaceShortcut(
+        _ action: ShortcutAction,
+        with binding: ShortcutBinding?,
+        clearing other: ShortcutAction?
+    ) {
+        var overrides: [ShortcutOverride] = []
+        if let other {
+            overrides.append(ShortcutOverride(line: 1, action: other, binding: nil))
+        }
+        overrides.append(ShortcutOverride(line: 1, action: action, binding: binding))
+        let load = lastSaved.shortcuts.applying(overrides)
+        if let error = load.errors.first {
+            saveError = error.reason
+            shortcutText = Self.texts(for: lastSaved.shortcuts)
+            return
+        }
+        var edits: [ConfigEdit] = []
+        if let other {
+            edits.append(.shortcut(other, nil))
+        }
+        edits.append(.shortcut(action, binding))
+        var updated = lastSaved
+        updated.shortcuts = load.registry
+        shortcutText[action] = Self.text(for: binding)
+        if let other {
+            shortcutText[other] = "none"
+        }
+        save(edits, updated: updated)
+    }
+
+    /// Give a chord back wherever it lives. The caller records the new chord
+    /// after this clears the owner.
+    public func clear(_ conflict: ShortcutConflict) {
+        switch conflict {
+        case .action(let action):
+            setShortcut(action, to: nil)
+        case .global(let global):
+            shortcutPreferences?.setGlobal(global, to: nil)
+        case .custom(let id, _):
+            if let custom = shortcutPreferences?.preferences.custom.first(where: { $0.id == id }) {
+                shortcutPreferences?.remove(custom)
+            }
+        }
+    }
+
+    /// The reason a chord cannot be recorded at all, or nil when it can.
+    public func rejection(for binding: ShortcutBinding) -> String? {
+        ShortcutReserved.reason(for: binding)
     }
 
     public func resetShortcut(_ action: ShortcutAction) {

@@ -14,6 +14,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     private var hideDelegate: WindowHideDelegate?
     private var windowMenuController: WindowMenuController?
     private var shortcuts: ShortcutDispatcher?
+    private var shortcutPreferences: ShortcutPreferencesStore?
+    private var globalHotkeys: GlobalHotkeyController?
     /// The Settings scene's model, made once the config file has loaded.
     @Published public private(set) var settingsModel: SettingsModel?
     private var machines: MachineWorkspaceController?
@@ -196,6 +198,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
     public func applicationWillTerminate(_ notification: Notification) {
         restoration?.save()
+        globalHotkeys?.stop()
     }
 
     @objc private func quitAfterLaunchSmokeTest() {
@@ -726,6 +729,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             selectSession(number)
             return
         }
+        if let section = action.settingsSection {
+            showSettings(section: section)
+            return
+        }
         switch action {
         case .findNext:
             NSApp.sendAction(#selector(TerminalPaneView.findNext(_:)), to: nil, from: nil)
@@ -800,6 +807,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         case .scrollToBottom: .scrollToBottom
         case .scrollPageUp: .scrollPageUp
         case .scrollPageDown: .scrollPageDown
+        case .settingsServer: .settings
         case .settingsGeneral: .settingsGeneral
         case .settingsInterface: .settingsInterface
         case .settingsThemes: .settingsThemes
@@ -829,6 +837,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
         let dispatcher = ShortcutDispatcher(registry: store.config.shortcuts)
         dispatcher.handler = { [weak self] action in
             self?.run(action)
+        }
+        dispatcher.customHandler = { [weak self] id in
+            self?.runCustomShortcut(id)
         }
         // Shortcuts act on terminal windows. In Settings or a sheet the chord
         // falls through to the menu and text fields, so Command-W closes the
@@ -863,8 +874,142 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
             FileHandle.standardError.write(Data("daVinci: config \(error.description)\n".utf8))
         }
         configStore = store
-        settingsModel = SettingsModel(url: store.fileURL, config: store.config)
+        let preferences = ShortcutPreferencesStore()
+        shortcutPreferences = preferences
+        preferences.onChange = { [weak self] next in
+            self?.applyShortcutPreferences(next)
+        }
+        settingsModel = SettingsModel(
+            url: store.fileURL,
+            config: store.config,
+            shortcutPreferences: preferences
+        )
+        applyShortcutPreferences(preferences.preferences)
         store.start()
+    }
+
+    /// The global keys and the custom rows live beside `config.toml`. Every
+    /// change re-registers the hot keys and rebuilds the custom chord map, so
+    /// a removed shortcut stops working at once.
+    private func applyShortcutPreferences(_ preferences: ShortcutPreferences) {
+        shortcuts?.customBindings = Dictionary(
+            uniqueKeysWithValues: preferences.custom.map { ($0.binding, $0.id) }
+        )
+        if globalHotkeys == nil {
+            let controller = GlobalHotkeyController()
+            controller.onAction = { [weak self] action in
+                self?.runGlobalShortcut(action)
+            }
+            globalHotkeys = controller
+        }
+        globalHotkeys?.register(preferences.global)
+    }
+
+    /// A global chord. The system delivers it with daVinci in the background,
+    /// so the action first brings the app forward.
+    private func runGlobalShortcut(_ action: GlobalShortcutAction) {
+        NSApp.unhide(nil)
+        switch action {
+        case .toggleVisibility:
+            if NSApp.isActive, !NSApp.isHidden,
+               terminalWindows.contains(where: { $0.isVisible })
+            {
+                NSApp.hide(nil)
+            } else {
+                NSApp.activate()
+                if let window {
+                    window.makeKeyAndOrderFront(nil)
+                } else {
+                    openMainWindow()
+                }
+            }
+        case .newWindow:
+            NSApp.activate()
+            openMainWindow()
+        case .commandPalette:
+            NSApp.activate()
+            if let window {
+                window.makeKeyAndOrderFront(nil)
+            }
+            FinderPanelController.shared.showFinder(nil)
+        }
+    }
+
+    /// Perform one of the user's own shortcuts. Send Text uses the same paste
+    /// path as Edit > Paste, so the daemon still encodes it and the program
+    /// still decides what the text means.
+    private func runCustomShortcut(_ id: UUID) {
+        guard let custom = shortcutPreferences?.preferences.custom.first(where: { $0.id == id })
+        else { return }
+        switch custom.kind {
+        case .sendText:
+            activeTerminalSession?.selectedPaneView?
+                .insertPasteText(CustomShortcutText.expand(custom.text))
+        case .runCommand:
+            runCommand(CustomShortcutText.expand(custom.text), target: custom.target)
+        case .openURL:
+            guard let url = customURL(custom.text) else {
+                NSSound.beep()
+                return
+            }
+            NSWorkspace.shared.open(url)
+        case .openFile:
+            let path = (custom.text as NSString).expandingTildeInPath
+            guard FileManager.default.fileExists(atPath: path) else {
+                NSSound.beep()
+                return
+            }
+            NSWorkspace.shared.open(URL(fileURLWithPath: path))
+        }
+    }
+
+    /// Only web and mail links: a custom shortcut is untrusted file input and
+    /// must not launch an arbitrary scheme handler.
+    private func customURL(_ text: String) -> URL? {
+        guard let url = URL(string: text.trimmingCharacters(in: .whitespaces)),
+              let scheme = url.scheme?.lowercased(),
+              ["http", "https", "mailto"].contains(scheme)
+        else { return nil }
+        return url
+    }
+
+    /// Open a pane, then type the command into it through the shell. The new
+    /// pane arrives from the daemon a moment later; the command waits for the
+    /// focused pane to become the new one so it can never run in the old one.
+    private func runCommand(_ command: String, target: RunCommandTarget) {
+        guard let session = activeTerminalSession else {
+            NSSound.beep()
+            return
+        }
+        let previous = session.selectedPaneView
+        switch target {
+        case .newSession:
+            session.newTab()
+        case .splitRight:
+            session.splitFocusedPane(.right)
+        case .splitDown:
+            session.splitFocusedPane(.down)
+        }
+        deliver(CustomShortcutText.command(command), to: session, from: previous, attempt: 0)
+    }
+
+    private func deliver(
+        _ text: String,
+        to session: TerminalWindowSession,
+        from previous: TerminalPaneView?,
+        attempt: Int
+    ) {
+        if let view = session.selectedPaneView, view !== previous {
+            view.insertPasteText(text)
+            return
+        }
+        guard attempt < 40 else {
+            session.selectedPaneView?.insertPasteText(text)
+            return
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+            self?.deliver(text, to: session, from: previous, attempt: attempt + 1)
+        }
     }
 
     private func startLaunchAgent() {

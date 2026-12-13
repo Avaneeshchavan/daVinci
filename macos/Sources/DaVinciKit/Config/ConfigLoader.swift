@@ -167,6 +167,7 @@ public enum ConfigLoader {
     # shortcut.scroll-to-bottom = "cmd+down"
     # shortcut.scroll-page-up = "opt+page-up"
     # shortcut.scroll-page-down = "opt+page-down"
+    # shortcut.settings-server = "none"
     # shortcut.settings-general = "none"
     # shortcut.settings-interface = "none"
     # shortcut.settings-themes = "none"
