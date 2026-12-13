@@ -144,7 +144,7 @@ extension SettingsSection where Accessory == EmptyView {
 /// that would crowd the row.
 struct SettingsHelpButton: View {
     let text: String
-    var symbolSize = DesignTokens.Settings.helpSymbol
+    var symbolSize = DesignTokens.Settings.infoSymbol
 
     var body: some View {
         SettingsInfoButton(label: "More information", symbolSize: symbolSize) {
@@ -163,7 +163,7 @@ struct SettingsHelpButton: View {
 /// is the body size, and an inline use can pass the caption size instead.
 struct SettingsInfoButton<Content: View>: View {
     let label: String
-    var symbolSize = DesignTokens.Settings.helpSymbol
+    var symbolSize = DesignTokens.Settings.infoSymbol
     @ViewBuilder var content: Content
     @State private var showsPopover = false
 

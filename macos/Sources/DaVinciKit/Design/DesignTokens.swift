@@ -691,11 +691,13 @@ public enum DesignTokens {
         public static let filterFieldHeight: CGFloat = 29
         /// The distance from a section header's baseline to its card.
         public static let sectionHeaderGap: CGFloat = 18
+        /// The navigation row's icon column keeps its measured 20 pt frame.
+        public static let helpSymbol: CGFloat = 20
         /// The info button uses the body glyph size, and a size that matches an
         /// inline caption when it sits inside a subtitle. Its popover and the
         /// copy capsule follow the measured target.
-        public static let helpSymbol: CGFloat = 16
-        public static let helpSymbolInline: CGFloat = 12
+        public static let infoSymbol: CGFloat = 16
+        public static let infoSymbolInline: CGFloat = 12
         public static let helpPopoverWidth: CGFloat = 240
         public static let copyButtonWidth: CGFloat = 36
         public static let copyButtonHeight: CGFloat = 24

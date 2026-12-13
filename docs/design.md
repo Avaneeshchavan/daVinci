@@ -339,7 +339,8 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.formTopCorrection` | 9 | grouped form inset removed to reach `cardTop` |
 | `Settings.sectionHeaderGap` | 18 | section header to its card |
 | `Settings.toolbarControl` | 36 | one trailing toolbar button |
-| `Settings.helpSymbol` / `helpSymbolInline` | 16 / 12 | `info.circle`, body sized, and the caption size inside a subtitle |
+| `Settings.helpSymbol` | 20 | the navigation row's icon column |
+| `Settings.infoSymbol` / `infoSymbolInline` | 16 / 12 | `info.circle`, body sized, and the caption size inside a subtitle |
 | `Settings.helpPopoverWidth` | 240 | help popover text width |
 | `Settings.copyButtonWidth` × `copyButtonHeight` | 36 × 24 | the bordered copy capsule |
 | `Settings.pickerTileWidth` × `pickerTileHeight` | 109 × 82 | tile picker tile |
@@ -554,8 +555,8 @@ Increase Contrast uses the one separator hairline above, without an accent.
 
 The app icon and its badge are measured from the native status card at 2×
 (the icon is 64 px and the badge 36 px). The info button is the kit's
-`Settings.helpSymbol` (16) with `Settings.helpPopoverWidth`; inline after a
-subtitle it uses `Settings.helpSymbolInline` so it matches the caption instead
+`Settings.infoSymbol` (16) with `Settings.helpPopoverWidth`; inline after a
+subtitle it uses `Settings.infoSymbolInline` so it matches the caption instead
 of outweighing it. `SettingsGeneral.statusGlyph` is the 16 pt check in the
 compatibility row. A path row puts its title on one line and the path beneath
 it in the caption size, middle truncated, with the 36 × 24 copy capsule
@@ -1326,7 +1327,7 @@ or the empty pane paper while the first frame arrives.
 - Every pane builds from the kit in `SettingsKit.swift`: `SettingsSection`
   (13 pt semibold header, optional subtitle, trailing accessory, footer),
   `SettingsFooterNote(icon:)`, `SettingsRowLabel`, `SettingsHelpButton`
-  (20 pt `info.circle` opening a popover), `SettingsNavigationRow` (pushes a
+  (16 pt `info.circle`, 12 pt inline, opening a popover), `SettingsNavigationRow` (pushes a
   sub-page in the detail column; Back/Forward and the toolbar title include
   it), `SettingsTilePicker` (109 × 82 pt tiles, 12 pt radius, 3 pt ring, 3 pt
   gap and 3 pt ring gap, semibold selected caption, centred art),

@@ -291,7 +291,7 @@ private struct ServerStatusRow: View {
                         .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
                     SettingsHelpButton(
                         text: helpText,
-                        symbolSize: DesignTokens.Settings.helpSymbolInline
+                        symbolSize: DesignTokens.Settings.infoSymbolInline
                     )
                 }
             }
@@ -348,7 +348,7 @@ private struct ServerInstalledRow: View {
                 .foregroundStyle(Color(nsColor: DesignTokens.Text.secondary))
             SettingsHelpButton(
                 text: helpText,
-                symbolSize: DesignTokens.Settings.helpSymbolInline
+                symbolSize: DesignTokens.Settings.infoSymbolInline
             )
         }
         .settingsRowChrome(twoLine: true)
