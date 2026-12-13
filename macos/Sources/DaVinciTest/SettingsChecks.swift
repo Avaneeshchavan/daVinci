@@ -16,6 +16,7 @@ enum SettingsChecks {
         searchFilterChecks(check)
         sidebarNavigationChecks(check)
         selectionColorChecks(check)
+        sidebarTileChecks(check)
         sourceChecks(check)
         terminalCatalogChecks(check)
         terminalSettingsChecks(check)
@@ -80,12 +81,12 @@ enum SettingsChecks {
                 }
         )
         check(
-            "settings sidebar: the icon set is our own filled SF Symbols",
+            "settings sidebar: the icon set is our own SF Symbols",
             symbols == [
                 "server.rack", "gear", "network",
-                "rectangle.split.2x1.fill", "apple.terminal.fill",
+                "rectangle.split.2x1.fill", "apple.terminal",
                 "keyboard.fill", "bell.badge.fill",
-                "wrench.and.screwdriver.fill",
+                "hammer.fill",
             ]
         )
         check(
@@ -265,11 +266,225 @@ enum SettingsChecks {
         }
     }
 
+    /// Every sidebar glyph is an SF Symbol, centred by its ink at a whole
+    /// pixel in both icon styles and both appearances. The check renders the
+    /// real offscreen sidebar at 2× and measures each tile with the same rule
+    /// as the batch's inkbox tool: the colour style draws a white glyph, the
+    /// dark style a bright family glyph on a near-black tile.
+    private static func sidebarTileChecks(_ check: (String, Bool) -> Void) {
+        let panes = SettingsPane.allCases
+        check(
+            "settings sidebar: every pane symbol resolves",
+            panes.allSatisfy {
+                NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil
+            }
+        )
+        let restrictions = URL(
+            fileURLWithPath:
+                "/System/Library/CoreServices/CoreGlyphs.bundle/Contents/Resources/symbol_restrictions.strings"
+        )
+        if let data = try? Data(contentsOf: restrictions),
+           let plist = try? PropertyListSerialization.propertyList(
+               from: data,
+               options: [],
+               format: nil
+           ),
+           let list = plist as? [String: Any]
+        {
+            check(
+                "settings sidebar: no pane symbol is restricted",
+                panes.allSatisfy { list[$0.symbol] == nil }
+            )
+        }
+        check(
+            "settings sidebar: the Terminal, Developer, General and Notifications glyphs",
+            SettingsPane.terminal.symbol == "apple.terminal"
+                && SettingsPane.developer.symbol == "hammer.fill"
+                && SettingsPane.general.symbol == "gear"
+                && SettingsPane.notifications.symbol == "bell.badge.fill"
+        )
+        check(
+            "settings sidebar: the Developer family is blue",
+            SettingsPane.developer.tileStyle
+                == .system(DesignTokens.Color.settingsTileBlue)
+        )
+
+        withTemporaryConfig { config in
+            let daemon = DaemonStatusModel(
+                socketPath: config.deletingLastPathComponent()
+                    .appendingPathComponent("run/davincid.sock").path
+            )
+            let appearances: [(String, NSAppearance.Name)] = [
+                ("dark", .darkAqua),
+                ("light", .aqua),
+            ]
+            for (appearanceName, appearance) in appearances {
+                for style in [SettingsIconStyle.colour, .dark] {
+                    let label = "\(style.rawValue) \(appearanceName)"
+                    guard let rep = renderSidebar(
+                        selection: nil,
+                        daemon: daemon,
+                        appearanceName: appearance,
+                        iconStyle: style
+                    ) else {
+                        check("settings sidebar: the \(label) tiles render", false)
+                        continue
+                    }
+                    let tiles = measureSidebarTiles(rep, style: style)
+                    for tile in tiles {
+                        print(
+                            String(
+                                format: "tile %@ %@ ink %.0fx%.0f ratio %.2f dx %+.1f dy %+.1f",
+                                label,
+                                tile.pane.rawValue,
+                                tile.width,
+                                tile.height,
+                                tile.ratio,
+                                tile.dx,
+                                tile.dy
+                            )
+                        )
+                    }
+                    check(
+                        "settings sidebar: every tile is ink-centred (\(label))",
+                        tiles.count == SettingsPane.groups.flatMap { $0 }.count
+                            && tiles.allSatisfy {
+                                abs($0.dx) <= 1 && abs($0.dy) <= 1
+                            }
+                    )
+                    check(
+                        "settings sidebar: every tile keeps Apple's proportion (\(label))",
+                        tiles.count == SettingsPane.groups.flatMap { $0 }.count
+                            && tiles.allSatisfy {
+                                $0.ratio >= 0.55 && $0.ratio <= 0.78
+                            }
+                    )
+                }
+            }
+        }
+
+        let tokens = (try? String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("DaVinciKit/Design/DesignTokens.swift"),
+            encoding: .utf8
+        )) ?? ""
+        check(
+            "settings info: every info button uses the one standard size",
+            !tokens.contains("infoSymbolInline")
+                && !sourceFile("SettingsServerPane.swift").contains("symbolSize:")
+        )
+    }
+
+    private struct TileInk {
+        let pane: SettingsPane
+        let width: CGFloat
+        let height: CGFloat
+        let tile: CGFloat
+        let dx: CGFloat
+        let dy: CGFloat
+        var ratio: CGFloat {
+            max(width, height) / tile
+        }
+    }
+
+    /// Finds each group row's tile from the tokens the sidebar lays out with,
+    /// then measures the ink inside it exactly as the inkbox tool does.
+    private static func measureSidebarTiles(
+        _ rep: NSBitmapImageRep,
+        style: SettingsIconStyle
+    ) -> [TileInk] {
+        guard let png = rep.representation(using: .png, properties: [:]),
+              let image = NSBitmapImageRep(data: png)
+        else {
+            return []
+        }
+        let scale = CGFloat(image.pixelsWide) / DesignTokens.Size.settingsSidebar
+        let tile = DesignTokens.Size.settingsTile
+        let tileX = DesignTokens.Settings.rowTextLeading
+            - DesignTokens.Settings.rowTileGap - tile
+        var top = DesignTokens.Settings.searchToStatus
+            + DesignTokens.Settings.statusRowHeight
+        var tiles: [TileInk] = []
+        for (index, group) in SettingsPane.groups.enumerated() {
+            top += index == 0
+                ? DesignTokens.Settings.statusToGroup
+                : DesignTokens.Settings.groupGap
+            for pane in group {
+                let tileTop = top + (DesignTokens.Height.settingsRow - tile) / 2
+                if let ink = measureTile(
+                    image,
+                    x: Int((tileX * scale).rounded()),
+                    y: Int((tileTop * scale).rounded()),
+                    side: Int((tile * scale).rounded()),
+                    whiteGlyph: style == .colour
+                ) {
+                    tiles.append(
+                        TileInk(
+                            pane: pane,
+                            width: ink.width,
+                            height: ink.height,
+                            tile: CGFloat(Int((tile * scale).rounded())),
+                            dx: ink.dx,
+                            dy: ink.dy
+                        )
+                    )
+                }
+                top += DesignTokens.Height.settingsRow
+            }
+        }
+        return tiles
+    }
+
+    private static func measureTile(
+        _ rep: NSBitmapImageRep,
+        x tx: Int,
+        y ty: Int,
+        side: Int,
+        whiteGlyph: Bool
+    ) -> (width: CGFloat, height: CGFloat, dx: CGFloat, dy: CGFloat)? {
+        let inset = max(1, Int(Double(side) * 0.10))
+        var x0 = Int.max
+        var x1 = -1
+        var y0 = Int.max
+        var y1 = -1
+        for y in (ty + inset)..<(ty + side - inset) {
+            for x in (tx + inset)..<(tx + side - inset) {
+                guard let colour = rep.colorAt(x: x, y: y)?
+                    .usingColorSpace(.deviceRGB)
+                else { continue }
+                let red = colour.redComponent
+                let green = colour.greenComponent
+                let blue = colour.blueComponent
+                let brightest = max(red, green, blue)
+                let darkest = min(red, green, blue)
+                let ink = whiteGlyph
+                    ? darkest > 0.85
+                    : (brightest > 0.42 || (brightest - darkest) > 0.25)
+                guard ink else { continue }
+                x0 = min(x0, x)
+                x1 = max(x1, x)
+                y0 = min(y0, y)
+                y1 = max(y1, y)
+            }
+        }
+        guard x1 >= 0 else { return nil }
+        return (
+            width: CGFloat(x1 - x0 + 1),
+            height: CGFloat(y1 - y0 + 1),
+            dx: CGFloat(x0 + x1) / 2 - (CGFloat(tx) + CGFloat(side - 1) / 2),
+            dy: CGFloat(y0 + y1) / 2 - (CGFloat(ty) + CGFloat(side - 1) / 2)
+        )
+    }
+
     private static func renderSidebar(
         selection: SettingsPane?,
-        daemon: DaemonStatusModel
+        daemon: DaemonStatusModel,
+        appearanceName: NSAppearance.Name = .darkAqua,
+        iconStyle: SettingsIconStyle = .colour
     ) -> NSBitmapImageRep? {
-        let appearance = NSAppearance(named: .darkAqua)
+        let appearance = NSAppearance(named: appearanceName)
         let previous = NSApp.appearance
         NSApp.appearance = appearance
         defer { NSApp.appearance = previous }
@@ -280,6 +495,7 @@ enum SettingsChecks {
                 showsStatus: true,
                 daemon: daemon
             )
+            .environment(\.settingsIconStyle, iconStyle)
         )
         view.frame = NSRect(
             x: 0,

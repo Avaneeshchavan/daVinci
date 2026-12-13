@@ -131,7 +131,6 @@ public enum DesignTokens {
         public static var settingsTileGreen: NSColor { .systemGreen }
         public static var settingsTileOrange: NSColor { .systemOrange }
         public static var settingsTileRed: NSColor { .systemRed }
-        public static var settingsTileTeal: NSColor { .systemTeal }
         public static var settingsTileIndigo: NSColor { .systemIndigo }
         /// The near-black tile and its symbol, as the native Settings uses for
         /// appearance and terminal sections. The value is fixed in both
@@ -682,9 +681,9 @@ public enum DesignTokens {
         public static let selectionRadius: CGFloat = 8
         /// The gap between two sidebar groups.
         public static let groupGap: CGFloat = 13
-        /// The tile's corner radius and symbol size. The glyph is a 13 pt
-        /// regular outline at 20 pt, so it reads at about 65 % of the tile,
-        /// and `tileSymbolScale` puts every symbol at one optical size.
+        /// The tile's corner radius and symbol size. The glyph starts at 13 pt
+        /// and `tileSymbolScale` puts each symbol at a measured whole 0.5 pt
+        /// size, so its frame lands on whole pixels at 2×.
         public static let tileRadius: CGFloat = 5
         public static let tileSymbol: CGFloat = 13
         /// A tile's hairline inner stroke, so the tile separates from the
@@ -815,11 +814,10 @@ public enum DesignTokens {
         public static let sectionHeaderGap: CGFloat = 18
         /// The navigation row's icon column keeps its measured 20 pt frame.
         public static let helpSymbol: CGFloat = 20
-        /// The info button uses the body glyph size, and a size that matches an
-        /// inline caption when it sits inside a subtitle. Its popover and the
+        /// The info button uses the body glyph size. Every Settings info
+        /// button is the same control, size and tone. Its popover and the
         /// copy capsule follow the measured target.
         public static let infoSymbol: CGFloat = 16
-        public static let infoSymbolInline: CGFloat = 12
         public static let helpPopoverWidth: CGFloat = 240
         public static let copyButtonWidth: CGFloat = 36
         public static let copyButtonHeight: CGFloat = 24

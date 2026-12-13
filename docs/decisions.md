@@ -891,6 +891,46 @@ at both edges.
 
 Revisit if the system search field's bezel tone moves away from the measured
 sidebar fill, or if AppKit gains a public way to tint a control's focus ring.
+
+## D66 — Sidebar glyphs are ink-centred at whole pixels, Terminal and Developer take Apple's icons, and every info button is one control
+
+**Accepted.** The owner's review of the live build asked for every sidebar
+glyph to sit centred and read like a native icon, for Terminal to read as a
+light prompt on a dark screen, for Developer to show the hammer Apple's
+developer tools present, and for every Settings ⓘ to match the larger Remote
+Hosts one.
+
+- **Ink centring.** Measured with the inkbox rule on 2× renders at a 40 px
+  tile, before → after (dx/dy from the tile centre; after in colour / dark
+  icon style): General 25×25 −0.5/+0.5 → 25×24 −0.5/0 and 26×26 0/0; Remote
+  Hosts 26×26 0/0 → 26×26 0/0; Interface 29×22 +0.5/+1.0 → 27×21 −0.5/+0.5
+  and 28×22 0/0; Terminal 29×22 +0.5/+1.0 → 27×21 −0.5/+0.5 and 28×22 0/0;
+  Shortcuts 27×17 −0.5/+0.5 → 28×18 0/0; Notifications 23×26 +0.5/+1.0 →
+  23×26 −0.5/0; Developer 27×27 −0.5/+0.5 → 26×25 0/−0.5 and 28×26 0/0.
+  Apple's own tiles measure 0.0/0.0. The ink's longer side is now 0.60–0.70
+  of the tile, matching Apple's 0.57–0.75.
+- **Whole pixels.** Each symbol asks for a point size that is a whole 0.5 pt
+  step, and a measured 0.5 pt optical offset (`tileSymbolOffset`) corrects the
+  layout box's own lean. At 2× the glyph origin and size then land on whole
+  pixels, so the keyboard's key holes stay crisp; at 28 × 18 px the keyboard
+  keys render evenly. Never scan pixels at run time to centre a tile.
+- **Terminal.** `apple.terminal` (outline) replaces `apple.terminal.fill`.
+  The fill drew a white slab with a dark prompt, which the owner rejected.
+  The outline draws a light frame and `>_` prompt on the graphite tile, so it
+  reads as a dark screen with a light prompt in both icon styles.
+- **Developer.** `hammer.fill` replaces `wrench.and.screwdriver.fill`, in the
+  blue family: Apple's developer tools present the hammer in blue.
+  `Color.settingsTileTeal` is removed.
+- **One info button.** `SettingsHelpButton` and `SettingsInfoButton` no
+  longer take a size; every Settings ⓘ is `info.circle` at
+  `Settings.infoSymbol` (16), `.secondary`, `.borderless`. The Server status
+  row's ⓘ moves to the trailing edge, vertically centred, before the Start
+  Server button or progress indicator; the Installed row's follows the
+  version at the same trailing edge. `Settings.infoSymbolInline` is removed.
+  Every ⓘ now has one ink size and one tone, with the row's 12 pt spacing.
+
+Supersedes the icon-set, Terminal and inline-info-button parts of D61.
+
 ## D61 — Sidebar icons follow the system icon style, the status fill fits its icon, and both search fields share one height
 
 The owner said the sidebar tiles looked like another app's set and asked for

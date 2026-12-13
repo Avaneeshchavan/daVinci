@@ -28,19 +28,21 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// The sidebar row's filled SF Symbol. Every pane gets its own glyph, so a
-    /// glance reads the section before the title does. The symbols are Apple's
-    /// own SF Symbols; no pane shares one.
+    /// The sidebar row's SF Symbol. Every pane gets its own glyph, so a glance
+    /// reads the section before the title does. The symbols are Apple's own SF
+    /// Symbols; no pane shares one. Terminal uses the outline so its frame and
+    /// prompt read as a light prompt on a dark screen, and Developer uses the
+    /// hammer Apple's developer tools present.
     var symbol: String {
         switch self {
         case .server: "server.rack"
         case .general: "gear"
         case .interface: "rectangle.split.2x1.fill"
-        case .terminal: "apple.terminal.fill"
+        case .terminal: "apple.terminal"
         case .shortcuts: "keyboard.fill"
         case .notifications: "bell.badge.fill"
         case .machines: "network"
-        case .developer: "wrench.and.screwdriver.fill"
+        case .developer: "hammer.fill"
         }
     }
 
@@ -59,7 +61,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .interface: .system(DesignTokens.Color.settingsTileIndigo)
         case .terminal: .graphite
         case .notifications: .system(DesignTokens.Color.settingsTileRed)
-        case .developer: .system(DesignTokens.Color.settingsTileTeal)
+        case .developer: .system(DesignTokens.Color.settingsTileBlue)
         }
     }
 
@@ -72,17 +74,36 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// A per-symbol optical scale on the shared tile symbol size, so a wide
-    /// window glyph and a compact gear keep the same ink box in every tile.
+    /// A per-symbol optical scale on the shared tile symbol size. The result is
+    /// always a whole 0.5 pt step, so the glyph's frame lands on whole pixels
+    /// at 2× and the keyboard's key holes stay crisp.
     var tileSymbolScale: CGFloat {
         switch self {
-        case .server, .general: 0.88
-        case .machines: 1.0
-        case .interface: 0.95
-        case .terminal: 0.95
-        case .shortcuts: 0.85
-        case .notifications: 0.95
-        case .developer: 0.88
+        case .server, .general: 11.5 / DesignTokens.Settings.tileSymbol
+        case .machines: 13 / DesignTokens.Settings.tileSymbol
+        case .interface: 12 / DesignTokens.Settings.tileSymbol
+        case .terminal: 12 / DesignTokens.Settings.tileSymbol
+        case .shortcuts: 11.5 / DesignTokens.Settings.tileSymbol
+        case .notifications: 12.5 / DesignTokens.Settings.tileSymbol
+        case .developer: 11.5 / DesignTokens.Settings.tileSymbol
+        }
+    }
+
+    /// A per-symbol optical offset in points, in 0.5 pt steps, measured from
+    /// the 2× render so each glyph's ink centre lands on the tile centre.
+    /// Positive x moves the ink right and positive y down.
+    var tileSymbolOffset: CGSize {
+        switch self {
+        case .server: .zero
+        case .general: .zero
+        case .machines: .zero
+        case .interface: .zero
+        case .terminal: .zero
+        case .shortcuts: .zero
+        // The 2× render put the bell 1 px right and 2 px low, and the
+        // hammer's colour-style ink 1 px low; both correct by 0.5 pt.
+        case .notifications: CGSize(width: -0.5, height: -0.5)
+        case .developer: CGSize(width: 0, height: -0.5)
         }
     }
 

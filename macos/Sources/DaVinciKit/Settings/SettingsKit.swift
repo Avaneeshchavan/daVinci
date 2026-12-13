@@ -169,10 +169,9 @@ struct SettingsFieldSection<Field: View, Footer: View>: View {
 /// that would crowd the row.
 struct SettingsHelpButton: View {
     let text: String
-    var symbolSize = DesignTokens.Settings.infoSymbol
 
     var body: some View {
-        SettingsInfoButton(label: "More information", symbolSize: symbolSize) {
+        SettingsInfoButton(label: "More information") {
             Text(text)
                 .font(.body)
                 .foregroundStyle(.primary)
@@ -184,11 +183,10 @@ struct SettingsHelpButton: View {
 
 /// The kit's `info.circle` button and popover. A help sentence passes `Text`;
 /// a row that shows live facts passes its own content, so every pane uses the
-/// same glyph, hit area and popover instead of copying the button. The glyph
-/// is the body size, and an inline use can pass the caption size instead.
+/// same glyph, hit area and popover instead of copying the button. Every
+/// Settings info button is this one control at the same size and tone.
 struct SettingsInfoButton<Content: View>: View {
     let label: String
-    var symbolSize = DesignTokens.Settings.infoSymbol
     @ViewBuilder var content: Content
     @State private var showsPopover = false
 
@@ -197,7 +195,7 @@ struct SettingsInfoButton<Content: View>: View {
             showsPopover.toggle()
         } label: {
             Image(systemName: "info.circle")
-                .font(.system(size: symbolSize))
+                .font(.system(size: DesignTokens.Settings.infoSymbol))
                 .foregroundStyle(.secondary)
         }
         .buttonStyle(.borderless)

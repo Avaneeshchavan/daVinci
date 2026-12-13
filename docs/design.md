@@ -195,9 +195,8 @@ near-black squircle with the family's glyph, as macOS's own settings icons do.
 | `Color.settingsTileOrange` | `NSColor.systemOrange` | a Settings activity state |
 | `Color.settingsTileGrey` | `systemGray` blended 11 % toward black | the neutral General and Shortcuts family, deep enough for the measured tile ramp |
 | `Color.settingsTileDark` | `NSColor(white: 0.13)` | the graphite Terminal family |
-| `Color.settingsTileBlue` | `NSColor.systemBlue` | the Remote Hosts family |
+| `Color.settingsTileBlue` | `NSColor.systemBlue` | the Remote Hosts and Developer family |
 | `Color.settingsTileRed` | `NSColor.systemRed` | the Notifications family |
-| `Color.settingsTileTeal` | `NSColor.systemTeal` | the Developer family |
 | `Color.settingsTileIndigo` | `NSColor.systemIndigo` | the Interface family |
 | `Color.settingsTileSymbol` | `NSColor.white` | the glyph on a colour tile |
 | `Color.settingsStatusConnected` | `NSColor.systemGreen` | a Remote Hosts connected dot |
@@ -329,7 +328,7 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.groupGap` | 13 | gap between two sidebar groups |
 | `Settings.rowTextLeading` | 43.5 | row title leading edge from the sidebar edge |
 | `Settings.rowTileGap` | 7.5 | tile to title |
-| `Settings.tileRadius` × `tileSymbol` | 5 × 13 | tile shape and the filled glyph size, scaled per symbol by `tileSymbolScale` so every glyph's ink box is 12–13 pt in the 20 pt tile |
+| `Settings.tileRadius` × `tileSymbol` | 5 × 13 | tile shape and the base glyph size; `tileSymbolScale` gives each symbol a whole 0.5 pt size and `tileSymbolOffset` its measured 0.5 pt optical nudge |
 | `Settings.tileStroke` × `tileStrokeAlpha` | 0.5 × 0.18 | the colour tile's white inner hairline |
 | `Settings.tileColourLift` / `tileColourShade` | 0.18 / 0.14 | the colour tile's ramp: the top lifts 18 % toward white and the bottom sinks 14 % toward black, so every family keeps a 25–45 level green step |
 | `Settings.tileDarkTop` / `tileDarkBottom` | `NSColor(white: 0.126)` / `NSColor(white: 0.086)` | the dark icon style's fixed near-black ramp, measured from the system's own dark icons at 2× (#202022 → #151617) |
@@ -350,7 +349,7 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.sectionHeaderGap` | 18 | section header to its card |
 | `Settings.toolbarControl` | 36 | one trailing toolbar button |
 | `Settings.helpSymbol` | 20 | the navigation row's icon column |
-| `Settings.infoSymbol` / `infoSymbolInline` | 16 / 12 | `info.circle`, body sized, and the caption size inside a subtitle |
+| `Settings.infoSymbol` | 16 | the one `info.circle` size every Settings info button uses |
 | `Settings.helpPopoverWidth` | 240 | help popover text width |
 | `Settings.copyButtonWidth` × `copyButtonHeight` | 36 × 24 | the bordered copy capsule |
 | `Settings.pickerTileWidth` × `pickerTileHeight` | 100 × 70 | tile picker tile |
@@ -406,13 +405,14 @@ its rounded bezel at the large control size, so its magnifier measures about
 glyph is drawn behind it. Every tile is a 20 pt continuous squircle with a
 visible fill and a real vertical gradient: a white top highlight fades into a
 black bottom shade over the system tint, with a faint hairline edge. The
-glyphs are the outline or regular variants at 13 pt, about 65 % of the tile,
-so they read as objects rather than filled badges. The Interface tile composes
-three traffic-light dots over two rounded panels, and the Terminal tile
-composes a green chevron and underscore bar, both from shapes and system
-symbols. The graphite Shortcuts tile, the green-black Terminal tile, and the
-steel Developer and orange-red Notifications tiles complete the set; the last
-two blend system colours for the current appearance.
+glyphs are one monochrome SF Symbol per pane, sized per symbol to a whole
+0.5 pt step and nudged by a measured 0.5 pt optical offset, so each glyph's
+ink is centred on the tile and lands on whole pixels at 2×. The Interface tile
+carries the window split, the Terminal tile the `apple.terminal` outline with
+its light prompt on the dark screen, and the Developer tile the hammer in
+blue. The grey General and Shortcuts tiles, the blue Remote Hosts tile, the
+indigo Interface tile, the graphite Terminal tile, the red Notifications tile
+and the blue Developer tile complete the set.
 
 Every bordered button and every hover affordance in Settings is a capsule or
 a circle, set once by the root's capsule border shape. A navigation row is
@@ -625,10 +625,14 @@ Increase Contrast uses the one separator hairline above, without an accent.
 | `SettingsGeneral.statusGlyph` | 16 | the compatibility row's check or warning |
 
 The app icon and its badge are measured from the native status card at 2×
-(the icon is 64 px and the badge 36 px). The info button is the kit's
-`Settings.infoSymbol` (16) with `Settings.helpPopoverWidth`; inline after a
-subtitle it uses `Settings.infoSymbolInline` so it matches the caption instead
-of outweighing it. `SettingsGeneral.statusGlyph` is the 16 pt check in the
+(the icon is 64 px and the badge 36 px). Every info button is the kit's one
+`SettingsInfoButton`: `info.circle` at `Settings.infoSymbol` (16) in
+`.secondary` with a `.borderless` hit area, whether it opens help or live
+facts. It sits at the row's trailing edge, vertically centred, with the row's
+standard `Settings.helpPopoverWidth`. The Server status row puts it before the
+Start Server button or progress indicator; the Installed row's follows the
+version; a Remote Hosts row's follows Connect. A footnote glyph is not a
+button. `SettingsGeneral.statusGlyph` is the 16 pt check in the
 compatibility row. A path row puts its title on one line and the path beneath
 it in the caption size, middle truncated, with the 36 × 24 copy capsule
 centred on the row. A capsule action in a row is a regular bordered button, so
@@ -1409,10 +1413,10 @@ or the empty pane paper while the first frame arrives.
   pane, so Server is not repeated in the groups below.
 - Rows carry a `Size.settingsTile` (20) tile that follows the system's Icon &
   widget style. In the colour style the tile ramps one system category colour
-  (`tileColourLift` / `tileColourShade`) and draws the filled SF Symbol in
-  white at `Settings.tileSymbol` (13). In the dark style the tile is the fixed
-  near-black `tileDarkTop` → `tileDarkBottom` squircle with a
-  `tileDarkRimTop` / `tileDarkRimBottom` rim and the family colour's
+  (`tileColourLift` / `tileColourShade`) and draws the SF Symbol in white at
+  `Settings.tileSymbol` (13) scaled to a whole 0.5 pt size. In the dark style
+  the tile is the fixed near-black `tileDarkTop` → `tileDarkBottom` squircle
+  with a `tileDarkRimTop` / `tileDarkRimBottom` rim and the family colour's
   dark-appearance glyph. The seven families and their symbols:
 
   | Pane | Symbol | Family |
@@ -1420,13 +1424,17 @@ or the empty pane paper while the first frame arrives.
   | General | `gear` | grey |
   | Remote Hosts | `network` | blue |
   | Interface | `rectangle.split.2x1.fill` | indigo |
-  | Terminal | `apple.terminal.fill` | graphite |
+  | Terminal | `apple.terminal` | graphite |
   | Shortcuts | `keyboard.fill` | grey |
   | Notifications | `bell.badge.fill` | red |
-  | Developer | `wrench.and.screwdriver.fill` | teal |
+  | Developer | `hammer.fill` | blue |
 
-  Every glyph is monochrome, has a 12–13 pt ink box and never touches the
-  tile edge. A tile starts at 16 pt and the title at 43.5 pt
+  Every glyph is monochrome, centred by its ink on the tile centre in both
+  styles and appearances, and never touches the tile edge: its longer side is
+  0.62–0.72 of the tile, the keyboard's width 0.66–0.72, and the Terminal
+  frame's width 0.66–0.72. A per-symbol whole 0.5 pt point size and
+  `tileSymbolOffset` keep the edges on whole pixels at 2×. A tile starts at
+  16 pt and the title at 43.5 pt
   (`Settings.rowTextLeading`), in `Font.body`, semibold when selected, on a
   `Height.settingsRow` (32) row. Groups are {General, Remote Hosts},
   {Interface}, {Terminal, Shortcuts, Notifications} and {Developer},

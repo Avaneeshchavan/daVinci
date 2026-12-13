@@ -550,6 +550,10 @@ struct SettingsSymbolTile: View {
                 )
             )
             .foregroundStyle(Color(nsColor: glyphColour))
+            .offset(
+                x: pane.tileSymbolOffset.width,
+                y: pane.tileSymbolOffset.height
+            )
     }
 
     private var glyphColour: NSColor {
