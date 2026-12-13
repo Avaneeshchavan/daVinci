@@ -110,7 +110,7 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
             .dimInactivePanes, .paneDimAmount, .paneHeaderControls,
             .restoreWindowFrames,
         ]
-        case .themes: []
+        case .themes: [.themeLight, .themeDark, .themeImport]
         case .terminal: [
             .fontFamily, .fontStyle, .fontSize, .fontLineHeight,
             .copyOnSelect, .saveHistory, .cursorColor, .cursorStyle,
@@ -181,6 +181,9 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 enum SettingsControl: String, CaseIterable, Sendable {
     case appearance
     case tintWithTheme
+    case themeLight
+    case themeDark
+    case themeImport
     case restoreWindowFrames
     case dimInactivePanes
     case paneDimAmount
@@ -213,6 +216,9 @@ enum SettingsControl: String, CaseIterable, Sendable {
         switch self {
         case .appearance: ["appearance", "light", "dark", "system", "auto", "mode"]
         case .tintWithTheme: ["tint", "theme", "background", "neutral", "chrome"]
+        case .themeLight: ["theme", "light", "palette", "colours", "colors", "daylight"]
+        case .themeDark: ["theme", "dark", "palette", "colours", "colors", "midnight"]
+        case .themeImport: ["theme", "import", "file", "palette", "custom"]
         case .restoreWindowFrames: ["remember", "restore", "position", "size"]
         case .dimInactivePanes: ["dim", "inactive", "focus", "unfocused", "panes"]
         case .paneDimAmount: ["dim", "amount", "strength", "inactive", "focus", "panes"]

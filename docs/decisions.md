@@ -627,6 +627,34 @@ the system `Form`/`Section` cards and supply live state behind every string.
 Every value is live: the update controller, the login item service, the daemon
 status file or the settings model. No page adds a config key, so existing
 files keep loading unchanged.
+## D52 — Themes are galleries per appearance, with custom and imported files
+
+**Accepted.** The owner asked for a real theme chooser: a light gallery and a
+dark gallery, custom themes, and an import card, laid out like the system's
+Settings. Appearance is one control and belongs beside the other window
+settings in Interface; the Themes pane answers only which palette paints each
+appearance.
+
+- `theme.light` and `theme.dark` name the theme each appearance uses. Absent
+  keys keep Daylight and Midnight, so an existing file changes nothing. A
+  rename repaints open panes, updates the `theme.set` declaration the daemon
+  answers colour queries from, and survives a relaunch.
+- Eight light and eight dark original palettes ship as data. Every foreground
+  and normal ANSI entry clears `Tone.minimumTextContrast` against its
+  background in the app-shell checks.
+- A custom theme is one file in `themes/` beside `config.toml`. The native
+  sheet edits the background, foreground, cursor, selection, and the sixteen
+  ANSI entries; the gallery card is the live preview. Edit, Duplicate, Reveal
+  in Finder and Delete live in the card's context menu, and Delete confirms
+  with an `NSAlert`.
+- Import accepts our TOML format, a property-list theme file and a plain
+  `key = value` palette. The file is untrusted: it is size-limited, every
+  colour is validated, and the background's luminance files it under Light or
+  Dark. A malformed file gets one alert and no partial theme.
+- The gallery uses `SettingsThemes` tokens measured from the owner's target
+  frame. The extended-palette switch in that frame is not built: daVinci's
+  256-colour cube still uses the engine's conventional values, so the switch
+  would be a fake setting.
 
 ## D54 — Shortcuts page: catalogue, global keys and custom shortcuts
 

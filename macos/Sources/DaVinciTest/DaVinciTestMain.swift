@@ -88,6 +88,7 @@ struct DaVinciTestMain {
         PaneProgramChecks.run(check)
         PaneHeaderChecks.run(check)
         ThemeChecks.run(check)
+        ThemeGalleryChecks.run(check)
         ThemeSyncChecks.run(check)
         InteractionChecks.run(check)
         await NotificationChecks.run(check)

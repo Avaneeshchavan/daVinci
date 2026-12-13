@@ -831,6 +831,40 @@ public enum DesignTokens {
                 )
             }
         }
+
+    // MARK: Settings Themes
+
+    /// The Themes gallery. The measured values are from the 2x target frame:
+    /// a 111 x 66 pt card on a 120 pt pitch, a 12 pt continuous radius, and a
+    /// 3 pt selection ring set 3 pt outside the card. The palette dots are
+    /// 13 pt and overlap by a quarter so eight fit one card.
+    public enum SettingsThemes {
+        public static let cardWidth: CGFloat = 111
+        public static let cardHeight: CGFloat = 66
+        public static let cardRadius: CGFloat = 12
+        public static let cardSpacing: CGFloat = 9
+        public static let cardHairline: CGFloat = 1
+        public static let ringWidth: CGFloat = 3
+        public static let ringGap: CGFloat = 3
+        public static let cardToCaption: CGFloat = 6
+        public static let labelToRow: CGFloat = 10
+        public static let rowToRow: CGFloat = 12
+        public static let previewInset: CGFloat = 10
+        public static let previewFaceSize: CGFloat = 18
+        public static let chipSize: CGFloat = 10
+        public static let chipPaddingX: CGFloat = 3
+        public static let chipPaddingY: CGFloat = 1
+        public static let chipRadius: CGFloat = 3
+        public static let cursorWidth: CGFloat = 3
+        public static let cursorHeight: CGFloat = 18
+        public static let dot: CGFloat = 13
+        public static let dotOverlap: CGFloat = 0.25
+        public static let captionSize: CGFloat = 12
+        public static let hoverScale: CGFloat = 1.02
+        public static let editorWidth: CGFloat = 460
+        public static let editorSwatch: CGFloat = 26
+        public static let editorSwatchSpacing: CGFloat = 6
+        public static let editorPreviewWidth: CGFloat = 240
     }
 
     // MARK: Settings — Terminal

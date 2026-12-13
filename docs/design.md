@@ -446,6 +446,42 @@ default window size.
 | `SettingsTerminal.cursorUnderlineHeight` | 2 | the underline cursor in the preview |
 | `SettingsTerminal.cursorPreviewPadding` | 12 | the cursor preview's inner inset |
 
+### Settings Themes
+
+The gallery measurements are from the 2× target frame. Points are pixels ÷ 2.
+
+| Token | Value | Use |
+|---|---|---|
+| `SettingsThemes.cardWidth` | 111 | one theme card's width |
+| `SettingsThemes.cardHeight` | 66 | one theme card's height |
+| `SettingsThemes.cardRadius` | 12 | the card's continuous corner radius |
+| `SettingsThemes.cardSpacing` | 9 | between two cards on a 120 pt pitch |
+| `SettingsThemes.cardHairline` | 1 | the hairline around a card |
+| `SettingsThemes.ringWidth` | 3 | the selected card's ring |
+| `SettingsThemes.ringGap` | 3 | between the card edge and the ring |
+| `SettingsThemes.cardToCaption` | 6 | card bottom to the name caption |
+| `SettingsThemes.labelToRow` | 10 | "Built-in"/"Custom" label to its row |
+| `SettingsThemes.rowToRow` | 12 | between the built-in and custom rows |
+| `SettingsThemes.previewInset` | 10 | the card's inner inset |
+| `SettingsThemes.previewFaceSize` | 18 | "Aa" in the card |
+| `SettingsThemes.chipSize` | 10 | the `~/` chip's text |
+| `SettingsThemes.chipPaddingX` | 3 | the chip's horizontal padding |
+| `SettingsThemes.chipPaddingY` | 1 | the chip's vertical padding |
+| `SettingsThemes.chipRadius` | 3 | the chip's corner radius |
+| `SettingsThemes.cursorWidth` | 3 | the cursor bar's width |
+| `SettingsThemes.cursorHeight` | 18 | the cursor bar's height |
+| `SettingsThemes.dot` | 13 | one palette dot |
+| `SettingsThemes.dotOverlap` | 0.25 | the share of a dot the next one covers |
+| `SettingsThemes.captionSize` | 12 | the theme name caption |
+| `SettingsThemes.hoverScale` | 1.02 | the hover lift, dropped by Reduce Motion |
+| `SettingsThemes.editorWidth` | 460 | the create/edit sheet's width |
+| `SettingsThemes.editorSwatch` | 26 | one ANSI picker in the sheet |
+| `SettingsThemes.editorSwatchSpacing` | 6 | between two ANSI pickers |
+
+The card fill is the theme background, the glyphs are its foreground, the
+chip is a 20% fill of its blue ANSI entry and the dots are ANSI 0–7. The ring
+and the hairline use `separatorColor`. No colour is a fixed value.
+
 ### Pane header
 
 | Token | Value | Use |
@@ -1326,6 +1362,25 @@ or the empty pane paper while the first frame arrives.
     colour. Cursor shows a live prompt preview, Cursor style, Blink speed and
     Force style. Behaviour keeps Hide pointer while typing, Copy on selection
     and Save terminal history.
+
+  - Themes: a Light Mode gallery and a Dark Mode gallery, each choosing the
+    palette that appearance paints. The section for the current appearance
+    adds a secondary " — Active" suffix. Each card holds a "Built-in" row of
+    111 × 66 pt theme cards and, after it, a "Custom" row when the user has
+    custom themes. The card shows "Aa" in the theme foreground, a small chip
+    in its blue ANSI entry, a cursor bar and eight overlapping palette dots;
+    the name sits below the card. The selected card has a 3 pt ring set 3 pt
+    outside the card and a bold caption. "+ New" in the section header opens
+    the native create sheet, and a custom card's context menu carries Edit…,
+    Duplicate, Reveal in Finder and Delete… with an `NSAlert` confirmation.
+    The Import Theme card accepts a theme file opened from the system panel.
+    The rows scroll horizontally with no visible scroller and are clipped by
+    the card. Appearance belongs to Interface and is not duplicated here.
+  - Terminal: the font picker (SF Mono first, then installed fixed-pitch
+    families, each drawn in its own face), font size, font weight, cursor
+    colour, Blink cursor, Hide pointer while typing, Copy on selection, Save
+    terminal history. The preview uses the effective palette, face, size,
+    weight and cursor colour.
   - Shortcuts: a full-width "Filter Shortcuts…" field, a footnote, then one
     card per section in this order: Global, Window, App, Sessions, Panes,
     Terminal, Find, Settings, Custom. Global lists Show or Hide daVinci, New

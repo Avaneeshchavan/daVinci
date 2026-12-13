@@ -56,6 +56,8 @@ enum SettingsChecks {
             "settings sidebar: appearance is only in Interface",
             appearanceSections == ["interface"]
                 && !SettingsView.controls(in: "themes").contains("appearance")
+                && SettingsView.controls(in: "themes").contains("themeLight")
+                && SettingsView.controls(in: "themes").contains("themeDark")
         )
         let controlCounts = Dictionary(grouping: sections.flatMap {
             SettingsView.controls(in: $0).map { $0 }
@@ -97,6 +99,7 @@ enum SettingsChecks {
             SettingsView.matches("material", section: "interface")
                 && SettingsView.matches("font", section: "terminal")
                 && SettingsView.matches("appearance", section: "interface")
+                && SettingsView.matches("theme", section: "themes")
                 && SettingsView.matches("socket", section: "server")
                 && SettingsView.matches("ssh", section: "machines")
         )
