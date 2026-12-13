@@ -88,6 +88,8 @@ public struct AppConfig: Equatable, Sendable {
     public var sshAgent: SSHAgentChoice
     public var sshAgentSocket: String
     public var developerMode: Bool
+    /// Toast position, the activity channel switches and their sound volume.
+    public var notifications: NotificationPreferences
     public var shortcuts: ShortcutRegistry
 
     /// The old boolean spelling of `terminal.cursor.blink`: true is Normal
@@ -126,6 +128,7 @@ public struct AppConfig: Equatable, Sendable {
         sshAgent: .system,
         sshAgentSocket: "",
         developerMode: false,
+        notifications: .default,
         shortcuts: .defaults
     )
 
@@ -153,6 +156,7 @@ public struct AppConfig: Equatable, Sendable {
         sshAgent: SSHAgentChoice = .system,
         sshAgentSocket: String = "",
         developerMode: Bool = false,
+        notifications: NotificationPreferences = .default,
         shortcuts: ShortcutRegistry = .defaults
     ) {
         self.appearance = appearance
@@ -178,6 +182,7 @@ public struct AppConfig: Equatable, Sendable {
         self.sshAgent = sshAgent
         self.sshAgentSocket = sshAgentSocket
         self.developerMode = developerMode
+        self.notifications = notifications
         self.shortcuts = shortcuts
     }
 }

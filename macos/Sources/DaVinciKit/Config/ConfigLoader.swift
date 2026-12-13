@@ -121,6 +121,34 @@ public enum ConfigLoader {
     # Show diagnostics in Settings > Developer (default false).
     developer.mode = false
 
+    # Where an in-app toast sits: "top-left", "top-centre", "top-right",
+    # "bottom-left", "bottom-centre" or "bottom-right" (default). Every toast
+    # follows it, and the stack grows away from that edge.
+    # notifications.position = "bottom-right"
+
+    # Master switches for program activity. A state fires only when its own
+    # channel is on as well. Sound volume is 0 through 100 (default 70).
+    # notifications.system = true
+    # notifications.badge = true
+    # notifications.sound = true
+    # notifications.volume = 70
+
+    # Activity channels per state: "working" while a program reports OSC 9;4
+    # progress, "failed" while it reports an error, "done" when a report that
+    # lasted ten seconds clears. Each state has its own switches and sound.
+    # notifications.working.system = false
+    # notifications.working.badge = false
+    # notifications.working.sound = false
+    # notifications.working.soundName = "Glass"
+    # notifications.failed.system = true
+    # notifications.failed.badge = true
+    # notifications.failed.sound = true
+    # notifications.failed.soundName = "Glass"
+    # notifications.done.system = true
+    # notifications.done.badge = true
+    # notifications.done.sound = false
+    # notifications.done.soundName = "Glass"
+
     # Shortcuts are named actions, not key positions from one keyboard layout.
     # Write modifiers and the key that a US keyboard prints there; the binding
     # follows the physical key on every layout. Each action can be rebound once.
@@ -449,7 +477,51 @@ public enum ConfigLoader {
             case "developer.mode":
                 config.developerMode = try boolean(value, key: key, line: lineNumber)
 
+            case "notifications.position":
+                let name = try string(value, key: key, line: lineNumber)
+                guard let position = ToastPosition(rawValue: name) else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "notifications.position must name a screen corner such as \"bottom-right\""
+                    )
+                }
+                config.notifications.position = position
+
+            case "notifications.system":
+                config.notifications.systemNotifications = try boolean(value, key: key, line: lineNumber)
+
+            case "notifications.badge":
+                config.notifications.dockBadge = try boolean(value, key: key, line: lineNumber)
+
+            case "notifications.sound":
+                config.notifications.sounds = try boolean(value, key: key, line: lineNumber)
+
+            case "notifications.volume":
+                guard let volume = Double(value), volume.isFinite,
+                      volume.rounded() == volume, (0...100).contains(volume)
+                else {
+                    throw ConfigError(
+                        line: lineNumber,
+                        reason: "notifications.volume must be a whole number from 0 through 100"
+                    )
+                }
+                config.notifications.setVolume(Int(volume))
+
             default:
+                if let (state, channel) = Self.activityKey(key) {
+                    let enabled = try boolean(value, key: key, line: lineNumber)
+                    var channels = config.notifications.channels(for: state)
+                    channels.set(channel, to: enabled)
+                    config.notifications.setChannels(channels, for: state)
+                    break
+                }
+                if let state = Self.activitySoundKey(key) {
+                    let name = try string(value, key: key, line: lineNumber)
+                    var channels = config.notifications.channels(for: state)
+                    channels.soundName = name
+                    config.notifications.setChannels(channels, for: state)
+                    break
+                }
                 guard key.hasPrefix("shortcut.") else {
                     throw ConfigError(line: lineNumber, reason: "unknown setting \"\(key)\"")
                 }
@@ -478,6 +550,30 @@ public enum ConfigLoader {
 
         config.shortcuts = shortcuts
         return config
+    }
+
+    /// `notifications.<state>.<channel>` keeps one table per state, as the
+    /// nested TOML spelling would in a full parser.
+    private static func activityKey(_ key: String) -> (ActivityState, ActivityChannel)? {
+        let parts = key.split(separator: ".").map(String.init)
+        guard parts.count == 3, parts[0] == "notifications",
+              let state = ActivityState(rawValue: parts[1])
+        else { return nil }
+        switch parts[2] {
+        case "system": return (state, .systemNotification)
+        case "badge": return (state, .dockBadge)
+        case "sound": return (state, .sound)
+        default: return nil
+        }
+    }
+
+    private static func activitySoundKey(_ key: String) -> ActivityState? {
+        let parts = key.split(separator: ".").map(String.init)
+        guard parts.count == 3, parts[0] == "notifications",
+              parts[2] == "soundName",
+              let state = ActivityState(rawValue: parts[1])
+        else { return nil }
+        return state
     }
 
     private static func isValidKey(_ key: String) -> Bool {
