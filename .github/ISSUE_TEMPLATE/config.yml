@@ -3,6 +3,12 @@ contact_links:
   - name: Documentation
     url: https://github.com/aaravbangsmetal/daVinci/tree/main/docs
     about: Read the product scope, architecture, and phase plan.
+  - name: Ideas
+    url: https://github.com/aaravbangsmetal/daVinci/discussions/new?category=ideas
+    about: Suggest a feature or a change. Agreed ideas become issues.
+  - name: Questions
+    url: https://github.com/aaravbangsmetal/daVinci/discussions/new?category=q-a
+    about: Ask how something works.
   - name: Security reports
     url: https://github.com/aaravbangsmetal/daVinci/blob/main/SECURITY.md
     about: Follow the private reporting instructions for vulnerabilities.

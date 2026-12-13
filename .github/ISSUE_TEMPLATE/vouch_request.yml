@@ -1,0 +1,44 @@
+name: Vouch request
+description: Ask to be vouched before your first pull request.
+title: "Vouch request: "
+labels: ["vouch request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Read [CONTRIBUTING.md](https://github.com/aaravbangsmetal/daVinci/blob/main/CONTRIBUTING.md#first-time-contributors) first. A maintainer reviews each request and adds vouched handles to `.github/VOUCHED.td`.
+  - type: textarea
+    id: change
+    attributes:
+      label: What do you want to change?
+      description: Say what you want to work on. Link the issue if there is one.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What problem does it solve, and who does it help?
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How do you plan to do it?
+      description: A short outline is enough.
+    validations:
+      required: true
+  - type: textarea
+    id: earlier-work
+    attributes:
+      label: Earlier work
+      description: Links to your pull requests or projects, if any. This field is optional.
+  - type: checkboxes
+    id: confirmations
+    attributes:
+      label: Confirmations
+      options:
+        - label: I wrote this request myself.
+          required: true
+        - label: I read CONTRIBUTING.md.
+          required: true
