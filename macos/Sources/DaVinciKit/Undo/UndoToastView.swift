@@ -7,15 +7,20 @@ import TerminalView
 /// Command-Z is handled by `UndoCloseCoordinator`. The view only renders the
 /// model this layer already tested.
 @MainActor
-public final class UndoToastView: TerminalCursorCoverView {
+public final class UndoToastView: TerminalCursorCoverView, @unchecked Sendable {
     public static let height: CGFloat = DesignTokens.Height.toast
     public static let horizontalInset: CGFloat = 24
+    /// The inset from the top or bottom edge the position names.
+    public static let verticalInset: CGFloat = 18
 
     public let messageLabel: NSTextField
     public let detailLabel: NSTextField
     public private(set) var toast: UndoToast?
     private let glass: NSView
     private let glassContent: NSView
+    /// The direction the toast slides in from: it starts at the edge the
+    /// position names, so a top toast falls onto its corner.
+    private var slideOffset: CGFloat = -10
 
     public init() {
         messageLabel = NSTextField(labelWithString: "")
@@ -59,7 +64,7 @@ public final class UndoToastView: TerminalCursorCoverView {
     public func apply(_ newToast: UndoToast?) {
         toast = newToast
         guard let newToast else {
-            OverlayTransition.disappear(self, offset: -10)
+            OverlayTransition.disappear(self, offset: slideOffset)
             isHidden = true
             messageLabel.stringValue = ""
             detailLabel.stringValue = ""
@@ -72,7 +77,7 @@ public final class UndoToastView: TerminalCursorCoverView {
         let wasHidden = isHidden
         isHidden = false
         if wasHidden {
-            OverlayTransition.appear(self, offset: -10)
+            OverlayTransition.appear(self, offset: slideOffset)
         }
         messageLabel.stringValue = newToast.message
         detailLabel.stringValue = newToast.detail
@@ -91,18 +96,30 @@ public final class UndoToastView: TerminalCursorCoverView {
             removeFromSuperview()
             container.addSubview(self, positioned: .above, relativeTo: nil)
         }
-        autoresizingMask = [.minXMargin, .maxXMargin, .maxYMargin]
-        frame = frameForSuperview(bounds: container.bounds)
+        autoresizingMask = []
+        let position = ActivityNotificationCenter.shared.preferences.position
+        slideOffset = position.isTop ? 10 : -10
+        frame = frameForSuperview(bounds: container.bounds, position: position)
     }
 
-    public func frameForSuperview(bounds: NSRect) -> NSRect {
+    /// The toast's frame for one corner. It is centered on the leading or
+    /// trailing third for a corner position and on the window for a centre
+    /// one, always inset from the named edge by the same margin.
+    public func frameForSuperview(
+        bounds: NSRect,
+        position: ToastPosition = ActivityNotificationCenter.shared.preferences.position
+    ) -> NSRect {
         let width = min(max(260, bounds.width - 2 * Self.horizontalInset), 400)
-        return NSRect(
-            x: bounds.midX - width / 2,
-            y: bounds.minY + 18,
-            width: width,
-            height: Self.height
-        )
+        let x: CGFloat
+        switch position.horizontal {
+        case .leading: x = bounds.minX + Self.horizontalInset
+        case .centre: x = bounds.midX - width / 2
+        case .trailing: x = bounds.maxX - Self.horizontalInset - width
+        }
+        let y = position.isTop
+            ? bounds.maxY - Self.verticalInset - Self.height
+            : bounds.minY + Self.verticalInset
+        return NSRect(x: x, y: y, width: width, height: Self.height)
     }
 
     /// The toast is an indicator, not a control.

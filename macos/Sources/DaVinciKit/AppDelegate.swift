@@ -834,6 +834,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
     private func startConfig() {
         let store = ConfigStore(url: ConfigFile.defaultURL())
+        ActivityNotificationCenter.shared.configureSystemDelivery()
         let dispatcher = ShortcutDispatcher(registry: store.config.shortcuts)
         dispatcher.handler = { [weak self] action in
             self?.run(action)
@@ -1087,6 +1088,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
     /// hand edit both arrive here, so a theme or font change takes effect
     /// without reopening the app.
     private func applyChromeConfig(_ config: AppConfig) {
+        ActivityNotificationCenter.shared.apply(config.notifications)
         restoration?.isEnabled = config.restoreWindowFrames
         for session in allSessions {
             session.apply(config: config, theme: themeController?.theme ?? .dark)

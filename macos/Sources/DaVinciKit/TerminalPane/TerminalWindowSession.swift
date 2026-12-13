@@ -1727,6 +1727,7 @@ public final class TerminalWindowSession: NSObject {
             // A failed or empty answer keeps the last name and title. Only a
             // real foreground answer replaces them, so the header never drops
             // back to an empty title once it knows one.
+            let previousProgress = paneInfo[paneID]?.progress
             let next = paneInfo[paneID]?.merged(with: info) ?? info
             // The answer sequence counts every poll, including one that
             // repeats the same facts: the header needs the next answer to
@@ -1736,12 +1737,22 @@ public final class TerminalWindowSession: NSObject {
             if paneInfo[paneID] != next {
                 paneInfo[paneID] = next
             }
+            if previousProgress != next.progress, let uuid = UUID(uuidString: paneID) {
+                ActivityNotificationCenter.shared.noteProgress(
+                    pane: PaneID(uuid),
+                    title: next.title ?? next.name ?? "",
+                    progress: next.progress
+                )
+            }
         }
         let live = Set(tabs.flatMap(\.paneIDs))
         for paneID in paneInfo.keys where !live.contains(paneID) {
             paneInfo[paneID] = nil
             paneInfoAnswerID[paneID] = nil
             liveTitles[paneID] = nil
+            if let uuid = UUID(uuidString: paneID) {
+                ActivityNotificationCenter.shared.forget(PaneID(uuid))
+            }
         }
         updateProgressPolling()
         if answered {

@@ -63,7 +63,10 @@ public final class ConnectionToast: NSObject {
     /// one line tall, so its title centres against the spinner.
     private var reasonBottom: NSLayoutConstraint?
     private var titleBottom: NSLayoutConstraint?
-    private var bottomConstraint: NSLayoutConstraint?
+    private var verticalConstraint: NSLayoutConstraint?
+    /// The corner this toast was installed at. A later setting change applies
+    /// to the next toast; a toast already on screen keeps its place.
+    private var position: ToastPosition = .bottomTrailing
     private var retry: (() -> Void)?
     public private(set) var isConnecting = true
 
@@ -580,33 +583,70 @@ public final class ConnectionToast: NSObject {
         Self.stacks[key] = hostStack
 
         content.addSubview(glass)
-        let final = -DesignTokens.Space.l
-        let bottom = glass.bottomAnchor.constraint(
-            equalTo: content.safeAreaLayoutGuide.bottomAnchor,
-            constant: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-                ? final
-                : final + DesignTokens.Space.m
+        position = ActivityNotificationCenter.shared.preferences.position
+        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let slide = reduce ? 0 : DesignTokens.Space.m
+        let vertical = verticalConstraint(
+            in: content,
+            constant: finalInset + (position.isTop ? -slide : slide)
         )
-        bottom.isActive = true
-        bottomConstraint = bottom
-        NSLayoutConstraint.activate([
-            glass.trailingAnchor.constraint(
-                equalTo: content.safeAreaLayoutGuide.trailingAnchor,
-                constant: -DesignTokens.Space.l
-            ),
-            glass.leadingAnchor.constraint(
-                greaterThanOrEqualTo: content.safeAreaLayoutGuide.leadingAnchor,
-                constant: DesignTokens.Space.l
-            ),
-            glass.widthAnchor.constraint(lessThanOrEqualToConstant: DesignTokens.Toast.maxWidth),
-            glass.widthAnchor.constraint(greaterThanOrEqualToConstant: DesignTokens.Toast.minWidth),
-        ])
+        vertical.isActive = true
+        verticalConstraint = vertical
+        var horizontal: [NSLayoutConstraint] = []
+        switch position.horizontal {
+        case .leading:
+            horizontal.append(
+                glass.leadingAnchor.constraint(
+                    equalTo: content.safeAreaLayoutGuide.leadingAnchor,
+                    constant: DesignTokens.Space.l
+                )
+            )
+        case .centre:
+            horizontal.append(glass.centerXAnchor.constraint(equalTo: content.centerXAnchor))
+        case .trailing:
+            horizontal.append(
+                glass.trailingAnchor.constraint(
+                    equalTo: content.safeAreaLayoutGuide.trailingAnchor,
+                    constant: -DesignTokens.Space.l
+                )
+            )
+        }
+        NSLayoutConstraint.activate(
+            horizontal + [
+                glass.widthAnchor.constraint(lessThanOrEqualToConstant: DesignTokens.Toast.maxWidth),
+                glass.widthAnchor.constraint(greaterThanOrEqualToConstant: DesignTokens.Toast.minWidth),
+            ]
+        )
         Self.relayout(in: window, avoiding: self)
         Self.ensureKeyMonitor()
-        animateIn(final: final, content: content)
+        animateIn(content: content)
     }
 
-    private func animateIn(final: CGFloat, content: NSView) {
+    /// The signed constant for the top or bottom anchor. AppKit's constraint
+    /// anchors place the view edge at the guide edge minus this constant, so a
+    /// bottom toast needs a negative value to sit above the bottom edge and a
+    /// top toast a positive one to sit below the top edge.
+    private var finalInset: CGFloat {
+        position.isTop ? DesignTokens.Space.l : -DesignTokens.Space.l
+    }
+
+    /// One constraint that pins the toast's top or bottom to the matching
+    /// content edge. `constant` is the live inset, which the entry animation
+    /// starts one gap away from.
+    private func verticalConstraint(in content: NSView, constant: CGFloat) -> NSLayoutConstraint {
+        if position.isTop {
+            return glass.topAnchor.constraint(
+                equalTo: content.safeAreaLayoutGuide.topAnchor,
+                constant: constant
+            )
+        }
+        return glass.bottomAnchor.constraint(
+            equalTo: content.safeAreaLayoutGuide.bottomAnchor,
+            constant: constant
+        )
+    }
+
+    private func animateIn(content: NSView) {
         glass.alphaValue = 0
         let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
         // The capsule's final frame is what the terminals underneath cut out
@@ -622,7 +662,7 @@ public final class ConnectionToast: NSObject {
             context.timingFunction = DesignTokens.Motion.focus.timingFunction
             context.allowsImplicitAnimation = true
             glass.animator().alphaValue = 1
-            bottomConstraint?.constant = final
+            verticalConstraint?.constant = finalInset
             if !reduce {
                 content.layoutSubtreeIfNeeded()
             }
@@ -642,21 +682,26 @@ public final class ConnectionToast: NSObject {
                 below = toast
                 continue
             }
-            toast.bottomConstraint?.isActive = false
-            let bottom: NSLayoutConstraint
+            toast.verticalConstraint?.isActive = false
+            let vertical: NSLayoutConstraint
             if let below, below.glass.superview != nil {
-                bottom = toast.glass.bottomAnchor.constraint(
-                    equalTo: below.glass.topAnchor,
-                    constant: DesignTokens.Space.m
-                )
+                vertical = toast.position.isTop
+                    ? toast.glass.topAnchor.constraint(
+                        equalTo: below.glass.bottomAnchor,
+                        constant: DesignTokens.Space.m
+                    )
+                    : toast.glass.bottomAnchor.constraint(
+                        equalTo: below.glass.topAnchor,
+                        constant: -DesignTokens.Space.m
+                    )
             } else {
-                bottom = toast.glass.bottomAnchor.constraint(
-                    equalTo: content.safeAreaLayoutGuide.bottomAnchor,
-                    constant: -DesignTokens.Space.l
+                vertical = toast.verticalConstraint(
+                    in: content,
+                    constant: toast.finalInset
                 )
             }
-            bottom.isActive = true
-            toast.bottomConstraint = bottom
+            vertical.isActive = true
+            toast.verticalConstraint = vertical
             below = toast
         }
         content.layoutSubtreeIfNeeded()
