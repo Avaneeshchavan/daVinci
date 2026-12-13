@@ -441,6 +441,8 @@ public enum DesignTokens {
         public static var badgeFont: NSFont {
             NSFont.systemFont(ofSize: badge, weight: .semibold)
         }
+        /// The compatibility row's check or warning glyph, body sized.
+        public static let statusGlyph: CGFloat = 16
     }
 
     // MARK: Interface
@@ -689,10 +691,14 @@ public enum DesignTokens {
         public static let filterFieldHeight: CGFloat = 29
         /// The distance from a section header's baseline to its card.
         public static let sectionHeaderGap: CGFloat = 18
-        /// The help button, its popover width and the copy button.
-        public static let helpSymbol: CGFloat = 20
+        /// The info button uses the body glyph size, and a size that matches an
+        /// inline caption when it sits inside a subtitle. Its popover and the
+        /// copy capsule follow the measured target.
+        public static let helpSymbol: CGFloat = 16
+        public static let helpSymbolInline: CGFloat = 12
         public static let helpPopoverWidth: CGFloat = 240
-        public static let copyButton: CGFloat = 36
+        public static let copyButtonWidth: CGFloat = 36
+        public static let copyButtonHeight: CGFloat = 24
         /// How long the copy button shows its checkmark.
         public static let copyFeedback: TimeInterval = 1.2
         /// The status header row's icon and badge.
@@ -922,9 +928,6 @@ public enum DesignTokens {
         /// The two-line row, measured from the 2× frame. The grouped form's
         /// own 10 pt insets make a 32 pt text block this height.
         public static let rowHeight: CGFloat = 52
-        /// The retry capsule's inset and tint share.
-        public static let actionPadding: CGFloat = 10
-        public static let actionFillAlpha: CGFloat = 0.15
         /// The connecting dot's pulse.
         public static let pulsePeriod: TimeInterval = 0.9
         public static let pulseLowOpacity: CGFloat = 0.35
@@ -938,9 +941,10 @@ public enum DesignTokens {
 
     /// The Notifications page's measured controls. The position picker is the
     /// one custom control: a 112 × 64 pt mini screen with two rows of three
-    /// 26 × 12 pt slots, measured from the target at 2×. Its fills are the
-    /// system fill tones and the derived Settings surfaces, so a theme or
-    /// appearance change moves it with the rest of the window. The state rows
+    /// 30 × 16 pt slots that fill it with even gutters, measured from the
+    /// target at 2×. Its fills are the system fill tones and the derived
+    /// Settings surfaces, so a theme or appearance change moves it with the
+    /// rest of the window. The state rows
     /// use one 24 pt circle with a 12 pt white SF Symbol, the native Settings
     /// convention the sidebar tiles also follow.
     public enum SettingsNotifications {
@@ -948,11 +952,11 @@ public enum DesignTokens {
         public static let positionHeight: CGFloat = 64
         public static let positionRadius: CGFloat = 8
         public static let positionInset: CGFloat = 6
-        public static let positionSlotWidth: CGFloat = 26
-        public static let positionSlotHeight: CGFloat = 12
-        public static let positionSlotGap: CGFloat = 11
-        public static let positionRowGap: CGFloat = 28
-        public static let positionCheckSymbol: CGFloat = 9
+        public static let positionSlotWidth: CGFloat = 30
+        public static let positionSlotHeight: CGFloat = 16
+        public static let positionSlotGap: CGFloat = 5
+        public static let positionRowGap: CGFloat = 20
+        public static let positionCheckSymbol: CGFloat = 10
         public static let stateGlyph: CGFloat = 24
         public static let stateSymbol: CGFloat = 12
         /// The sound pop-up's width on a state page.

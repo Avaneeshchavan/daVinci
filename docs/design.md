@@ -339,9 +339,9 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.formTopCorrection` | 9 | grouped form inset removed to reach `cardTop` |
 | `Settings.sectionHeaderGap` | 18 | section header to its card |
 | `Settings.toolbarControl` | 36 | one trailing toolbar button |
-| `Settings.helpSymbol` | 20 | help button and its `info.circle` |
+| `Settings.helpSymbol` / `helpSymbolInline` | 16 / 12 | `info.circle`, body sized, and the caption size inside a subtitle |
 | `Settings.helpPopoverWidth` | 240 | help popover text width |
-| `Settings.copyButton` | 36 | circular copy button |
+| `Settings.copyButtonWidth` × `copyButtonHeight` | 36 × 24 | the bordered copy capsule |
 | `Settings.pickerTileWidth` × `pickerTileHeight` | 109 × 82 | tile picker tile |
 | `Settings.pickerTileGap` | 10 | between two tiles in one group |
 | `Settings.pickerGroupGap` | 14 | the gutter either side of the group divider |
@@ -451,15 +451,13 @@ side); the drag handle, globe and dot share that leading edge.
 | `SettingsRemoteHosts.globeSymbol` / `globeFrame` | 20 / 20 | the globe glyph and its box |
 | `SettingsRemoteHosts.dragSymbol` | 16 | the reorder handle's `line.3.horizontal` |
 | `SettingsRemoteHosts.rowHeight` | 52 | one two-line host row, measured from the 2× frame |
-| `SettingsRemoteHosts.actionPadding` | 10 | the Retry/Connect capsule's horizontal inset |
-| `SettingsRemoteHosts.actionFillAlpha` | 0.15 | the Retry capsule's tint share over the card |
 | `SettingsRemoteHosts.pulsePeriod` / `pulseLowOpacity` | 0.9 / 0.35 | the connecting dot's pulse, off under Reduce Motion |
 | `SettingsRemoteHosts.infoPopoverWidth` | 260 | the host info popover |
 | `SettingsRemoteHosts.editSheetWidth` | 420 | the native edit sheet |
 
-The Retry capsule is `systemOrange` text on the same colour at
-`actionFillAlpha`; Connect and Disconnect use the derived field tone and the
-label colour. The status dot is functional: connected is `systemGreen`,
+The Retry, Connect and Disconnect actions are the app's one regular bordered
+capsule, so the system draws their bezel, hover and pressed state and nothing
+is hand-drawn. The status dot is functional: connected is `systemGreen`,
 connecting `systemOrange`, failed `systemRed`, and idle draws no dot.
 
 ### Settings — Terminal
@@ -552,10 +550,17 @@ Increase Contrast uses the one separator hairline above, without an accent.
 | `SettingsGeneral.appIcon` | 32 | the app icon in the General and Server status cards |
 | `SettingsGeneral.badge` | 18 | the state badge on the status icon |
 | `SettingsGeneral.badgeFont` | 18 semibold symbol | the badge glyph |
+| `SettingsGeneral.statusGlyph` | 16 | the compatibility row's check or warning |
 
 The app icon and its badge are measured from the native status card at 2×
 (the icon is 64 px and the badge 36 px). The info button is the kit's
-`Settings.helpSymbol` (20) with `Settings.helpPopoverWidth`.
+`Settings.helpSymbol` (16) with `Settings.helpPopoverWidth`; inline after a
+subtitle it uses `Settings.helpSymbolInline` so it matches the caption instead
+of outweighing it. `SettingsGeneral.statusGlyph` is the 16 pt check in the
+compatibility row. A path row puts its title on one line and the path beneath
+it in the caption size, middle truncated, with the 36 × 24 copy capsule
+centred on the row. A capsule action in a row is a regular bordered button, so
+AppKit draws its bezel, hover and pressed state.
 
 ### Settings — Notifications
 
@@ -568,10 +573,10 @@ the same 24 pt size as a native status glyph.
 | `SettingsNotifications.positionWidth` × `positionHeight` | 112 × 64 | the toast-position mini screen |
 | `SettingsNotifications.positionRadius` | 8 | the mini screen's continuous corner |
 | `SettingsNotifications.positionInset` | 6 | slot inset from the mini screen's edge |
-| `SettingsNotifications.positionSlotWidth` × `positionSlotHeight` | 26 × 12 | one corner capsule |
-| `SettingsNotifications.positionSlotGap` | 11 | between two capsules in a row |
-| `SettingsNotifications.positionRowGap` | 28 | between the top and bottom rows |
-| `SettingsNotifications.positionCheckSymbol` | 9 | the selected corner's checkmark |
+| `SettingsNotifications.positionSlotWidth` × `positionSlotHeight` | 30 × 16 | one corner capsule |
+| `SettingsNotifications.positionSlotGap` | 5 | between two capsules in a row |
+| `SettingsNotifications.positionRowGap` | 20 | between the top and bottom rows |
+| `SettingsNotifications.positionCheckSymbol` | 10 | the selected corner's checkmark |
 | `SettingsNotifications.stateGlyph` | 24 | an activity state's circular glyph |
 | `SettingsNotifications.stateSymbol` | 12 | the white symbol inside it |
 | `SettingsNotifications.soundPickerWidth` | 160 | the sound pop-up on a state page |
@@ -1418,12 +1423,15 @@ or the empty pane paper while the first frame arrives.
     then saved SSH host rows with a status dot, host, user, key path and
     connect/remove, and an SSH agent section that says the system agent and
     key files are used. Adding opens the quick-connect panel.
-  - Developer: developer mode, the config file location and open action, the
-    daemon socket and status/log, a diagnostics summary and the real
-    experimental flags. This build has none, so the pane says so.
+  - Developer: developer mode, the config file location and, while the mode is
+    on, the open and reload actions, the config's loaded state and the local
+    socket. The mode also installs a Developer menu with the same real reload,
+    open, reveal and copy actions, and removes it when turned off. This build
+    has no experimental flags, so the pane says so.
   - Server/status: the local daemon's running state, version, socket, start
-    time, copy-socket and open-log actions. It has no start, stop or restart:
-    stopping the daemon ends the owner's sessions.
+    time, copy-socket and open-log actions. It offers Start Server when the
+    daemon is stopped and no stop or restart: stopping the daemon ends the
+    owner's sessions.
 
 - Do not add Integrations, iOS/iPadOS, Tailscale, device pairing or a web
   client. Every control reads and writes `config.toml` or opens a system

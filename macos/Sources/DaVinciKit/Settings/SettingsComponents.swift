@@ -209,9 +209,9 @@ struct SettingsControlRow<Control: View>: View {
     }
 }
 
-/// A path or URL row: the label, one selectable monospaced value and the
-/// kit's copy button. Server and Developer show the same two paths with the
-/// same row.
+/// A path or URL row: the title, the value beneath it in the caption size,
+/// middle truncation and the kit's copy capsule centred on the row. Server and
+/// Developer show the same two paths with the same row.
 struct SettingsPathRow: View {
     let title: String
     let path: String
@@ -219,17 +219,22 @@ struct SettingsPathRow: View {
 
     var body: some View {
         HStack(spacing: DesignTokens.Space.l) {
-            SettingsRowLabel(title, detail: nil)
-            Text(verbatim: path)
-                .font(Font(DesignTokens.Font.mono))
-                .foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                .lineLimit(1)
-                .truncationMode(.middle)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            VStack(alignment: .leading, spacing: DesignTokens.Space.xxs) {
+                Text(title)
+                    .font(.body)
+                    .foregroundStyle(.primary)
+                Text(verbatim: path)
+                    .font(.subheadline)
+                    .monospacedDigit()
+                    .foregroundStyle(Color(nsColor: .secondaryLabelColor))
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .textSelection(.enabled)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             SettingsCopyButton(value: path, label: copyLabel)
         }
-        .settingsRowChrome()
+        .settingsRowChrome(twoLine: true)
     }
 }
 

@@ -139,14 +139,15 @@ extension SettingsSection where Accessory == EmptyView {
     }
 }
 
-/// The 20 pt `info.circle` help button. It opens one native popover with a
+/// The `info.circle` help button. It opens one native popover with a
 /// sentence, the same control the native Settings uses for an explanation
 /// that would crowd the row.
 struct SettingsHelpButton: View {
     let text: String
+    var symbolSize = DesignTokens.Settings.helpSymbol
 
     var body: some View {
-        SettingsInfoButton(label: "More information") {
+        SettingsInfoButton(label: "More information", symbolSize: symbolSize) {
             Text(text)
                 .font(.body)
                 .foregroundStyle(.primary)
@@ -158,9 +159,11 @@ struct SettingsHelpButton: View {
 
 /// The kit's `info.circle` button and popover. A help sentence passes `Text`;
 /// a row that shows live facts passes its own content, so every pane uses the
-/// same glyph, hit area and popover instead of copying the button.
+/// same glyph, hit area and popover instead of copying the button. The glyph
+/// is the body size, and an inline use can pass the caption size instead.
 struct SettingsInfoButton<Content: View>: View {
     let label: String
+    var symbolSize = DesignTokens.Settings.helpSymbol
     @ViewBuilder var content: Content
     @State private var showsPopover = false
 
@@ -169,7 +172,7 @@ struct SettingsInfoButton<Content: View>: View {
             showsPopover.toggle()
         } label: {
             Image(systemName: "info.circle")
-                .font(.system(size: DesignTokens.Settings.helpSymbol))
+                .font(.system(size: symbolSize))
                 .foregroundStyle(.secondary)
         }
         .buttonStyle(.borderless)
@@ -454,8 +457,8 @@ struct SettingsIconSegmented<Value: Hashable>: View {
     }
 }
 
-/// A 36 pt circular copy button. It copies the value, swaps to a checkmark
-/// for a moment and carries a VoiceOver label.
+/// The measured 36 × 24 pt copy capsule. It copies the value, swaps to a
+/// checkmark for a moment and carries a VoiceOver label.
 struct SettingsCopyButton: View {
     let value: String
     var label: String = "Copy"
@@ -466,16 +469,17 @@ struct SettingsCopyButton: View {
             copy()
         } label: {
             Image(systemName: copied ? "checkmark" : "doc.on.doc")
-                .frame(
-                    width: DesignTokens.Settings.copyButton,
-                    height: DesignTokens.Settings.copyButton
-                )
+                .font(.body)
         }
         .buttonStyle(.bordered)
-        .buttonBorderShape(.circle)
+        .buttonBorderShape(.capsule)
         .controlSize(.regular)
+        .frame(
+            width: DesignTokens.Settings.copyButtonWidth,
+            height: DesignTokens.Settings.copyButtonHeight
+        )
         .help(label)
-        .accessibilityLabel(label)
+        .accessibilityLabel(copied ? "Copied" : label)
     }
 
     private func copy() {
@@ -566,13 +570,15 @@ struct SettingsConfigurationPage: View {
                     title: "config.toml",
                     detail: "Hand edits apply live. A line that can't be used is reported in this window."
                 ) {
-                    HStack {
+                    HStack(spacing: DesignTokens.Space.m) {
                         Button("Show in Finder") {
                             NSWorkspace.shared.activateFileViewerSelecting([model.fileURL])
                         }
+                        .buttonBorderShape(.capsule)
                         Button("Open") {
                             NSWorkspace.shared.open(model.fileURL)
                         }
+                        .buttonBorderShape(.capsule)
                     }
                 }
             }
