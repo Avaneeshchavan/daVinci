@@ -354,8 +354,9 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.pickerTileWidth` × `pickerTileHeight` | 100 × 70 | tile picker tile |
 | `Settings.pickerTileGap` | 16 | between two tiles in one group |
 | `Settings.pickerGroupGap` | 18 | the gutter either side of the group divider |
-| `Settings.pickerCaptionGap` | 8 | tile bottom to its caption |
-| `Settings.pickerLabelGap` | 4 | group label to tile top; the 6 pt ring leaves 10 pt |
+| `Settings.pickerLabelClearance` / `pickerCaptionClearance` | 8 / 8 | visible gap from the group label's ink, and from the caption's ink, to the selected ring's outer edge |
+| `Settings.pickerLabelInkInset` / `pickerCaptionInkInset` | 3 / 3.5 | a 13 pt label's ink inset inside its frame, measured at 2× and subtracted from the gaps |
+| `Settings.pickerLabelGap` / `pickerCaptionGap` | 11 / 10.5 | derived: ring width + gap + clearance, less the text ink inset |
 | `Settings.pickerRingWidth` / `pickerRingGap` | 3 / 3 | selected tile ring and gap |
 | `Settings.sidebarTintAlphaDark` / `Light` | 0.85 / 0.70 | sidebar tint over the behind-window material |
 | `Settings.selectionAlphaDark` / `Light` | 0.033 / 0.055 | selected row overlay |
@@ -614,18 +615,18 @@ a vertical system-colour gradient and a white SF Symbol.
 
 | Token | Value | Use |
 |---|---|---|
-| `SettingsNotifications.positionWidth` × `positionHeight` | 112 × 64 | the toast-position mini window |
-| `SettingsNotifications.positionRadius` | 10 | the mini window's continuous corner |
-| `SettingsNotifications.positionBorderWidth` | 1 | its `separatorColor` hairline |
-| `SettingsNotifications.positionInset` | 8 | slot inset from the window's edges |
-| `SettingsNotifications.positionTopInset` | 18 | room below the traffic lights |
-| `SettingsNotifications.positionDot` / `positionDotGap` | 3 / 2 | the three traffic lights |
-| `SettingsNotifications.positionDotInset` / `positionDotOpacity` | 7 / 0.72 | the lights' inset and mute |
+| `SettingsNotifications.positionWidth` × `positionHeight` | 96 × 52 (derived) | the toast-position mini window: sides = 2·inset + 3·slot + 2·slotGap; height = topInset + 2·slot + rowGap + inset |
+| `SettingsNotifications.positionRadius` | 8.5 | the mini window's continuous corner |
+| `SettingsNotifications.positionBorderWidth` | 1 | its hairline, `separatorColor` at rest and the graphite `Settings.controlTint` while keyboard-focused |
+| `SettingsNotifications.positionInset` | 7 | slot inset from the window's edges |
+| `SettingsNotifications.positionTopInset` | 15 | room below the traffic lights |
+| `SettingsNotifications.positionDot` / `positionDotGap` | 2.5 / 1.5 | the three traffic lights |
+| `SettingsNotifications.positionDotInset` / `positionDotOpacity` | 6 / 0.72 | the lights' inset and mute |
 | `SettingsNotifications.positionSelectionResponse` / `Damping` | 0.28 / 0.72 | the selection spring, off under Reduce Motion |
-| `SettingsNotifications.positionSlotWidth` × `positionSlotHeight` | 28 × 12 | one toast capsule |
-| `SettingsNotifications.positionSlotGap` | 6 | between two capsules in a row |
-| `SettingsNotifications.positionRowGap` | 12 | between the top and bottom rows |
-| `SettingsNotifications.positionCheckSymbol` | 9 | the selected capsule's checkmark |
+| `SettingsNotifications.positionSlotWidth` × `positionSlotHeight` | 24 × 10 | one toast capsule |
+| `SettingsNotifications.positionSlotGap` | 5 | between two capsules in a row |
+| `SettingsNotifications.positionRowGap` | 10 | between the top and bottom rows |
+| `SettingsNotifications.positionCheckSymbol` | 8 | the selected capsule's checkmark |
 | `SettingsNotifications.stateGlyph` | 24 | an activity state's squircle |
 | `SettingsNotifications.stateGlyphRadius` | 6 | its continuous corner |
 | `SettingsNotifications.stateSymbol` | 14 | the white symbol inside it, about 60% |
@@ -653,7 +654,9 @@ every other size, fill and separator, so the page follows the native card
 metrics above. A bound chord reads in the label colour; an unbound one reads
 "Record Shortcut" in the tertiary colour. While recording, the field shows
 the held modifiers at its leading edge in menu order (`⇧⌘`), the clear button
-at its trailing edge, and the graphite ring; Escape cancels and Delete clears.
+at its trailing edge, and the graphite ring. The fixed 160 × 24 frame wraps
+the whole field, so recording cannot widen it. Escape cancels and Delete
+clears.
 An invalid chord adds one inline `exclamationmark.triangle.fill` sentence
 under the action title in the same card row. A chord already bound elsewhere
 opens a window-modal `NSAlert` that names the other action and where it came
@@ -1425,12 +1428,10 @@ or the empty pane paper while the first frame arrives.
     and Dim inactive panes (`pane.dimInactive`), then a Customize panes
     sub-page with the Dim amount slider (`pane.dimAmount`, 0 through 0.6).
     The Window card has Restore window size and position
-    (`window.restoreFrames`). The Appearance card ends with Import Theme: a
-    capsule Import… button opens the system file panel, accepts the same theme
-    files as before and reports a rejected file in one alert. `theme.light`
-    and `theme.dark` still choose the terminal palettes; they are edited in the
-    file, not in Settings. Appearance is not duplicated in the View menu or
-    anywhere else.
+    (`window.restoreFrames`). The Appearance card ends with Tint with theme;
+    there is no theme import row. `theme.light` and `theme.dark` still choose
+    the terminal palettes; they are edited in the file, not in Settings.
+    Appearance is not duplicated in the View menu or anywhere else.
   - Terminal: a Typography card with the family name in its own face and a
     Choose… capsule that opens the fixed-pitch font panel; one row of four
     columns (Font style pop-up, Font size stepper, read-only Weight, Line
@@ -1454,10 +1455,11 @@ or the empty pane paper while the first frame arrives.
     background and are unbound until recorded. Each catalogue row is the
     command title and description with a 160 x 24 recorder pill at the
     trailing edge: a bound chord shows its key glyphs, an unbound row reads
-    "Record Shortcut", and a recording row draws the accent ring and "Type
-    shortcut…". Escape cancels, Delete clears, hover shows a clear control and
-    the context menu offers Reset to Default and Clear. The filter matches the
-    action name, its description and a typed key (`cmd+k`, `⌘K` and
+    "Record Shortcut", and a recording row keeps the same 160 × 24 field,
+    draws the graphite two-tone ring and shows the held modifiers at its
+    leading edge. Escape cancels, Delete clears, hover shows a clear control
+    and the context menu offers Reset to Default and Clear. The filter
+    matches the action name, its description and a typed key (`cmd+k`, `⌘K` and
     `ctrl shift d` all match). A key already used by another action shows
     "Used by <action>. Replace?" with Replace and Cancel; the system's own
     chords (⌘Q, ⌘⇥, ⌘Space) are refused with a reason. Custom holds the user's
@@ -1469,10 +1471,10 @@ or the empty pane paper while the first frame arrives.
     shortcuts file.
   - Notifications: the in-app toast position, the master activity channels
     and one row per state daVinci can detect. The position control is a
-    112 × 64 pt mini screen with two rows of three 26 × 12 pt capsules, the
-    selected one filled a step lighter with a 9 pt checkmark; clicking chooses
-    a corner and the arrow keys move it. Program activity carries the real
-    master switches, a native `NSSlider` volume control with ten ticks and
+    96 × 52 pt mini screen with two rows of three 24 × 10 pt capsules, the
+    selected one filled a step lighter with an 8 pt inverse checkmark; clicking
+    chooses a corner and the arrow keys move it. Program activity carries the
+    real master switches, a native `NSSlider` volume control with ten ticks and
     speaker glyphs, and the live system-notification authorisation with a link
     to System Settings when it is off. Each state row is a 24 pt system-colour
     gradient circle with a white 12 pt SF Symbol, the state's name and a

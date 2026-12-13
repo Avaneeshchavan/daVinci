@@ -1065,3 +1065,35 @@ Every future control reuses these tokens rather than adding a size.
   gradient of the state's system colour (18% toward white at the top, 18%
   toward black at the bottom) and a white 14 pt symbol: `ellipsis` on blue,
   `exclamationmark.triangle.fill` on red and `checkmark` on green.
+
+## D64 — Interface tile spacing, Import Theme removed, a compact toast picker, the Shortcuts empty state and a fixed recorder field
+
+- **Tile spacing.** The selected tile's ring is 6 pt outside the tile, and the
+  group label had 1.5 pt of ink clearance above it while the caption had 6 pt
+  below it. Both spacings now derive from the ring plus an 8 pt clearance,
+  less the label's measured 3 pt and the caption's 3.5 pt ink insets, so the
+  visible gaps are 8 pt in both appearances and both selection states. The tiles, their 16 pt gap and the
+  group gutter do not move; the section grows by the added height and the
+  divider spans it.
+- **Import Theme.** The row, its file panel and `ThemeImporter` are gone; the
+  Appearance card ends with Tint with theme. `ThemeStore` stays because the
+  app still loads theme files from the themes directory, and the default
+  config comment no longer points at the removed row.
+- **Toast position.** The picker had a 112 × 64 pt frame with 28 × 12 pt
+  slots, and a click moved keyboard focus, so SwiftUI drew the system focus
+  effect as a blue rectangle in the accent colour. The whole control is
+  scaled by 0.844: 96 × 52 pt derived from 24 × 10 pt slots, 5 pt and 10 pt
+  gaps, 7 pt and 15 pt insets, an 8.5 pt corner and an 8 pt checkmark. The
+  width and height are computed from those parts. Focus is still reachable
+  with Tab, but the system effect is disabled and a mouse click no longer
+  focuses; keyboard focus brightens the picker's own hairline to the graphite
+  control tint instead of drawing an accent ring.
+- **Shortcuts empty state.** A non-empty filter with no global match and no
+  action match now shows the system's own `ContentUnavailableView.search`,
+  centred below the field's hint in a header-only section with no card. It
+  disappears as soon as any row matches.
+- **Recorder width.** The 160 × 24 pt frame was on the inner recorder alone,
+  so the recording overlay's flexible held-modifier text let the field grow
+  into the row. The frame now wraps the whole field container; the modifier
+  glyphs stay leading-aligned and truncate, and the clear button stays inside
+  the trailing edge.
