@@ -51,6 +51,7 @@ public final class SettingsModel: ObservableObject {
     @Published public var sshAgent: SSHAgentChoice
     @Published public var sshAgentSocket: String
     @Published public var developerMode: Bool
+    @Published public var notifications: NotificationPreferences
     @Published public var shortcutText: [ShortcutAction: String]
 
     @Published public private(set) var saveError: String?
@@ -111,6 +112,7 @@ public final class SettingsModel: ObservableObject {
         self.sshAgent = config.sshAgent
         self.sshAgentSocket = config.sshAgentSocket
         self.developerMode = config.developerMode
+        self.notifications = config.notifications
         self.shortcutText = Self.texts(for: config.shortcuts)
         shortcutObserver = shortcutPreferences?.objectWillChange.sink { [weak self] _ in
             self?.objectWillChange.send()
@@ -149,6 +151,9 @@ public final class SettingsModel: ObservableObject {
         }
         if sshAgent == previous.sshAgent { sshAgent = next.sshAgent }
         if sshAgentSocket == previous.sshAgentSocket { sshAgentSocket = next.sshAgentSocket }
+        if notifications == previous.notifications {
+            notifications = next.notifications
+        }
 
         let oldTexts = Self.texts(for: previous.shortcuts)
         let newTexts = Self.texts(for: next.shortcuts)
@@ -354,6 +359,51 @@ public final class SettingsModel: ObservableObject {
         save([.boolean(flag.key, value)], updated: updated)
     }
 
+    /// Saves the whole Notifications value at once, writing only the keys that
+    /// differ from the file's last good state.
+    public func commitNotifications() {
+        let next = notifications
+        let previous = lastSaved.notifications
+        guard next != previous else { return }
+        var edits: [ConfigEdit] = []
+        if next.position != previous.position {
+            edits.append(.string("notifications.position", next.position.rawValue))
+        }
+        if next.systemNotifications != previous.systemNotifications {
+            edits.append(.boolean("notifications.system", next.systemNotifications))
+        }
+        if next.dockBadge != previous.dockBadge {
+            edits.append(.boolean("notifications.badge", next.dockBadge))
+        }
+        if next.sounds != previous.sounds {
+            edits.append(.boolean("notifications.sound", next.sounds))
+        }
+        if next.volume != previous.volume {
+            edits.append(.number("notifications.volume", Double(next.volume)))
+        }
+        for state in ActivityState.allCases {
+            let new = next.channels(for: state)
+            let old = previous.channels(for: state)
+            let prefix = "notifications.\(state.rawValue)"
+            if new.systemNotification != old.systemNotification {
+                edits.append(.boolean("\(prefix).system", new.systemNotification))
+            }
+            if new.dockBadge != old.dockBadge {
+                edits.append(.boolean("\(prefix).badge", new.dockBadge))
+            }
+            if new.sound != old.sound {
+                edits.append(.boolean("\(prefix).sound", new.sound))
+            }
+            if new.soundName != old.soundName {
+                edits.append(.string("\(prefix).soundName", new.soundName))
+            }
+        }
+        guard !edits.isEmpty else { return }
+        var updated = lastSaved
+        updated.notifications = next
+        save(edits, updated: updated)
+    }
+
     public func commitShortcut(_ action: ShortcutAction) {
         let typed = shortcutText[action] ?? "none"
         let binding: ShortcutBinding?
@@ -531,6 +581,7 @@ public final class SettingsModel: ObservableObject {
                         previous.sshAgent,
                         socket: previous.sshAgentSocket
                     )
+                    self.notifications = previous.notifications
                     self.shortcutText = Self.texts(for: previous.shortcuts)
                 }
             }

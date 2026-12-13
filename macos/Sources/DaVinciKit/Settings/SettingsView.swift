@@ -243,7 +243,7 @@ public struct SettingsView: View {
             case .themes: ThemesPane(model: model, query: query)
             case .terminal: TerminalPane(model: model, query: query)
             case .shortcuts: ShortcutsPane(model: model, query: query)
-            case .notifications: NotificationsPane()
+            case .notifications: NotificationsPane(model: model, query: query)
             case .developer: DeveloperPane(model: model)
             }
         }

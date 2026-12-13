@@ -117,7 +117,11 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
             .hidePointerWhileTyping,
         ]
         case .machines: [.sshAgent]
-        case .shortcuts, .notifications: []
+        case .notifications: [
+            .notificationPosition, .notificationSystem, .notificationBadge,
+            .notificationSounds, .notificationVolume,
+        ]
+        case .shortcuts: []
         case .developer: [.developerMode]
         }
     }
@@ -149,7 +153,11 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
         case .shortcuts:
             ["keyboard", "keys", "binding", "chord", "record"]
                 + ShortcutAction.allCases.map(\.title)
-        case .notifications: ["alerts", "finished", "permission", "sound", "system"]
+        case .notifications: [
+            "toast", "position", "alerts", "activity", "progress", "badge",
+            "dock", "sound", "volume", "working", "failed", "done",
+            "permission", "system",
+        ]
         case .machines: ["ssh", "remote", "machines", "host", "identity", "key", "connect", "agent"]
         case .developer: ["config", "toml", "file", "finder", "socket", "diagnostics", "debug", "log"]
         }
@@ -190,6 +198,11 @@ enum SettingsControl: String, CaseIterable, Sendable {
     case sshAgent
     case showWindowOnLaunch
     case developerMode
+    case notificationPosition
+    case notificationSystem
+    case notificationBadge
+    case notificationSounds
+    case notificationVolume
 
     var keywords: [String] {
         switch self {
@@ -214,6 +227,11 @@ enum SettingsControl: String, CaseIterable, Sendable {
         case .sshAgent: ["ssh", "agent", "socket", "keys", "identity", "authentication"]
         case .showWindowOnLaunch: ["launch", "startup", "window", "show"]
         case .developerMode: ["developer", "debug", "diagnostics"]
+        case .notificationPosition: ["toast", "position", "corner", "placement", "alert"]
+        case .notificationSystem: ["system", "notification", "alert", "permission"]
+        case .notificationBadge: ["badge", "dock", "icon", "count"]
+        case .notificationSounds: ["sound", "audio", "alert", "play"]
+        case .notificationVolume: ["volume", "sound", "loud", "quiet"]
         }
     }
 }

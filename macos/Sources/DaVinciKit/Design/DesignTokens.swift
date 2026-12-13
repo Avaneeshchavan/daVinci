@@ -842,6 +842,36 @@ public enum DesignTokens {
         public static let editSheetWidth: CGFloat = 420
     }
 
+    // MARK: Settings — Notifications
+
+    /// The Notifications page's measured controls. The position picker is the
+    /// one custom control: a 112 × 64 pt mini screen with two rows of three
+    /// 26 × 12 pt slots, measured from the target at 2×. Its fills are the
+    /// system fill tones and the derived Settings surfaces, so a theme or
+    /// appearance change moves it with the rest of the window. The state rows
+    /// use one 24 pt circle with a 12 pt white SF Symbol, the native Settings
+    /// convention the sidebar tiles also follow.
+    public enum SettingsNotifications {
+        public static let positionWidth: CGFloat = 112
+        public static let positionHeight: CGFloat = 64
+        public static let positionRadius: CGFloat = 8
+        public static let positionInset: CGFloat = 6
+        public static let positionSlotWidth: CGFloat = 26
+        public static let positionSlotHeight: CGFloat = 12
+        public static let positionSlotGap: CGFloat = 11
+        public static let positionRowGap: CGFloat = 28
+        public static let positionCheckSymbol: CGFloat = 9
+        public static let stateGlyph: CGFloat = 24
+        public static let stateSymbol: CGFloat = 12
+        /// The sound pop-up's width on a state page.
+        public static let soundPickerWidth: CGFloat = 160
+        /// How many ticks the native volume slider draws, and its track's
+        /// measured width and height.
+        public static let volumeMarks: Int = 10
+        public static let volumeSliderWidth: CGFloat = 150
+        public static let volumeSliderHeight: CGFloat = 24
+    }
+
     // MARK: Helpers
 
     /// One hairline around a pane card, in the system separator colour. It
