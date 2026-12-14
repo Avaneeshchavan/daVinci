@@ -56,6 +56,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
         startConfig()
         startLaunchAgent()
+        // A font installed while the app runs is used at once: panes rebuild
+        // their faces and redraw, so a glyph that had no face picks one up.
+        TerminalFontSet.startObserving()
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(fontSetDidChange),
+            name: TerminalFontSet.didChange,
+            object: nil
+        )
 
         let window = AppWindow.make(version: version)
         let hideDelegate = WindowHideDelegate()
@@ -1046,6 +1055,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValid
 
     @objc private func themeLibraryDidChange() {
         reloadThemes()
+    }
+
+    @objc private func fontSetDidChange() {
+        for session in allSessions {
+            session.reloadFonts()
+        }
     }
 
     @objc private func themeSelectionDidChange() {

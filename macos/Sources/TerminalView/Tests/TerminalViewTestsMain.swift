@@ -114,6 +114,9 @@ struct TerminalViewTestsMain {
         FallbackFontChecks.run { name, condition in
             reporter.check(name, condition)
         }
+        FontSetChecks.run { name, condition in
+            reporter.check(name, condition)
+        }
         LineBoxChecks.run { name, condition in
             reporter.check(name, condition)
         }

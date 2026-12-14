@@ -29,7 +29,9 @@ accidental bump cannot ship unnoticed.
 Menlo's own normal face. An empty family selects the system monospaced face, which
 the picker lists as "SF Mono", so that choice stays available. When the chosen
 face lacks a glyph, daVinci draws it from an installed fixed-pitch face that
-has it; a private-use prompt glyph is never a box.
+has it; a private-use prompt glyph is never a box. A font installed or removed
+while daVinci runs is used at once: every pane rebuilds its faces and redraws,
+and the Settings font list follows.
 
 `config.toml` carries no version field; the schema number is a source constant
 because the file must keep working when it is absent or hand-edited. The drift

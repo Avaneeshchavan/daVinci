@@ -97,6 +97,27 @@ enum TerminalPaneChecks {
             "pane: every installed entry is fixed-pitch",
             refreshed.allSatisfy { MonospacedFamilies.isFixedPitch(family: $0) }
         )
+        let kit = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appendingPathComponent("DaVinciKit")
+        func source(_ path: String) -> String {
+            (try? String(contentsOf: kit.appendingPathComponent(path), encoding: .utf8)) ?? ""
+        }
+        let delegate = source("AppDelegate.swift")
+        let pane = source("Settings/SettingsTerminalPane.swift")
+        check(
+            "pane: the app follows the font set and rebuilds every pane's faces",
+            delegate.contains("TerminalFontSet.startObserving()")
+                && delegate.contains("name: TerminalFontSet.didChange")
+                && delegate.contains("session.reloadFonts()")
+        )
+        check(
+            "pane: the font list refreshes on a font-set change and on each visit",
+            pane.contains("publisher(for: TerminalFontSet.didChange)")
+                && !pane.contains("didBecomeActiveNotification")
+                && !pane.contains("MonospacedFamilies.load()")
+        )
         let emptyChoices = TerminalFontCatalog.choices(installed: [], current: "Custom Face")
         check(
             "pane: an empty installed list keeps the configured family",

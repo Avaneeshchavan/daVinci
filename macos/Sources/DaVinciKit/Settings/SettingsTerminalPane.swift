@@ -188,10 +188,12 @@ struct TerminalPane: View {
                 SettingsNoMatches(query: query)
             }
         }
+        // Each visit reads the installed family names, which is cheap, and
+        // rescans only when they changed while the pane was closed.
         .task {
-            installedFamilies = await MonospacedFamilies.load()
+            installedFamilies = await MonospacedFamilies.refreshIfNeeded()
         }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: TerminalFontSet.didChange)) { _ in
             Task {
                 installedFamilies = await MonospacedFamilies.refreshIfNeeded()
             }
@@ -800,27 +802,20 @@ enum MonospacedFamilies {
         return families
     }
 
-    /// The first visit scans off the main thread. Later visits return the
-    /// cache until a font install changes the family set.
-    static func load() async -> [String] {
-        if let cache { return cache }
-        let scanned = await Task.detached(priority: .userInitiated) {
-            let names = currentFamilyNames()
-            return (scan(names), names)
-        }.value
-        if let cache { return cache }
-        store(scanned.0, scanned.1)
-        return scanned.0
-    }
-
-    /// Reads the installed family names off the main thread. A rescan, the
-    /// fallback invalidation and a new list happen only when that set changed;
-    /// otherwise the cached list returns unchanged.
+    /// Reads the installed family names off the main thread and, only when
+    /// that set changed, rescans there too; otherwise the cached list returns
+    /// unchanged. Fallback answers are dropped by `TerminalFontSet`.
     static func refreshIfNeeded() async -> [String] {
         let names = await Task.detached(priority: .userInitiated) {
             currentFamilyNames()
         }.value
-        return refreshIfNeeded(familyNames: names)
+        if let cache, scannedNames == names { return cache }
+        let families = await Task.detached(priority: .userInitiated) {
+            scan(names)
+        }.value
+        if let cache, scannedNames == names { return cache }
+        store(families, names)
+        return families
     }
 
     /// The cache decision on its own, so a check can exercise it without
@@ -830,7 +825,6 @@ enum MonospacedFamilies {
         if let cache, scannedNames == names { return cache }
         let families = scan(names)
         store(families, names)
-        TerminalFallbackFonts.invalidate()
         return families
     }
 

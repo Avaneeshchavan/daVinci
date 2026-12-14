@@ -453,6 +453,16 @@ public final class TerminalWindowSession: NSObject {
         syncTheme()
     }
 
+    /// Rebuild every pane's faces from the current font set and redraw. The
+    /// configured family may only now be installed, and a glyph that drew
+    /// no face may now have one.
+    public func reloadFonts() {
+        applyAppearance(to: paneView)
+        for view in paneViews.values where view !== paneView {
+            applyAppearance(to: view)
+        }
+    }
+
     public func apply(theme: SystemTheme) {
         self.theme = theme
         applyWindowBase()

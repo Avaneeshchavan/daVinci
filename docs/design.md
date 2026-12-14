@@ -1077,6 +1077,13 @@ settles in about 0.4 s; the token is the pace people perceive.
   it; a weight alone picks a face by CSS font matching. Bold is the family's
   face at the CSS "bolder" weight, italic its italic nearest the regular
   weight, and CoreText's own trait only when the family has no such face.
+- The installed font set is followed live. `TerminalFontSet` observes
+  CoreText's registered-fonts change, which any process's install or removal
+  posts. It drops the cached per-cluster fallback answers, then posts one
+  `didChange` per main-queue turn. The app rebuilds every pane's faces from
+  the config, and Settings › Terminal refreshes its family list. A visit to
+  that pane also rereads the family names, so a change while it was closed is
+  never missed.
 - Line height is the font's own ascent + descent + leading plus
   `terminal.font.lineHeight`, a percentage from −20 through 100 (default 0),
   rounded to the nearest backing pixel. Glyphs stay centred in the taller cell,

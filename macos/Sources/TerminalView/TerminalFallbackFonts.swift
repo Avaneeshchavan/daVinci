@@ -99,6 +99,13 @@ public enum TerminalFallbackFonts {
         return resolved.name
     }
 
+    /// How many cluster answers are cached, for the font-set checks.
+    static var cachedAnswerCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return answers.count
+    }
+
     /// Drops every cached answer so the next lookup sees a changed font set.
     public static func invalidate() {
         lock.lock()
