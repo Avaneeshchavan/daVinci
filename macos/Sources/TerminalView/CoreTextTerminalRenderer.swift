@@ -437,6 +437,7 @@ public final class CoreTextTerminalRenderer {
             }
         }
 
+        let baseline = metrics.baselineY(rowIndex, in: plan.bounds)
         while column < frame.columns, column < row.cells.count {
             let cell = row.cells[column]
             if cell.isContinuation {
@@ -457,28 +458,23 @@ public final class CoreTextTerminalRenderer {
                 plan.backgrounds.append(PaintedRect(rect: cellRect, color: style.background))
             }
 
+            let decorationFace = font.face(style.font)
             if style.attributes.contains(.underline) {
                 plan.decorations.append(
-                    PaintedDecoration(
-                        rect: CGRect(
-                            x: cellRect.minX,
-                            y: cellRect.minY + metrics.cellHeight * 0.08,
-                            width: cellRect.width,
-                            height: max(1, metrics.cellHeight * 0.06)
-                        ),
+                    decoration(
+                        FontDecorationMetrics.underline(of: decorationFace),
+                        in: cellRect,
+                        baseline: baseline,
                         color: style.foreground,
                         kind: .underline
                     )
                 )
             } else if cell.isHyperlink, !style.attributes.contains(.hidden) {
                 plan.decorations.append(
-                    PaintedDecoration(
-                        rect: CGRect(
-                            x: cellRect.minX,
-                            y: cellRect.minY + metrics.cellHeight * 0.08,
-                            width: cellRect.width,
-                            height: max(1, metrics.cellHeight * 0.06)
-                        ),
+                    decoration(
+                        FontDecorationMetrics.underline(of: decorationFace),
+                        in: cellRect,
+                        baseline: baseline,
                         color: style.foreground,
                         kind: .hyperlink
                     )
@@ -486,13 +482,10 @@ public final class CoreTextTerminalRenderer {
             }
             if style.attributes.contains(.strikethrough) {
                 plan.decorations.append(
-                    PaintedDecoration(
-                        rect: CGRect(
-                            x: cellRect.minX,
-                            y: cellRect.midY,
-                            width: cellRect.width,
-                            height: max(1, metrics.cellHeight * 0.05)
-                        ),
+                    decoration(
+                        FontDecorationMetrics.strikethrough(of: decorationFace),
+                        in: cellRect,
+                        baseline: baseline,
                         color: style.foreground,
                         kind: .strikethrough
                     )
@@ -677,6 +670,29 @@ public final class CoreTextTerminalRenderer {
         context.draw(image, in: CGRect(origin: .zero, size: rect.size))
     }
 
+    /// A decoration rectangle from the face's own line metrics. The line's
+    /// top sits at the face's reported position above the baseline; one
+    /// device pixel is the thinnest a line may get.
+    private func decoration(
+        _ line: FontDecorationMetrics.Line,
+        in cell: CGRect,
+        baseline: CGFloat,
+        color: RGBAColor,
+        kind: DecorationKind
+    ) -> PaintedDecoration {
+        let thickness = max(1 / metrics.scale, line.thickness)
+        return PaintedDecoration(
+            rect: CGRect(
+                x: cell.minX,
+                y: baseline + line.top - thickness,
+                width: cell.width,
+                height: thickness
+            ),
+            color: color,
+            kind: kind
+        )
+    }
+
     private func drawImagePlaceholder(in rect: CGRect, context: CGContext) {
         context.saveGState()
         defer { context.restoreGState() }
@@ -690,44 +706,15 @@ public final class CoreTextTerminalRenderer {
     /// Draws a run one cell at a time. CoreText would lay the run out with
     /// the face's own advance, which drifts from the measured cell width and
     /// from any fallback face, so every glyph is placed at its cell's origin.
-    /// Box-drawing and block characters are drawn as geometry so they join
-    /// across cells whatever the font.
+    /// Every character is drawn from the face the lookup chose, including
+    /// box-drawing and block characters: their design belongs to the font.
     private func draw(_ run: TerminalTextRun, in context: CGContext) {
         context.saveGState()
         defer { context.restoreGState() }
         context.textMatrix = .identity
 
         let face = font.face(run.font)
-        let bold = run.font == .bold || run.font == .boldItalic
-        var pending: [TerminalRunCell] = []
-        var pendingColumn = 0
-
-        func flushText() {
-            guard !pending.isEmpty else { return }
-            drawSnapped(pending, firstCell: pendingColumn, run: run, face: face, context: context)
-            pending = []
-        }
-
-        var column = 0
-        for cell in run.cells {
-            defer { column += cell.width }
-            let scalars = cell.text.unicodeScalars
-            if let scalar = scalars.first, scalars.count == 1, TerminalBoxDrawing.handles(scalar) {
-                flushText()
-                let rect = CGRect(
-                    x: run.origin.x + CGFloat(column) * metrics.cellWidth,
-                    y: run.origin.y,
-                    width: CGFloat(cell.width) * metrics.cellWidth,
-                    height: metrics.cellHeight
-                )
-                context.setFillColor(cgColor(run.foreground))
-                TerminalBoxDrawing.draw(scalar, in: rect, context: context, bold: bold)
-            } else {
-                if pending.isEmpty { pendingColumn = column }
-                pending.append(cell)
-            }
-        }
-        flushText()
+        drawSnapped(run.cells, firstCell: 0, run: run, face: face, context: context)
     }
 
     private func drawSnapped(

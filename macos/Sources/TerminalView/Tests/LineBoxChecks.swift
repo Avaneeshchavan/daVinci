@@ -222,7 +222,7 @@ enum LineBoxChecks {
     /// The ink rectangle, in device pixels with y growing upward from the
     /// grid's bottom, of `cluster` drawn alone in the centre of a 3 × 3 grid,
     /// so ink that leaves its cell in any direction is seen.
-    private static func ink(of cluster: String, renderer: CoreTextTerminalRenderer) -> CGRect? {
+    static func ink(of cluster: String, renderer: CoreTextTerminalRenderer) -> CGRect? {
         let metrics = renderer.metrics
         let columns = 3
         let bounds = CGRect(

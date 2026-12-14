@@ -1490,3 +1490,33 @@ authority on widths (D1, D2), so the renderer no longer has an opinion.
   letter to two cells and confirms the next glyph draws in the third cell;
   on `a072d50` it drew in the second.
 
+## D74 — Box glyphs come from the font, and decorations from font metrics
+
+**Accepted.** The renderer still substituted its own drawing for what the
+program printed and the font designed. `TerminalBoxDrawing` intercepted every
+character in `U+2500–U+259F` and drew a 160-entry vector table instead of the
+font's glyph, and underline, hyperlink underline and strikethrough used fixed
+fractions of the cell height (0.08, 0.06 and 0.05).
+
+- **Box glyphs.** Every character is now drawn from the face the lookup chose,
+  including box-drawing and block characters. The font's own outlines decide
+  the line position, weight and corner radius. The line-box rule from D72
+  still maps a glyph that fills its face's line box onto the cell, so a
+  vertical border joins the rows above and below at any
+  `terminal.font.lineHeight`. `TerminalBoxDrawing` and its arm table are
+  deleted. A face whose box glyphs do not reach the cell edge now shows its
+  own gap; that is the font's design, and a user who wants seamless blocks
+  chooses a face that draws them that way.
+- **Decorations.** `FontDecorationMetrics` reads the underline position and
+  thickness from CoreText, and the strikeout position and thickness from the
+  face's OS/2 table scaled by its `head` units-per-em. On Menlo 12 pt that is
+  an underline top at -0.762 pt with 0.527 pt thickness, and a strikeout top
+  at 3.105 pt with 0.598 pt thickness; the old rectangles put the underline
+  1.71 pt below the baseline at 0.84 pt and the strikeout at 4.17 pt. A face
+  without an OS/2 strikeout metric falls back to half its x-height with the
+  underline's thickness. A line is never thinner than one device pixel.
+- **Not touched.** Cursor shape, bar width, hollow-block inset and image
+  placeholder are daVinci's own chrome, not program output, and stay design
+  values. The shaped renderer's procedural tables are unused by the app; a
+  follow-up removes them with their goldens.
+
