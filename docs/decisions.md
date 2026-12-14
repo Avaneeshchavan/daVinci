@@ -931,6 +931,40 @@ Hosts one.
 
 Supersedes the icon-set, Terminal and inline-info-button parts of D61.
 
+## D72 — Terminal draws the dark screen's own prompt, Shortcuts takes the Command key, and Interface's glyph gets room
+
+**Accepted.** The owner's review asked for three sidebar tiles to change and
+for nothing else in the row to move: Terminal should read as the macOS
+Terminal icon, Shortcuts should show the Command key, and Interface's indigo
+glyph should sit centred with even space around it.
+
+- **Terminal.** The `apple.terminal` outline drew a window inside the tile.
+  The tile is already the near-black squircle with a rim, so it is the screen
+  in both icon styles: the dark style's ramp and rim run whatever the window's
+  icon style is, and the glyph is `Text(">_")` in the system monospaced face
+  at semibold, in the white tile-symbol tone in the colour style and
+  `tileDarkGraphiteGlyph` in the dark style. It sits at the upper left the
+  way the macOS Terminal icon places its prompt, not on the tile centre.
+  `tilePromptLeading` / `tilePromptTop` (3 / 0) place the text frame so the
+  visible ink's left and top insets are equal at about a fifth of the tile;
+  the top token subtracts the line box's own lead. Measured at 2× (colour /
+  dark icon style): before the outline 27×21 and 28×22, centred; after the
+  prompt 21×15 at 8/8 px insets and 23×16 at 7/7 px, its centre 1.5 px left
+  and 4.5–5 px above the tile centre. The ink is 0.53–0.57 of the tile wide.
+- **Shortcuts.** `keyboard.fill` had uneven key holes and the owner asked for
+  the Command key. The symbol is `command` in the same grey family, at 14 pt
+  rather than 11.5 pt, because the glyph is square and thinner than the
+  keyboard. Measured at 2×: before 28×18; after 26×26, exactly on the tile
+  centre, 0.65 of the tile.
+- **Interface.** The 12 pt split glyph read cramped: 28×22 px in the 40 px
+  tile, 6 px at the sides and 9 px above and below. At 10.5 pt the ink is
+  24×19 px, 0.60 of the tile, with 8 px at the sides and 10–11 px above and
+  below, and its centre on the tile centre horizontally and 0.5 px low.
+- **Unchanged.** General, Remote Hosts, Notifications and Developer keep
+  their glyphs, sizes, offsets and families; the tile size, radius, ramps,
+  rims, row layout and the whole-pixel and ink-centring rules of D66 still
+  apply. The Terminal tile stays `accessibilityHidden`, as every tile is.
+
 ## D61 — Sidebar icons follow the system icon style, the status fill fits its icon, and both search fields share one height
 
 The owner said the sidebar tiles looked like another app's set and asked for

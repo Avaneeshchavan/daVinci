@@ -328,7 +328,8 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.groupGap` | 13 | gap between two sidebar groups |
 | `Settings.rowTextLeading` | 43.5 | row title leading edge from the sidebar edge |
 | `Settings.rowTileGap` | 7.5 | tile to title |
-| `Settings.tileRadius` × `tileSymbol` | 5 × 13 | tile shape and the base glyph size; `tileSymbolScale` gives each symbol a whole 0.5 pt size and `tileSymbolOffset` its measured 0.5 pt optical nudge |
+| `Settings.tileRadius` × `tileSymbol` | 5 × 13 | tile shape and the base glyph size; `tileSymbolScale` gives each symbol a whole 0.5 pt size (Terminal's sets its 10 pt prompt) and `tileSymbolOffset` its measured 0.5 pt optical nudge |
+| `Settings.tilePromptLeading` / `tilePromptTop` | 3 / 0 | the Terminal prompt's text-frame insets, so its visible ink sits equally one fifth of the tile in from the leading and top edges |
 | `Settings.tileStroke` × `tileStrokeAlpha` | 0.5 × 0.18 | the colour tile's white inner hairline |
 | `Settings.tileColourLift` / `tileColourShade` | 0.18 / 0.14 | the colour tile's ramp: the top lifts 18 % toward white and the bottom sinks 14 % toward black, so every family keeps a 25–45 level green step |
 | `Settings.tileDarkTop` / `tileDarkBottom` | `NSColor(white: 0.126)` / `NSColor(white: 0.086)` | the dark icon style's fixed near-black ramp, measured from the system's own dark icons at 2× (#202022 → #151617) |
@@ -1427,24 +1428,30 @@ or the empty pane paper while the first frame arrives.
   `Settings.tileSymbol` (13) scaled to a whole 0.5 pt size. In the dark style
   the tile is the fixed near-black `tileDarkTop` → `tileDarkBottom` squircle
   with a `tileDarkRimTop` / `tileDarkRimBottom` rim and the family colour's
-  dark-appearance glyph. The seven families and their symbols:
+  dark-appearance glyph. The seven families and their glyphs:
 
-  | Pane | Symbol | Family |
+  | Pane | Glyph | Family |
   |---|---|---|
   | General | `gear` | grey |
   | Remote Hosts | `network` | blue |
   | Interface | `rectangle.split.2x1.fill` | indigo |
-  | Terminal | `apple.terminal` | graphite |
-  | Shortcuts | `keyboard.fill` | grey |
+  | Terminal | `>_` prompt | graphite |
+  | Shortcuts | `command` | grey |
   | Notifications | `bell.badge.fill` | red |
   | Developer | `hammer.fill` | blue |
 
-  Every glyph is monochrome, centred by its ink on the tile centre in both
-  styles and appearances, and never touches the tile edge: its longer side is
-  0.62–0.72 of the tile, the keyboard's width 0.66–0.72, and the Terminal
-  frame's width 0.66–0.72. A per-symbol whole 0.5 pt point size and
-  `tileSymbolOffset` keep the edges on whole pixels at 2×. A tile starts at
-  16 pt and the title at 43.5 pt
+  Every symbol glyph is monochrome, centred by its ink on the tile centre in
+  both styles and appearances, and never touches the tile edge: its longer
+  side is 0.60–0.70 of the tile, Interface's about 0.60 and Shortcuts' about
+  0.65. A per-symbol whole 0.5 pt point size and `tileSymbolOffset` keep the
+  edges on whole pixels at 2×. Terminal is the one documented exception: it
+  has no SF Symbol. Its tile is the near-black screen in both icon styles,
+  with the dark style's rim, and it draws a light `>_` prompt at its upper
+  left in the system monospaced face at semibold, the way the macOS Terminal
+  icon places one. The prompt's ink is about 0.53 of the tile wide, and
+  `Settings.tilePromptLeading` / `Settings.tilePromptTop` (3 / 0) place
+  its text frame so the visible ink insets are equal at about a fifth of the
+  tile. A tile starts at 16 pt and the title at 43.5 pt
   (`Settings.rowTextLeading`), in `Font.body`, semibold when selected, on a
   `Height.settingsRow` (32) row. Groups are {General, Remote Hosts},
   {Interface}, {Terminal, Shortcuts, Notifications} and {Developer},
