@@ -1326,7 +1326,11 @@ into its system cascade by design.
   the first PostScript name, so the choice is stable. LastResort is excluded.
   The probes are `U+E0B0`, `U+E0A0`, `U+F015` and `U+F179`: private-use
   separators and icons a Powerline or status prompt prints, none mapped by
-  macOS. A symbol font covers all four.
+  macOS. A symbol font covers all four. The answer is bound to the set that
+  asked for it: a font made from the matched descriptor reports glyph 0 for
+  every other codepoint, so only the chosen PostScript name is kept and the
+  cascade descriptor is rebuilt from it. `FontCatalog` rebuilds its face by
+  name for the same reason.
 - **One face.** The cascade holds at most one face so icon weight and width
   stay consistent across a prompt. The face is added behind the primary face
   for all four roles and for the system face; advancing, ascent, descent and

@@ -141,6 +141,8 @@ enum FallbackFontChecks {
         check("fallback: Latin keeps the primary face", latinName == menloName)
         check("fallback: the cascade supplies the missing glyph", targetName == faceName)
 
+        probeCascadeChecks(check)
+
         for scale in [CGFloat(1), 2] {
             let cascaded = TerminalMetrics(
                 font: TerminalFont(
@@ -159,6 +161,37 @@ enum FallbackFontChecks {
                 cascaded == plain
             )
         }
+    }
+
+    /// A descriptor answered by a character-set query is bound to that set.
+    /// The cascade must cover every probe, not only the one that found the
+    /// face. This needs an installed symbol font, so CI prints a skip.
+    private static func probeCascadeChecks(_ check: (String, Bool) -> Void) {
+        let fallbacks = TerminalFallbackFonts.descriptors()
+        guard let descriptor = fallbacks.first,
+              let faceName = CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute) as? String
+        else {
+            print("skip: fallback probes — no installed symbol font")
+            return
+        }
+        let font = TerminalFont(family: "Menlo", size: 13, fallbackDescriptors: fallbacks)
+        let text = "\u{F179}\u{E0B0}\u{F015}\u{E0A0}"
+        let attributed = NSAttributedString(
+            string: text,
+            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font.regular]
+        )
+        let line = CTLineCreateWithAttributedString(attributed as CFAttributedString)
+        let names = (CTLineGetGlyphRuns(line) as? [CTRun] ?? []).compactMap { run -> String? in
+            let attributes = CTRunGetAttributes(run) as NSDictionary
+            guard let value = attributes[kCTFontAttributeName as String] else { return nil }
+            let object = value as CFTypeRef
+            guard CFGetTypeID(object) == CTFontGetTypeID() else { return nil }
+            return CTFontCopyPostScriptName(unsafeDowncast(object, to: CTFont.self)) as String
+        }
+        check(
+            "fallback: every probe draws from the chosen face",
+            !names.isEmpty && names.allSatisfy { $0 == faceName }
+        )
     }
 
     private static func cacheChecks(_ check: (String, Bool) -> Void) {

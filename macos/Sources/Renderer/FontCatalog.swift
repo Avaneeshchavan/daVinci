@@ -140,7 +140,7 @@ public final class FontCatalog {
         let descriptors = CTFontDescriptorCreateMatchingFontDescriptors(query, nil)
             as? [CTFontDescriptor] ?? []
 
-        var best: (name: String, monospaced: Bool, plain: Bool, descriptor: CTFontDescriptor)?
+        var best: (name: String, monospaced: Bool, plain: Bool)?
         for descriptor in descriptors {
             let font = CTFontCreateWithFontDescriptor(descriptor, size, nil)
             guard !isLastResort(font) else { continue }
@@ -148,19 +148,21 @@ public final class FontCatalog {
             let candidate = (
                 name: postScriptName(font),
                 monospaced: traits.contains(.traitMonoSpace),
-                plain: !traits.contains(.traitBold) && !traits.contains(.traitItalic),
-                descriptor: descriptor
+                plain: !traits.contains(.traitBold) && !traits.contains(.traitItalic)
             )
             if isBetter(candidate, than: best) {
                 best = candidate
             }
         }
-        return best.map { CTFontCreateWithFontDescriptor($0.descriptor, size, nil) }
+        // A font made from a character-set answer only reports glyphs for
+        // that set. Rebuild it by name so the face covers every cluster it
+        // is later asked for.
+        return best.map { CTFontCreateWithName($0.name as CFString, size, nil) }
     }
 
     private static func isBetter(
-        _ candidate: (name: String, monospaced: Bool, plain: Bool, descriptor: CTFontDescriptor),
-        than best: (name: String, monospaced: Bool, plain: Bool, descriptor: CTFontDescriptor)?
+        _ candidate: (name: String, monospaced: Bool, plain: Bool),
+        than best: (name: String, monospaced: Bool, plain: Bool)?
     ) -> Bool {
         guard let best else { return true }
         if candidate.monospaced != best.monospaced { return candidate.monospaced }

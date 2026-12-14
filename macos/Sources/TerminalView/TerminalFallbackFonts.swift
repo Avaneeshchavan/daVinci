@@ -55,31 +55,32 @@ public enum TerminalFallbackFonts {
 
     // MARK: - Lookup
 
-    private struct Match {
-        let face: TerminalFallbackFace
-        let descriptor: CTFontDescriptor
-    }
-
     private static func build() -> [CTFontDescriptor] {
         let perProbe = probes.map(matches(for:))
         guard let separatorProbe = perProbe.first else { return [] }
 
-        var common = Set(separatorProbe.map(\.face.postScriptName))
+        var common = Set(separatorProbe.map(\.postScriptName))
         for probe in perProbe.dropFirst() {
-            common.formIntersection(probe.map(\.face.postScriptName))
+            common.formIntersection(probe.map(\.postScriptName))
         }
 
-        let candidates = common.isEmpty
-            ? separatorProbe
-            : perProbe.flatMap { $0 }.filter { common.contains($0.face.postScriptName) }
-        guard let chosen = choose(from: candidates.map(\.face)) else { return [] }
-        guard let match = candidates.first(where: {
-            $0.face.postScriptName == chosen.postScriptName
-        }) else { return [] }
-        return [match.descriptor]
+        let candidates = (common.isEmpty ? separatorProbe : perProbe.flatMap { $0 })
+            .filter { common.isEmpty || common.contains($0.postScriptName) }
+        guard let chosen = choose(from: candidates) else { return [] }
+        return [TerminalFallbackFonts.cleanDescriptor(for: chosen)]
     }
 
-    private static func matches(for codepoint: UInt32) -> [Match] {
+    /// A descriptor answered by a character-set query is bound to that set: a
+    /// font made from it reports glyph 0 for every other codepoint, so a
+    /// cascade built from the answer would only cover the probe that found it.
+    /// Keep the PostScript name and rebuild a plain descriptor from it.
+    static func cleanDescriptor(for face: TerminalFallbackFace) -> CTFontDescriptor {
+        CTFontDescriptorCreateWithAttributes(
+            [kCTFontNameAttribute: face.postScriptName] as CFDictionary
+        )
+    }
+
+    private static func matches(for codepoint: UInt32) -> [TerminalFallbackFace] {
         guard let scalar = UnicodeScalar(codepoint) else { return [] }
         let characters = CFCharacterSetCreateWithCharactersInString(
             nil,
@@ -102,7 +103,7 @@ public enum TerminalFallbackFonts {
                 bold: traits.contains(.traitBold),
                 italic: traits.contains(.traitItalic)
             )
-            return Match(face: face, descriptor: descriptor)
+            return face
         }
     }
 
