@@ -72,10 +72,12 @@ enum SettingsChecks {
             controlCounts.values.allSatisfy { $0 == 1 }
         )
 
-        let symbols = sections.compactMap { SettingsView.symbol(for: $0) }
+        let panes = SettingsPane.allCases
+        let symbols = panes.compactMap(\.symbol)
         check(
-            "settings sidebar: every symbol resolves and is distinct",
-            symbols.count == sections.count
+            "settings sidebar: every symbol resolves and is distinct, Terminal excepted",
+            SettingsPane.terminal.symbol == nil
+                && symbols.count == panes.count - 1
                 && Set(symbols).count == symbols.count
                 && symbols.allSatisfy {
                     NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
@@ -85,9 +87,8 @@ enum SettingsChecks {
             "settings sidebar: the icon set is our own SF Symbols",
             symbols == [
                 "server.rack", "gear", "network",
-                "rectangle.split.2x1.fill", "apple.terminal",
-                "keyboard.fill", "bell.badge.fill",
-                "hammer.fill",
+                "rectangle.split.2x1.fill", "command",
+                "bell.badge.fill", "hammer.fill",
             ]
         )
         check(
@@ -275,10 +276,11 @@ enum SettingsChecks {
     private static func sidebarTileChecks(_ check: (String, Bool) -> Void) {
         let panes = SettingsPane.allCases
         check(
-            "settings sidebar: every pane symbol resolves",
-            panes.allSatisfy {
-                NSImage(systemSymbolName: $0.symbol, accessibilityDescription: nil) != nil
-            }
+            "settings sidebar: every pane has a resolving glyph, Terminal excepted",
+            panes.filter { $0.symbol == nil } == [.terminal]
+                && panes.compactMap(\.symbol).allSatisfy {
+                    NSImage(systemSymbolName: $0, accessibilityDescription: nil) != nil
+                }
         )
         let restrictions = URL(
             fileURLWithPath:
@@ -294,12 +296,13 @@ enum SettingsChecks {
         {
             check(
                 "settings sidebar: no pane symbol is restricted",
-                panes.allSatisfy { list[$0.symbol] == nil }
+                panes.compactMap(\.symbol).allSatisfy { list[$0] == nil }
             )
         }
         check(
-            "settings sidebar: the Terminal, Developer, General and Notifications glyphs",
-            SettingsPane.terminal.symbol == "apple.terminal"
+            "settings sidebar: Shortcuts is the Command key and Terminal has no symbol",
+            SettingsPane.terminal.symbol == nil
+                && SettingsPane.shortcuts.symbol == "command"
                 && SettingsPane.developer.symbol == "hammer.fill"
                 && SettingsPane.general.symbol == "gear"
                 && SettingsPane.notifications.symbol == "bell.badge.fill"
@@ -335,31 +338,74 @@ enum SettingsChecks {
                     for tile in tiles {
                         print(
                             String(
-                                format: "tile %@ %@ ink %.0fx%.0f ratio %.2f dx %+.1f dy %+.1f",
+                                format:
+                                    "tile %@ %@ ink %.0fx%.0f ratio %.2f dx %+.1f dy %+.1f insets %.1f/%.1f",
                                 label,
                                 tile.pane.rawValue,
                                 tile.width,
                                 tile.height,
                                 tile.ratio,
                                 tile.dx,
-                                tile.dy
+                                tile.dy,
+                                tile.leftInset,
+                                tile.topInset
                             )
                         )
                     }
+                    let symbolTiles = tiles.filter { $0.pane != .terminal }
                     check(
-                        "settings sidebar: every tile is ink-centred (\(label))",
-                        tiles.count == SettingsPane.groups.flatMap { $0 }.count
-                            && tiles.allSatisfy {
+                        "settings sidebar: every symbol tile is ink-centred (\(label))",
+                        symbolTiles.count == SettingsPane.groups.flatMap { $0 }.count - 1
+                            && symbolTiles.allSatisfy {
                                 abs($0.dx) <= 1 && abs($0.dy) <= 1
                             }
                     )
                     check(
-                        "settings sidebar: every tile keeps Apple's proportion (\(label))",
-                        tiles.count == SettingsPane.groups.flatMap { $0 }.count
-                            && tiles.allSatisfy {
+                        "settings sidebar: every symbol tile keeps Apple's proportion (\(label))",
+                        symbolTiles.count == SettingsPane.groups.flatMap { $0 }.count - 1
+                            && symbolTiles.allSatisfy {
                                 $0.ratio >= 0.55 && $0.ratio <= 0.78
                             }
                     )
+                    if let interface = tiles.first(where: { $0.pane == .interface }) {
+                        check(
+                            "settings sidebar: Interface's ink is about 0.60 of the tile (\(label))",
+                            interface.ratio >= 0.55 && interface.ratio <= 0.65
+                        )
+                    } else {
+                        check(
+                            "settings sidebar: Interface's ink is about 0.60 of the tile (\(label))",
+                            false
+                        )
+                    }
+                    if let shortcuts = tiles.first(where: { $0.pane == .shortcuts }) {
+                        check(
+                            "settings sidebar: Shortcuts' ink is about 0.65 of the tile (\(label))",
+                            shortcuts.ratio >= 0.60 && shortcuts.ratio <= 0.66
+                        )
+                    } else {
+                        check(
+                            "settings sidebar: Shortcuts' ink is about 0.65 of the tile (\(label))",
+                            false
+                        )
+                    }
+                    if let terminal = tiles.first(where: { $0.pane == .terminal }) {
+                        check(
+                            "settings sidebar: Terminal's prompt sits at the upper left (\(label))",
+                            abs(terminal.leftInset - terminal.topInset) <= 1
+                                && terminal.leftInset > 0
+                                && terminal.topInset > 0
+                                && terminal.dx < 0
+                                && terminal.dy < 0
+                                && terminal.ratio >= 0.48
+                                && terminal.ratio <= 0.58
+                        )
+                    } else {
+                        check(
+                            "settings sidebar: Terminal's prompt sits at the upper left (\(label))",
+                            false
+                        )
+                    }
                 }
             }
         }
@@ -388,6 +434,9 @@ enum SettingsChecks {
         var ratio: CGFloat {
             max(width, height) / tile
         }
+        /// The ink's visible inset from the tile's leading and top edges.
+        var leftInset: CGFloat { (tile - 1) / 2 + dx - (width - 1) / 2 }
+        var topInset: CGFloat { (tile - 1) / 2 + dy - (height - 1) / 2 }
     }
 
     /// Finds each group row's tile from the tokens the sidebar lays out with,
