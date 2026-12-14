@@ -30,10 +30,10 @@ enum TerminalPaneChecks {
     private static func fontDefaultChecks(_ check: (String, Bool) -> Void) {
         let config = AppConfig.default
         check(
-            "pane: the default terminal font is Menlo 12 regular",
+            "pane: the default terminal font is Menlo 12 at the face's own weight",
             config.terminalFontFamily == "Menlo"
                 && config.terminalFontSize == 12
-                && config.terminalFontWeight == .regular
+                && config.terminalFontWeight == .automatic
         )
         check(
             "pane: the documented default file selects Menlo",

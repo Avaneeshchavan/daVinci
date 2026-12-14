@@ -912,33 +912,18 @@ enum SettingsChecks {
     }
 
     private static func terminalCatalogChecks(_ check: (String, Bool) -> Void) {
-        let always = TerminalFontCatalog.choices(installed: [], current: "")
+        let none = TerminalFontCatalog.choices(installed: [], current: "")
         check(
-            "settings terminal: the curated font menu is at most ten entries",
-            always.count == TerminalFontCatalog.curated.count
-                && always.count <= 10
-                && always.allSatisfy { !$0.isExtra }
+            "settings terminal: with nothing installed only the system face is offered",
+            none == [TerminalFontCatalog.system] && TerminalFontCatalog.system.family.isEmpty
+        )
+        let listed = TerminalFontCatalog.choices(
+            installed: ["Zed Mono", "Fira Code", "Menlo", "Fira Code"],
+            current: ""
         )
         check(
-            "settings terminal: the curated families are sorted by name",
-            always.map(\.name) == always.map(\.name).sorted()
-        )
-        check(
-            "settings terminal: Menlo, JetBrains Mono and SF Mono are always offered",
-            always.contains { $0.family == "Menlo" }
-                && always.contains { $0.family == "JetBrains Mono" }
-                && TerminalFontCatalog.system.name == "SF Mono"
-                && TerminalFontCatalog.system.family.isEmpty
-                && always.contains { $0.family == TerminalFontCatalog.system.family }
-        )
-        check(
-            "settings terminal: optional families appear only when installed",
-            !always.contains { $0.family == "Fira Code" }
-                && !always.contains { $0.family == "Source Code Pro" }
-                && TerminalFontCatalog.choices(installed: ["Fira Code"], current: "")
-                    .contains { $0.family == "Fira Code" }
-                && !TerminalFontCatalog.choices(installed: ["Fira Code"], current: "")
-                    .contains { $0.family == "Source Code Pro" }
+            "settings terminal: every installed fixed-pitch family is offered once, sorted",
+            listed.map(\.family) == ["Fira Code", "Menlo", "", "Zed Mono"]
         )
         let missing = TerminalFontCatalog.choices(installed: ["Menlo"], current: "Iosevka")
         check(
@@ -961,32 +946,14 @@ enum SettingsChecks {
             CTFontManagerRegisterFontsForURL($0 as CFURL, .process, nil)
         }
         let jetBrains = TerminalFont(family: "JetBrains Mono", size: 12)
-        for choice in TerminalFontCatalog.curated where !choice.family.isEmpty {
+        for choice in TerminalFontCatalog.installedChoices() where !choice.family.isEmpty {
             let font = TerminalFont(family: choice.family, size: 12)
             check(
-                "settings terminal: curated family \(choice.name) resolves and is fixed pitch",
+                "settings terminal: listed family \(choice.name) resolves to itself and is fixed pitch",
                 (CTFontCopyFamilyName(font.regular) as String) == choice.family
                     && (font.regular as NSFont).isFixedPitch
             )
         }
-
-        let installedFamilies = Set(MonospacedFamilies.all())
-        let optionalInstalled = TerminalFontCatalog.optional
-            .filter { installedFamilies.contains($0.family) }
-            .map(\.family)
-        let installedMenu = TerminalFontCatalog.choices(
-            installed: Array(installedFamilies),
-            current: ""
-        )
-        let optionalShown = installedMenu
-            .filter { choice in
-                TerminalFontCatalog.optional.contains { $0.family == choice.family }
-            }
-            .map(\.family)
-        check(
-            "settings terminal: installed optional families follow the installed list",
-            optionalShown == optionalInstalled
-        )
 
         check(
             "settings terminal: the bundled JetBrains Mono faces resolve and are fixed pitch",
@@ -1007,23 +974,28 @@ enum SettingsChecks {
             encoding: .utf8
         )) ?? ""
         let contrastEdges = pane.components(separatedBy: "if contrast == .increased").count - 1
-        let smallSizes = pane.components(separatedBy: ".controlSize(.small)").count - 1
+        let boxes = pane.components(separatedBy: ".modifier(PopUpBox())").count - 1
         check(
-            "settings terminal: fields draw their edge only under Increase Contrast",
-            contrastEdges == 2
+            "settings terminal: the four pop-ups share one box whose edge shows only under Increase Contrast",
+            contrastEdges == 1 && boxes == 4
         )
         check(
-            "settings terminal: the steppers set a compact control size on the SwiftUI side",
-            smallSizes >= 2 && pane.contains("stepper.controlSize = .small")
+            "settings terminal: Weight is a pop-up of the family's weights, not a read-only field",
+            pane.contains("selection: weightBinding")
+                && pane.contains("TerminalFontFaces.weights(in:")
+                && !pane.contains("TerminalValueField")
         )
-        let fittedFrames = pane
-            .components(separatedBy: "TerminalMiniStepper.fittedSize.width").count - 1
-        let compactGaps = pane
-            .components(separatedBy: "DesignTokens.SettingsTerminal.fieldGlyphGapCompact")
-            .count - 1
         check(
-            "settings terminal: each stepper takes AppKit's fitting frame and the tight gaps stay measured",
-            fittedFrames >= 2 && compactGaps >= 2
+            "settings terminal: Font style lists the family's faces by PostScript name",
+            pane.contains("values: terminalFont.faces.map(\\.postScriptName)")
+                && !pane.contains("addItems(withTitles:")
+        )
+        check(
+            "settings terminal: the preview draws the faces a pane draws",
+            pane.contains("Font(faces.regular)")
+                && pane.contains("Font(faces.bold)")
+                && pane.contains("Font(faces.italic)")
+                && !pane.contains(".custom(")
         )
         check(
             "settings terminal: the font panel and Choose button are gone",
@@ -1134,7 +1106,7 @@ enum SettingsChecks {
         let font = TerminalFont(
             family: "Menlo",
             size: 13,
-            weight: .regular,
+            weight: .automatic,
             face: "",
             lineHeightPercent: 0
         )
@@ -2621,11 +2593,10 @@ enum SettingsChecks {
                 && source("SettingsTerminalPane.swift").contains(".fixedSize()")
         )
         check(
-            "settings parity: one bordered field per value, steppers inside",
-            source("SettingsTerminalPane.swift").contains("TerminalValueField(")
-                && source("SettingsTerminalPane.swift").contains("TerminalMiniStepper(")
-                && source("SettingsTerminalPane.swift").contains("TerminalStylePopUp(")
-                && DesignTokens.SettingsTerminal.valueFieldWidth == 80
+            "settings parity: every typography column is a native pop-up",
+            source("SettingsTerminalPane.swift").contains("TerminalStylePopUp(")
+                && source("SettingsTerminalPane.swift").contains("NSPopUpButton(")
+                && !source("SettingsTerminalPane.swift").contains("NSStepper")
         )
         check(
             "settings parity: the preview edge is quiet and monochrome",

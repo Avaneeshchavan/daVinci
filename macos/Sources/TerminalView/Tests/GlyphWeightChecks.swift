@@ -5,7 +5,7 @@ import Foundation
 import ImageIO
 import Metal
 
-/// The weight choices and the measured glyph quality. The histogram check
+/// The faces and weights a family offers, and the measured glyph quality. The histogram check
 /// renders the same 12 pt line through the Metal path and through CoreText,
 /// then compares how many pixels sit on an edge and how much ink the line
 /// uses. The committed PNGs are the evidence; `UPDATE_GOLDENS=1` rewrites
@@ -23,65 +23,84 @@ enum GlyphWeightChecks {
 
     // MARK: - Weights
 
+    /// Every expectation comes from the faces the font itself publishes: the
+    /// system family and Menlo, the app's default, each checked face by face
+    /// and weight by weight.
     private static func weightChecks(_ check: (String, Bool, String) -> Void) {
-        let regular = TerminalFont(weight: .regular)
-        let light = TerminalFont(weight: .light)
-        let medium = TerminalFont(weight: .medium)
-
-        func postScript(_ font: TerminalFont) -> String {
-            CTFontCopyPostScriptName(font.regular) as String
-        }
-        // The system monospaced family names its faces by weight; derive the
-        // expected PostScript name from the regular face instead of asking
-        // AppKit for the same weighted font the code under test asks for.
-        let regularName = postScript(regular)
-        func expected(_ suffix: String) -> String {
-            regularName.hasSuffix("-Regular")
-                ? String(regularName.dropLast("-Regular".count)) + "-\(suffix)"
-                : regularName
-        }
-
-        check(
-            "weight: light resolves the light system face",
-            postScript(light) == expected("Light"),
-            "\(postScript(light))"
-        )
-        check(
-            "weight: regular resolves the regular system face",
-            regularName == expected("Regular"),
-            regularName
-        )
-        check(
-            "weight: medium resolves the medium system face",
-            postScript(medium) == expected("Medium"),
-            "\(postScript(medium))"
-        )
-        func boldPostScript(_ font: TerminalFont) -> String {
-            CTFontCopyPostScriptName(font.bold) as String
+        for family in ["", "Menlo"] {
+            familyChecks(family, check)
         }
         check(
-            "weight: the default bold stays bold",
-            boldPostScript(regular) == expected("Bold"),
-            "bold is \(boldPostScript(regular))"
+            "weight: a family that is not installed draws the system face",
+            TerminalFont(family: "No Such Family 7f3a").regularFace?.postScriptName
+                == TerminalFont().regularFace?.postScriptName,
+            "\(String(describing: TerminalFont(family: "No Such Family 7f3a").regularFace))"
         )
+    }
+
+    private static func familyChecks(_ family: String, _ check: (String, Bool, String) -> Void) {
+        let label = family.isEmpty ? "system" : family
+        let base = TerminalFont(family: family, size: size)
+        let faces = base.faces
+        func postScript(_ font: CTFont) -> String { CTFontCopyPostScriptName(font) as String }
+        check("weight: \(label) publishes fixed-pitch faces", !faces.isEmpty, "\(faces.count)")
+        guard !faces.isEmpty else { return }
+
+        let normal = TerminalFontFaces.match(TerminalFontFaces.normalWeight, in: faces.filter { !$0.italic })
         check(
-            "weight: light uses a regular bold face",
-            boldPostScript(light) == expected("Regular"),
-            "bold is \(boldPostScript(light))"
-        )
-        check(
-            "weight: medium uses a semibold bold face",
-            boldPostScript(medium) == expected("Semibold"),
-            "bold is \(boldPostScript(medium))"
+            "weight: \(label) draws its normal face when nothing is set",
+            base.regularFace == normal && base.cssWeight == Int(TerminalFontFaces.normalWeight),
+            "\(postScript(base.regular)) at \(base.cssWeight)"
         )
 
-        let metrics = TerminalMetrics(font: regular, displayScale: scale)
-        check(
-            "weight: every face keeps the same cell",
-            TerminalMetrics(font: light, displayScale: scale).cellWidth == metrics.cellWidth
-                && TerminalMetrics(font: medium, displayScale: scale).cellWidth == metrics.cellWidth,
-            "\(metrics.cellWidth)"
-        )
+        for face in faces {
+            let chosen = TerminalFont(family: family, size: size, face: face.postScriptName)
+            check(
+                "weight: \(label) style \(face.styleName) draws that face",
+                chosen.regularFace == face
+                    && TerminalFontFaces.describe(chosen.regular).postScriptName == face.postScriptName
+                    && chosen.cssWeight == Int(face.weight.rounded()),
+                "\(postScript(chosen.regular)) at \(chosen.cssWeight)"
+            )
+            let byStyleName = TerminalFont(family: family, size: size, face: face.styleName)
+            check(
+                "weight: \(label) style name \(face.styleName) reads the same face",
+                faces.first { $0.styleName == face.styleName } == byStyleName.regularFace,
+                "\(String(describing: byStyleName.regularFace))"
+            )
+        }
+
+        let cell = TerminalMetrics(font: base, displayScale: scale).cellWidth
+        for italic in [false, true] {
+            let slant = faces.filter { $0.italic == italic }
+            guard !slant.isEmpty else { continue }
+            for weight in TerminalFontFaces.weights(in: faces, italic: italic) {
+                let slantBase = slant.first.map {
+                    TerminalFont(family: family, size: size, face: $0.postScriptName)
+                } ?? base
+                let setting = slantBase.setting(choosing: weight)
+                let font = TerminalFont(family: family, size: size, weight: setting.weight, face: setting.face)
+                let face = font.regularFace
+                let style = italic ? "italic" : "upright"
+                check(
+                    "weight: \(label) \(style) offers \(weight) and draws at it",
+                    face != nil && font.cssWeight == weight && face?.italic == italic,
+                    "\(postScript(font.regular)) at \(font.cssWeight)"
+                )
+                let boldWeight = TerminalFont.cssWeight(of: font.bold)
+                let heavier = slant.contains { $0.weight > Double(weight) + 0.5 || $0.weightAxis.map { $0.upperBound > Double(weight) } == true }
+                check(
+                    "weight: \(label) \(style) \(weight) bolds with a heavier face when the family has one",
+                    heavier ? boldWeight > weight : boldWeight >= weight,
+                    "bold \(postScript(font.bold)) at \(boldWeight)"
+                )
+                check(
+                    "weight: \(label) \(style) \(weight) keeps the cell",
+                    TerminalMetrics(font: font, displayScale: scale).cellWidth == cell,
+                    "\(TerminalMetrics(font: font, displayScale: scale).cellWidth) vs \(cell)"
+                )
+            }
+        }
     }
 
     // MARK: - Histogram
@@ -100,7 +119,7 @@ enum GlyphWeightChecks {
         palette: TerminalPalette,
         check: (String, Bool, String) -> Void
     ) {
-        let font = TerminalFont(weight: .regular)
+        let font = TerminalFont()
         let postScript = CTFontCopyPostScriptName(font.regular) as String
         let metrics = TerminalMetrics(font: font, displayScale: scale)
         let characters = Array(sample)

@@ -61,7 +61,7 @@ enum ConfigChecks {
         check("config: an empty file is the default", empty == AppConfig.default)
         check(
             "config: the default terminal weight is regular",
-            AppConfig.default.terminalFontWeight == .regular
+            AppConfig.default.terminalFontWeight == .automatic
                 && ConfigLoader.defaultFile.contains("terminal.font.size = 12")
         )
 
@@ -122,23 +122,34 @@ enum ConfigChecks {
             (try? ConfigLoader.parse(Data(escaped.utf8)))?.terminalFontFamily == "A\"B\\C"
         )
 
-        let weight = "terminal.font.weight = \"medium\"\n"
+        func parsedWeight(_ line: String) -> TerminalFontWeight? {
+            (try? ConfigLoader.parse(Data("terminal.font.weight = \(line)\n".utf8)))?.terminalFontWeight
+        }
         check(
-            "config: terminal.font.weight accepts light, regular and medium",
-            (try? ConfigLoader.parse(Data(weight.utf8)))?.terminalFontWeight == .medium
-                && (try? ConfigLoader.parse(Data("terminal.font.weight = \"light\"\n".utf8)))?
-                    .terminalFontWeight == .light
-                && (try? ConfigLoader.parse(Data("terminal.font.weight = \"regular\"\n".utf8)))?
-                    .terminalFontWeight == .regular
+            "config: terminal.font.weight takes any weight from 1 to 1000",
+            parsedWeight("450") == TerminalFontWeight(450)
+                && parsedWeight("1") == TerminalFontWeight(1)
+                && parsedWeight("1000") == TerminalFontWeight(1000)
+        )
+        check(
+            "config: an empty terminal weight keeps the face's own",
+            parsedWeight("\"\"") == .automatic && TerminalFontWeight.automatic.value == nil
+        )
+        check(
+            "config: the earlier weight names still read as CSS weights",
+            parsedWeight("\"light\"") == TerminalFontWeight(300)
+                && parsedWeight("\"regular\"") == TerminalFontWeight(400)
+                && parsedWeight("\"medium\"") == TerminalFontWeight(500)
         )
 
-        let badWeight = "# line 1\nterminal.font.weight = \"heavy\"\n"
-        let badWeightError = parseError(badWeight)
-        check(
-            "config: an unknown terminal weight names its line",
-            badWeightError?.line == 2
-                && badWeightError?.description.contains("terminal.font.weight") == true
-        )
+        for bad in ["\"heavy\"", "0", "1001", "4.5"] {
+            let badWeightError = parseError("# line 1\nterminal.font.weight = \(bad)\n")
+            check(
+                "config: terminal weight \(bad) is refused and names its line",
+                badWeightError?.line == 2
+                    && badWeightError?.description.contains("terminal.font.weight") == true
+            )
+        }
 
         let unknown = "# line 1\nappearance = \"system\"\n\nnope = true\n"
         let unknownError = parseError(unknown)

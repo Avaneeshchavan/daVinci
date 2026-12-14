@@ -10,60 +10,41 @@ extension TerminalFont {
     /// The app's default family. A family the user configured always wins;
     /// Menlo ships a real Bold face, so bold text is never synthesized.
     public static let defaultFamily = "Menlo"
-    /// The settings value that also selects the system face.
+    /// The menu label of the system monospaced face, the empty family. A
+    /// configured family that is not installed also falls back to it.
     public static let systemFamilyName = "SF Mono"
 
-    static func system(
-        size: CGFloat,
-        weight: TerminalFontWeight,
-        bold: Bool,
-        italic: Bool
-    ) -> CTFont {
-        let nsWeight = bold ? weight.boldWeight : weight.weight
-        let base = NSFont.monospacedSystemFont(ofSize: size, weight: nsWeight)
-        guard italic else { return base as CTFont }
-        let traits = CTFontSymbolicTraits.traitItalic
-        return CTFontCreateCopyWithSymbolicTraits(base as CTFont, size, nil, traits, traits) ?? (base as CTFont)
+    /// The system monospaced face at a terminal size. The size is the user's
+    /// terminal setting, not a chrome text style.
+    static func systemMonospaced(size: CGFloat) -> CTFont {
+        NSFont.monospacedSystemFont(ofSize: size, weight: .regular) as CTFont
     }
 }
 
-/// The regular face's weight. The bold face steps one heavier; the default
-/// regular keeps AppKit's bold, as before.
-public enum TerminalFontWeight: String, CaseIterable, Codable, Sendable {
-    case light
-    case regular
-    case medium
+/// The weight the terminal face draws at, on the 1–1000 scale fonts publish
+/// (OS/2 `usWeightClass`, the OpenType `wght` axis). `automatic` keeps the
+/// chosen face's own weight.
+public struct TerminalFontWeight: Hashable, Sendable {
+    public let value: Int?
 
-    public var title: String {
-        switch self {
-        case .light: "Light"
-        case .regular: "Regular"
-        case .medium: "Medium"
-        }
+    public static let automatic = TerminalFontWeight(value: nil)
+
+    public init(_ value: Int) {
+        self.value = min(1000, max(1, value))
     }
 
-    var weight: NSFont.Weight {
-        switch self {
-        case .light: .light
-        case .regular: .regular
-        case .medium: .medium
-        }
+    private init(value: Int?) {
+        self.value = value
     }
 
-    var boldWeight: NSFont.Weight {
-        switch self {
-        case .light: .regular
-        case .regular: .bold
-        case .medium: .semibold
-        }
-    }
-
-    /// The family face that carries this weight, when a family names one.
-    var faceSuffix: String {
-        switch self {
-        case .light: "Light"
-        case .regular: "Regular"
-        case .medium: "Medium"
+    /// The names older settings files used, read so they keep their meaning.
+    /// They are never written.
+    public init?(legacyName: String) {
+        switch legacyName {
+        case "light": self.init(300)
+        case "regular": self.init(400)
+        case "medium": self.init(500)
+        default: return nil
         }
     }
 }

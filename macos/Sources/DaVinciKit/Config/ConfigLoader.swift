@@ -42,12 +42,14 @@ public enum ConfigLoader {
     # keeps text readable and keeps metrics inside the renderer's budgets.
     terminal.font.size = 12
 
-    # Terminal font weight: "light", "regular" (default) or "medium". Bold
-    # text uses the next heavier face.
-    # terminal.font.weight = "regular"
+    # Terminal font weight from 1 through 1000, the scale fonts publish (400
+    # is regular, 700 bold). The family face nearest that weight is used, or
+    # exactly that weight on a variable face. Empty (default) keeps the
+    # chosen face's own weight. Bold text uses the CSS "bolder" weight.
+    # terminal.font.weight = 400
 
-    # A face of the family, by the name the font panel shows (default "").
-    # Empty lets terminal.font.weight choose the face.
+    # A face of the family, by its PostScript name or the style name the
+    # font shows (default ""). Empty uses the family's normal weight.
     # terminal.font.style = ""
 
     # A percentage adjustment to the face's own line, from -20 through 100
@@ -344,14 +346,7 @@ public enum ConfigLoader {
                 config.terminalFontSize = size
 
             case "terminal.font.weight":
-                let name = try string(value, key: key, line: lineNumber)
-                guard let weight = TerminalFontWeight(rawValue: name) else {
-                    throw ConfigError(
-                        line: lineNumber,
-                        reason: "terminal.font.weight must be \"light\", \"regular\" or \"medium\""
-                    )
-                }
-                config.terminalFontWeight = weight
+                config.terminalFontWeight = try fontWeight(value, key: key, line: lineNumber)
 
             case "terminal.font.style":
                 let style = try string(value, key: key, line: lineNumber)
@@ -638,6 +633,22 @@ public enum ConfigLoader {
             }
         }
         return true
+    }
+
+    /// A whole number from 1 through 1000, or a quoted string: empty for the
+    /// face's own weight, or a name older files wrote.
+    private static func fontWeight(_ value: String, key: String, line: Int) throws -> TerminalFontWeight {
+        let reason = "\(key) must be a whole number from 1 through 1000, or \"\""
+        if value.hasPrefix("\"") {
+            let text = try string(value, key: key, line: line)
+            if text.isEmpty { return .automatic }
+            if let legacy = TerminalFontWeight(legacyName: text) { return legacy }
+            throw ConfigError(line: line, reason: reason)
+        }
+        guard let number = Int(value), (1...1000).contains(number) else {
+            throw ConfigError(line: line, reason: reason)
+        }
+        return TerminalFontWeight(number)
     }
 
     private static func boolean(_ value: String, key: String, line: Int) throws -> Bool {

@@ -1554,3 +1554,29 @@ fractions of the cell height (0.08, 0.06 and 0.05).
   values. The shaped renderer's procedural tables are unused by the app; a
   follow-up removes them with their goldens.
 
+## D75 — Faces and weights come from the family's own fonts
+
+**Accepted.** The terminal font settings still held their own opinion of a
+family. Weight was three names (Light, Regular, Medium) mapped to AppKit
+weights and PostScript suffixes such as `-Light`, so most families could not
+change weight at all and Settings showed it read-only. The style pop-up
+dropped faces that shared a style name, which moved every later choice onto
+the wrong face, and the preview drew a font by name instead of the faces a
+pane builds. The font menu was a curated list of ten families.
+
+- `TerminalFontFaces` asks CoreText for the family's fixed-pitch faces and
+  reads each one's weight from its `wght` variation, then its axis default,
+  then OS/2 `usWeightClass`. A variable face also reports its `wght` axis.
+- `terminal.font.weight` is a CSS weight from 1 to 1000; empty keeps the
+  face's own. With no style and no weight, the family's CSS normal (400)
+  face draws. Faces are chosen with CSS Fonts 4 font matching; a weight
+  inside a variable face's axis draws at exactly that weight. Bold is the
+  family face at the CSS "bolder" weight; italic is the italic face nearest
+  the regular weight; CoreText's trait copy is used only when the family has
+  no such face. The old names read as 300, 400 and 500.
+- Settings lists every installed fixed-pitch family, the family's faces by
+  PostScript name, and the weights the faces publish plus each hundred along
+  a variable axis. The preview draws with the pane's own faces.
+- The system monospaced family has no public name. Its menu label stays
+  "SF Mono"; the setting stores the empty family, and its faces are read the
+  same way as any other.

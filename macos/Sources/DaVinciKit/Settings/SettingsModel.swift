@@ -239,7 +239,10 @@ public final class SettingsModel: ObservableObject {
         guard weight != lastSaved.terminalFontWeight else { return }
         var updated = lastSaved
         updated.terminalFontWeight = weight
-        save([.string("terminal.font.weight", weight.rawValue)], updated: updated)
+        // A number names a weight; the empty string keeps the face's own.
+        let edit = weight.value.map { ConfigEdit(key: "terminal.font.weight", value: String($0)) }
+            ?? .string("terminal.font.weight", "")
+        save([edit], updated: updated)
     }
 
     public func commitFontStyle() {

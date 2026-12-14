@@ -25,8 +25,8 @@ contract; P16.4 is the task that declares and freezes v1 after the remaining
 cross-version evidence lands. The beta pins the current generation so an
 accidental bump cannot ship unnoticed.
 
-`terminal.font.family` defaults to `"Menlo"` at `terminal.font.size = 12` with
-the regular weight. An empty family selects the system monospaced face, which
+`terminal.font.family` defaults to `"Menlo"` at `terminal.font.size = 12` in
+Menlo's own normal face. An empty family selects the system monospaced face, which
 the picker lists as "SF Mono", so that choice stays available. When the chosen
 face lacks a glyph, daVinci draws it from an installed fixed-pitch face that
 has it; a private-use prompt glyph is never a box.
@@ -58,8 +58,8 @@ an older file without them still loads:
 | `terminal.cursor.color` | `"text"` / `"accent"` | `"text"` | fill the cursor with the text colour or the accent |
 | `terminal.cursor.blink` | `"off"` / `"slow"` / `"normal"` / `"fast"`, or the old `true` / `false` | `"normal"` | blink speed, unless a program changes it; true is normal, false is off |
 | `terminal.mouse.hideWhileTyping` | `true` / `false` | `true` | hide the pointer while typing until it moves |
-| `terminal.font.weight` | `"light"` / `"regular"` / `"medium"` | `"regular"` | regular face weight; bold steps one heavier |
-| `terminal.font.style` | a face name | `""` | the face inside the family; empty lets the weight choose |
+| `terminal.font.weight` | 1 through 1000, or `""` | `""` | CSS weight of regular text; empty keeps the face's own; bold is the family's "bolder" face; the old names still read as 300, 400 and 500 |
+| `terminal.font.style` | a face's PostScript or style name | `""` | the face inside the family; empty lets the weight choose, else the family's normal face |
 | `terminal.font.lineHeight` | −20 through 100 | `0` | percentage adjustment to the face's own line; the PTY gets the new rows |
 | `terminal.cursor.style` | `"block"` / `"bar"` / `"underline"` | `"block"` | cursor shape, unless a program chooses one |
 | `terminal.cursor.forceStyle` | `true` / `false` | `false` | keep the chosen shape when a program asks for another; drawing only |

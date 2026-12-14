@@ -19,9 +19,13 @@ public struct TerminalFont: @unchecked Sendable {
     public let italic: CTFont
     public let boldItalic: CTFont
     public let weight: TerminalFontWeight
-    /// The face the family supplies for regular text, when one was chosen.
-    /// Empty means the weight setting picks the face.
+    /// The face setting: a PostScript or style name of the family. Empty means
+    /// the weight setting, or the family's normal weight, picks the face.
     public let face: String
+    /// The family face regular text draws from, as its font describes it.
+    public let regularFace: TerminalFontFace?
+    /// Every fixed-pitch face of the family this font draws from.
+    public let faces: [TerminalFontFace]
     /// `terminal.font.lineHeight`: a percentage of the face's own line added
     /// below and above the glyph. Zero keeps the measured line.
     public let lineHeightPercent: CGFloat
@@ -29,110 +33,138 @@ public struct TerminalFont: @unchecked Sendable {
     public init(
         family: String = "",
         size: CGFloat = TerminalFont.defaultSize,
-        weight: TerminalFontWeight = .regular,
+        weight: TerminalFontWeight = .automatic,
         face: String = "",
         lineHeightPercent: CGFloat = TerminalLineHeight.defaultPercent
     ) {
         self.weight = weight
         self.face = face
         self.lineHeightPercent = TerminalLineHeight.clamped(lineHeightPercent)
-        // A missing or proportional family would spread glyphs across cells
-        // sized for its widest letter, so anything else uses the system face.
-        let base = family.isEmpty || family == TerminalFont.systemFamilyName
+        // Every face comes from the family's own fixed-pitch faces and the
+        // weights they publish. A missing or proportional family would spread
+        // glyphs across cells sized for its widest letter, so it falls back
+        // to the system monospaced family. Glyphs these faces and CoreText's
+        // cascade cannot draw are resolved per cluster at draw time.
+        let resolved = TerminalFont.resolvedFamily(family)
+        let faces = TerminalFontFaces.faces(family: resolved)
+        let upright = faces.filter { !$0.italic }
+        let italics = faces.filter(\.italic)
+
+        let named = face.isEmpty
             ? nil
-            : TerminalFont.monospaced(family: family, size: size)
-        // Glyphs these faces and CoreText's cascade cannot draw are resolved
-        // per cluster at draw time; see TerminalFallbackFonts.
-        guard let base else {
-            self.regular = TerminalFont.system(size: size, weight: weight, bold: false, italic: false)
-            self.bold = TerminalFont.system(size: size, weight: weight, bold: true, italic: false)
-            self.italic = TerminalFont.system(size: size, weight: weight, bold: false, italic: true)
-            self.boldItalic = TerminalFont.system(size: size, weight: weight, bold: true, italic: true)
+            : faces.first { $0.postScriptName == face || $0.styleName == face }
+        let requested = weight.value.map(Double.init)
+        let regular: (face: TerminalFontFace, weight: Double)?
+        if let named {
+            regular = (named, requested.flatMap { named.weightAxis?.contains($0) == true ? $0 : nil } ?? named.weight)
+        } else if let requested {
+            regular = TerminalFont.pick(requested, in: upright)
+        } else {
+            // A family's default is its normal weight, as CSS defines it.
+            regular = TerminalFont.pick(TerminalFontFaces.normalWeight, in: upright)
+        }
+        self.faces = faces
+        self.regularFace = regular?.face
+        guard let regular else {
+            let fallback = TerminalFont.systemMonospaced(size: size)
+            self.regular = fallback
+            self.bold = TerminalFont.styled(fallback, .traitBold) ?? fallback
+            self.italic = TerminalFont.styled(fallback, .traitItalic) ?? fallback
+            self.boldItalic = TerminalFont.styled(self.bold, .traitItalic) ?? self.bold
             return
         }
-        let chosen = face.isEmpty
-            ? nil
-            : TerminalFont.memberFace(family: family, face: face, size: size)
-        let regular = chosen
-            ?? TerminalFont.weightedFace(family: family, size: size, suffix: weight.faceSuffix)
-            ?? base
-        self.regular = regular
-        let boldFace = TerminalFont.weightedFace(family: family, size: size, suffix: "Bold")
-        self.bold = boldFace ?? TerminalFont.styled(regular, .traitBold) ?? regular
-        self.italic = TerminalFont.styled(regular, .traitItalic) ?? regular
-        self.boldItalic = TerminalFont.styled(self.bold, .traitItalic) ?? self.bold
+
+        let slant = regular.face.italic ? italics : upright
+        let regularFont = TerminalFont.font(regular.face, weight: regular.weight, size: size)
+        let bolder = TerminalFontFaces.bolder(regular.weight)
+        let boldFont = TerminalFont.pick(bolder, in: slant)
+            .flatMap { $0.weight > regular.weight ? $0 : nil }
+            .map { TerminalFont.font($0.face, weight: $0.weight, size: size) }
+            ?? TerminalFont.styled(regularFont, .traitBold)
+            ?? regularFont
+        let boldWeight = TerminalFontFaces.weight(of: boldFont)
+        // Italic text takes the italic face nearest the regular weight; a
+        // family without one gets CoreText's own italic of the same face.
+        let italicFont = (regular.face.italic ? nil : TerminalFont.pick(regular.weight, in: italics))
+            .map { TerminalFont.font($0.face, weight: $0.weight, size: size) }
+            ?? TerminalFont.styled(regularFont, .traitItalic)
+            ?? regularFont
+        let boldItalicFont = (regular.face.italic ? nil : TerminalFont.pick(boldWeight, in: italics))
+            .map { TerminalFont.font($0.face, weight: $0.weight, size: size) }
+            ?? TerminalFont.styled(boldFont, .traitItalic)
+            ?? boldFont
+        self.regular = regularFont
+        self.bold = boldFont
+        self.italic = italicFont
+        self.boldItalic = boldItalicFont
     }
 
-    /// The CSS-style numeric weight of the regular face: 400 for a regular
-    /// face, 700 for a bold one. It reads the font's own weight trait, so a
-    /// named face reports its real weight rather than a label.
+    /// The `terminal.font.style` and `terminal.font.weight` that draw this
+    /// family at `weight` in the current slant. A face published at that
+    /// weight is chosen by name and keeps its own weight; otherwise the
+    /// nearest variable face whose axis covers it is drawn at that weight.
+    public func setting(choosing weight: Int) -> (face: String, weight: TerminalFontWeight) {
+        let italic = regularFace?.italic ?? false
+        let slant = faces.filter { $0.italic == italic }
+        if let named = slant.first(where: { Int($0.weight.rounded()) == weight }) {
+            return (named.postScriptName, .automatic)
+        }
+        let target = Double(weight)
+        let variable = slant
+            .filter { $0.weightAxis?.contains(target) == true }
+            .min { abs($0.weight - target) < abs($1.weight - target) }
+        return ((variable ?? regularFace)?.postScriptName ?? face, TerminalFontWeight(weight))
+    }
+
+    /// The weight the regular face draws at, on the 1–1000 scale.
     public var cssWeight: Int {
         TerminalFont.cssWeight(of: regular)
     }
 
     public static func cssWeight(of font: CTFont) -> Int {
-        let descriptor = CTFontCopyFontDescriptor(font)
-        let traits = CTFontDescriptorCopyAttribute(descriptor, kCTFontTraitsAttribute)
-            as? [String: Any]
-        let normalized = (traits?[kCTFontWeightTrait as String] as? NSNumber)?.doubleValue ?? 0
-        let scale: [(weight: Int, value: Double)] = [
-            (100, -0.80), (200, -0.60), (300, -0.40), (400, 0.00),
-            (500, 0.23), (600, 0.30), (700, 0.40), (800, 0.56), (900, 0.62),
-        ]
-        return scale.min {
-            abs($0.value - normalized) < abs($1.value - normalized)
-        }?.weight ?? 400
+        Int(TerminalFontFaces.weight(of: font).rounded())
     }
 
-    /// A named face of the family, by PostScript name or the face label the
-    /// font panel shows. Only a monospaced face of the same family is accepted,
-    /// so a stale setting can never stretch the grid.
-    static func memberFace(family: String, face: String, size: CGFloat) -> CTFont? {
-        if let members = NSFontManager.shared.availableMembers(ofFontFamily: family) {
-            for member in members where member.count >= 2 {
-                let postScript = member[0] as? String
-                let label = member[1] as? String
-                guard postScript == face || label == face, let postScript else { continue }
-                if let font = NSFont(name: postScript, size: size) {
-                    let typed = font as CTFont
-                    if isMonospaced(typed, family: family) { return typed }
-                }
-            }
+    /// The installed family a setting names: a family name, or the PostScript
+    /// name of one of its faces. Empty when it names nothing fixed-pitch, so
+    /// the system monospaced family is used.
+    static func resolvedFamily(_ family: String) -> String {
+        guard !family.isEmpty else { return "" }
+        if !TerminalFontFaces.faces(family: family).isEmpty { return family }
+        let named = CTFontCreateWithName(family as CFString, defaultSize, nil)
+        guard (CTFontCopyPostScriptName(named) as String).caseInsensitiveCompare(family) == .orderedSame,
+              CTFontGetSymbolicTraits(named).contains(.traitMonoSpace)
+        else { return "" }
+        return CTFontCopyFamilyName(named) as String
+    }
+
+    /// A face and the weight to draw it at: a named face at that weight, else
+    /// a variable face whose axis covers it at exactly that weight, else the
+    /// face CSS matching picks at its own weight.
+    private static func pick(
+        _ weight: Double,
+        in faces: [TerminalFontFace]
+    ) -> (face: TerminalFontFace, weight: Double)? {
+        // A face the font names at that weight, to the unit the setting holds.
+        if let named = faces.first(where: { abs($0.weight - weight) < 0.5 }) {
+            return (named, named.weight)
         }
-        let direct = CTFontCreateWithName(face as CFString, size, nil)
-        return isMonospaced(direct, family: family) ? direct : nil
+        if let variable = faces.first(where: { $0.weightAxis?.contains(weight) == true }) {
+            return (variable, weight)
+        }
+        return TerminalFontFaces.match(weight, in: faces).map { ($0, $0.weight) }
     }
 
-    /// Resolves a family by name, then by PostScript name, and accepts it only
-    /// when the face is monospaced.
-    static func monospaced(family: String, size: CGFloat) -> CTFont? {
-        let descriptor = CTFontDescriptorCreateWithAttributes(
-            [kCTFontFamilyNameAttribute: family] as CFDictionary
+    /// The face at `size`, at `weight` along its axis when it is variable.
+    private static func font(_ face: TerminalFontFace, weight: Double, size: CGFloat) -> CTFont {
+        let font = CTFontCreateWithName(face.postScriptName as CFString, size, nil)
+        guard face.weightAxis != nil, weight != face.weight else { return font }
+        let descriptor = CTFontDescriptorCreateCopyWithVariation(
+            CTFontCopyFontDescriptor(font),
+            NSNumber(value: TerminalFontFaces.weightAxisTag),
+            weight
         )
-        let candidates = [
-            CTFontCreateWithFontDescriptor(descriptor, size, nil),
-            CTFontCreateWithName(family as CFString, size, nil),
-            CTFontCreateWithName("\(family)-Regular" as CFString, size, nil),
-        ]
-        return candidates.first { isMonospaced($0, family: family) }
-    }
-
-    /// A named face of the same monospaced family, such as "Menlo-Bold" or
-    /// "Menlo-Light". Returns nil when the family has no such face.
-    static func weightedFace(family: String, size: CGFloat, suffix: String) -> CTFont? {
-        [
-            CTFontCreateWithName("\(family)-\(suffix)" as CFString, size, nil),
-            CTFontCreateWithName("\(family) \(suffix)" as CFString, size, nil),
-        ].first { isMonospaced($0, family: family) }
-    }
-
-    private static func isMonospaced(_ font: CTFont, family: String) -> Bool {
-        let actualFamily = CTFontCopyFamilyName(font) as String
-        let actualName = CTFontCopyPostScriptName(font) as String
-        let named = actualFamily.caseInsensitiveCompare(family) == .orderedSame
-            || actualName.caseInsensitiveCompare(family) == .orderedSame
-            || actualName.caseInsensitiveCompare("\(family)-Regular") == .orderedSame
-        return named && CTFontGetSymbolicTraits(font).contains(.traitMonoSpace)
+        return CTFontCreateWithFontDescriptor(descriptor, size, nil)
     }
 
     private static func styled(_ font: CTFont, _ traits: CTFontSymbolicTraits) -> CTFont? {

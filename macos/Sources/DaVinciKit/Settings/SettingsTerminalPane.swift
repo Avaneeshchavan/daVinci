@@ -11,8 +11,6 @@ struct TerminalPane: View {
     @ObservedObject var model: SettingsModel
     var query = ""
 
-    @Environment(\.settingsSurface) private var surface
-    @Environment(\.colorSchemeContrast) private var contrast
     @State private var installedFamilies: [String] = []
 
     private var filter: SettingsSearchFilter {
@@ -210,32 +208,11 @@ struct TerminalPane: View {
             if showsStyle {
                 column("Font style", width: DesignTokens.SettingsTerminal.styleWidth) {
                     TerminalStylePopUp(
-                        titles: [weightTitle] + faces.map(\.label),
-                        values: [""] + faces.map(\.label),
+                        titles: terminalFont.faces.map(\.styleName),
+                        values: terminalFont.faces.map(\.postScriptName),
                         selection: styleBinding
                     )
-                    .padding(.leading, DesignTokens.SettingsTerminal.stylePopUpInset)
-                    .padding(.trailing, DesignTokens.SettingsTerminal.stylePopUpTrailingInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(
-                        RoundedRectangle(
-                            cornerRadius: DesignTokens.Radius.control,
-                            style: .continuous
-                        )
-                        .fill(surface.field)
-                    )
-                    .overlay {
-                        if contrast == .increased {
-                            RoundedRectangle(
-                                cornerRadius: DesignTokens.Radius.control,
-                                style: .continuous
-                            )
-                            .strokeBorder(
-                                Color(nsColor: .separatorColor),
-                                lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
-                            )
-                        }
-                    }
+                    .modifier(PopUpBox())
                 }
             }
             if showsStyle && (showsSize || showsLineHeight) {
@@ -248,50 +225,20 @@ struct TerminalPane: View {
                         values: sizeChoices.map(String.init),
                         selection: sizePopupBinding
                     )
-                    .padding(.leading, DesignTokens.SettingsTerminal.stylePopUpInset)
-                    .padding(.trailing, DesignTokens.SettingsTerminal.stylePopUpTrailingInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(
-                        RoundedRectangle(
-                            cornerRadius: DesignTokens.Radius.control,
-                            style: .continuous
-                        )
-                        .fill(surface.field)
-                    )
-                    .overlay {
-                        if contrast == .increased {
-                            RoundedRectangle(
-                                cornerRadius: DesignTokens.Radius.control,
-                                style: .continuous
-                            )
-                            .strokeBorder(
-                                Color(nsColor: .separatorColor),
-                                lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
-                            )
-                        }
-                    }
+                    .modifier(PopUpBox())
                 }
             }
             if showsSize {
                 columnDivider
             }
             column("Weight", width: DesignTokens.SettingsTerminal.weightWidth) {
-                TerminalValueField(
-                    glyph: "line.3.horizontal",
-                    dimmed: true,
-                    glyphGap: DesignTokens.SettingsTerminal.fieldGlyphGapCompact
-                ) {
-                    Text("\(currentWeight)")
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(
-                    width: DesignTokens.SettingsTerminal.valueFieldWidth,
-                    height: DesignTokens.SettingsTerminal.controlHeight
+                TerminalStylePopUp(
+                    titles: weightChoices.map(String.init),
+                    values: weightChoices.map(String.init),
+                    selection: weightBinding
                 )
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Weight \(currentWeight)")
+                .modifier(PopUpBox())
+                .accessibilityLabel("Weight")
             }
             if showsLineHeight {
                 columnDivider
@@ -303,28 +250,7 @@ struct TerminalPane: View {
                         values: lineHeightChoices.map(String.init),
                         selection: lineHeightPopupBinding
                     )
-                    .padding(.leading, DesignTokens.SettingsTerminal.stylePopUpInset)
-                    .padding(.trailing, DesignTokens.SettingsTerminal.stylePopUpTrailingInset)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(
-                        RoundedRectangle(
-                            cornerRadius: DesignTokens.Radius.control,
-                            style: .continuous
-                        )
-                        .fill(surface.field)
-                    )
-                    .overlay {
-                        if contrast == .increased {
-                            RoundedRectangle(
-                                cornerRadius: DesignTokens.Radius.control,
-                                style: .continuous
-                            )
-                            .strokeBorder(
-                                Color(nsColor: .separatorColor),
-                                lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
-                            )
-                        }
-                    }
+                    .modifier(PopUpBox())
                 }
             }
             Spacer(minLength: 0)
@@ -358,23 +284,28 @@ struct TerminalPane: View {
         )
     }
 
-    private var weightTitle: String {
-        model.fontWeight.title
-    }
-
-    private var currentWeight: Int {
-        TerminalFaceCatalog.weight(
+    /// The font a pane builds from the current settings. Style and Weight
+    /// list what this font's family offers and show what it draws.
+    private var terminalFont: TerminalFont {
+        TerminalFont(
             family: model.fontFamily,
-            style: model.fontStyle,
-            size: model.fontSize,
-            weight: model.fontWeight
+            size: CGFloat(model.fontSize),
+            weight: model.fontWeight,
+            face: model.fontStyle
         )
     }
 
-    /// The faces of the current family, so the style pop-up can pick one. A
-    /// family with no reported members leaves the weight setting in charge.
-    private var faces: [TerminalFace] {
-        TerminalFaceCatalog.faces(family: model.fontFamily)
+    /// The weights the family offers in the drawn face's slant, plus the one
+    /// drawn when a hand-edited setting names another.
+    private var weightChoices: [Int] {
+        let font = terminalFont
+        let italic = font.regularFace?.italic ?? false
+        var weights = TerminalFontFaces.weights(in: font.faces, italic: italic)
+        if !weights.contains(font.cssWeight) {
+            weights.append(font.cssWeight)
+            weights.sort()
+        }
+        return weights
     }
 
     /// Choosing a family clears a named face that belonged to the old family
@@ -386,16 +317,38 @@ struct TerminalPane: View {
                 guard family != model.fontFamily else { return }
                 model.fontFamily = family
                 model.fontStyle = ""
+                model.fontWeight = .automatic
                 model.commitFontFamily()
                 model.commitFontStyle()
+                model.commitFontWeight()
             }
         )
     }
 
+    /// A face is a weight too, so choosing one hands the weight back to it.
     private var styleBinding: Binding<String> {
         Binding(
-            get: { model.fontStyle },
-            set: { model.fontStyle = $0; model.commitFontStyle() }
+            get: { terminalFont.regularFace?.postScriptName ?? "" },
+            set: { postScript in
+                model.fontStyle = postScript
+                model.fontWeight = .automatic
+                model.commitFontStyle()
+                model.commitFontWeight()
+            }
+        )
+    }
+
+    private var weightBinding: Binding<String> {
+        Binding(
+            get: { String(terminalFont.cssWeight) },
+            set: { text in
+                guard let weight = Int(text) else { return }
+                let setting = terminalFont.setting(choosing: weight)
+                model.fontStyle = setting.face
+                model.fontWeight = setting.weight
+                model.commitFontStyle()
+                model.commitFontWeight()
+            }
         )
     }
 
@@ -451,50 +404,12 @@ struct TerminalPane: View {
     }
 }
 
-/// A named face of one family.
-struct TerminalFace: Identifiable, Hashable {
-    let label: String
-    let postScript: String
-
-    var id: String { postScript }
-}
-
-/// The fixed-pitch faces of one family, from the system font manager.
-@MainActor
-enum TerminalFaceCatalog {
-    static func faces(family: String) -> [TerminalFace] {
-        guard !family.isEmpty,
-              let members = NSFontManager.shared.availableMembers(ofFontFamily: family)
-        else { return [] }
-        return members.compactMap { member in
-            guard member.count >= 2,
-                  let postScript = member[0] as? String,
-                  let label = member[1] as? String,
-                  let font = NSFont(name: postScript, size: DesignTokens.Font.monoSize),
-                  font.isFixedPitch
-            else { return nil }
-            return TerminalFace(label: label, postScript: postScript)
-        }
-    }
-
-    /// The numeric weight of the face the terminal currently draws with. It
-    /// reads the face's own trait, so the field reflects it rather than a label.
-    static func weight(family: String, style: String, size: Double, weight: TerminalFontWeight) -> Int {
-        TerminalFont(
-            family: family,
-            size: CGFloat(size),
-            weight: weight,
-            face: style
-        ).cssWeight
-    }
-}
-
 /// One font choice. The empty family is the system monospaced face, which the
 /// terminal calls "SF Mono"; every other entry is a named fixed-pitch family.
 public struct TerminalFontChoice: Identifiable, Equatable, Sendable {
     public let name: String
     public let family: String
-    /// A configured family outside the curated list, offered last so the
+    /// A configured family that is not installed, offered last so the
     /// setting is never silently replaced.
     public let isExtra: Bool
 
@@ -507,31 +422,11 @@ public struct TerminalFontChoice: Identifiable, Equatable, Sendable {
     }
 }
 
-/// The font menu's order: fixed-pitch families sorted by name. Six ship with
-/// macOS, the system face and the bundled face are always offered, and two
-/// more appear only when the user installed them. A family still set in the
-/// file but outside the list stays selectable at the bottom.
+/// The font menu: the system face and every installed fixed-pitch family,
+/// sorted by name. A family still set in the file but not installed stays
+/// selectable at the bottom.
 public enum TerminalFontCatalog {
     public static let system = TerminalFontChoice(name: "SF Mono", family: "")
-
-    /// The eight entries always in the menu: the system face, the bundled
-    /// face and the fixed-pitch families macOS ships.
-    public static let curated: [TerminalFontChoice] = [
-        TerminalFontChoice(name: "Andale Mono", family: "Andale Mono"),
-        TerminalFontChoice(name: "Courier", family: "Courier"),
-        TerminalFontChoice(name: "Courier New", family: "Courier New"),
-        TerminalFontChoice(name: "JetBrains Mono", family: "JetBrains Mono"),
-        TerminalFontChoice(name: "Menlo", family: "Menlo"),
-        TerminalFontChoice(name: "Monaco", family: "Monaco"),
-        TerminalFontChoice(name: "PT Mono", family: "PT Mono"),
-        system,
-    ]
-
-    /// Families the menu offers only when they are installed.
-    public static let optional: [TerminalFontChoice] = [
-        TerminalFontChoice(name: "Fira Code", family: "Fira Code"),
-        TerminalFontChoice(name: "Source Code Pro", family: "Source Code Pro"),
-    ]
 
     @MainActor
     public static func installedChoices(current: String = "") -> [TerminalFontChoice] {
@@ -542,9 +437,10 @@ public enum TerminalFontCatalog {
         installed: [String],
         current: String = ""
     ) -> [TerminalFontChoice] {
-        let installedFamilies = Set(installed)
-        var choices = curated + optional.filter { installedFamilies.contains($0.family) }
-        choices.sort { $0.name < $1.name }
+        // The system face and every installed fixed-pitch family, including
+        // the faces the app bundles; nothing is listed that is not installed.
+        var choices = [system] + Set(installed).map { TerminalFontChoice(name: $0, family: $0) }
+        choices.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         if !current.isEmpty, !choices.contains(where: { $0.family == current }) {
             choices.append(TerminalFontChoice(name: current, family: current, isExtra: true))
         }
@@ -578,20 +474,10 @@ private struct TerminalPreview: View {
         }
     }
 
-    private var font: Font {
-        if let face = resolvedName {
-            return .custom(face, fixedSize: size)
-        }
-        return .system(size: size, design: .monospaced)
-    }
-
-    private var resolvedName: String? {
-        guard !family.isEmpty else { return nil }
-        if let match = TerminalFaceCatalog.faces(family: family)
-            .first(where: { $0.label == style || $0.postScript == style }) {
-            return match.postScript
-        }
-        return family
+    /// The faces a pane draws with, so the preview follows Style and Weight
+    /// exactly, including bold and italic picked from the family.
+    private var terminalFont: TerminalFont {
+        TerminalFont(family: family, size: CGFloat(size), weight: weight, face: style)
     }
 
     private var lineSpacing: CGFloat {
@@ -599,16 +485,17 @@ private struct TerminalPreview: View {
     }
 
     var body: some View {
+        let faces = terminalFont
         VStack(alignment: .leading, spacing: DesignTokens.Space.xxs + lineSpacing) {
             Text("~/src/davinci main $ swift build && swift test")
             Text("src/main.swift:4: warning: 'run' is deprecated")
             HStack(spacing: 0) {
-                Text("Build complete").bold()
-                Text(" in 1.24 s").italic()
+                Text("Build complete").font(Font(faces.bold))
+                Text(" in 1.24 s").font(Font(faces.italic))
             }
         }
         .foregroundStyle(palette.foreground.swiftUIColor)
-        .font(font)
+        .font(Font(faces.regular))
         .lineLimit(1)
         .minimumScaleFactor(0.8)
         .padding(DesignTokens.SettingsTerminal.previewPadding)
@@ -804,124 +691,36 @@ struct CursorPreview: View {
     }
 }
 
-/// One filled value field: a leading glyph, the value content and, when the
-/// value steps, a small stepper flush inside the field's trailing edge. The
-/// system draws the stepper; only the field's fill is laid out here. There is
-/// no at-rest border, so the glyph and stepper share one 23 pt box on every
-/// column; Increase Contrast draws the separator edge back.
-private struct TerminalValueField<Content: View>: View {
-    let glyph: String
-    var dimmed = false
-    var glyphGap: CGFloat = DesignTokens.SettingsTerminal.fieldGlyphGap
-    @ViewBuilder var content: Content
+/// The filled box the Font style, Font size and Weight pop-ups sit on. Its
+/// edge shows only under Increase Contrast.
+private struct PopUpBox: ViewModifier {
     @Environment(\.settingsSurface) private var surface
     @Environment(\.colorSchemeContrast) private var contrast
 
-    var body: some View {
-        HStack(spacing: glyphGap) {
-            Image(systemName: glyph)
-                .font(.system(size: DesignTokens.SettingsTerminal.fieldGlyph))
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            content
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .padding(.leading, DesignTokens.SettingsTerminal.fieldLeadingInset)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            RoundedRectangle(
-                cornerRadius: DesignTokens.Radius.control,
-                style: .continuous
-            )
-            .fill(surface.field.opacity(
-                dimmed ? DesignTokens.SettingsTerminal.disabledFieldOpacity : 1
-            ))
-        )
-        .overlay {
-            if contrast == .increased {
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, DesignTokens.SettingsTerminal.stylePopUpInset)
+            .padding(.trailing, DesignTokens.SettingsTerminal.stylePopUpTrailingInset)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(
                 RoundedRectangle(
                     cornerRadius: DesignTokens.Radius.control,
                     style: .continuous
                 )
-                .strokeBorder(
-                    Color(nsColor: .separatorColor),
-                    lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
-                )
+                .fill(surface.field)
+            )
+            .overlay {
+                if contrast == .increased {
+                    RoundedRectangle(
+                        cornerRadius: DesignTokens.Radius.control,
+                        style: .continuous
+                    )
+                    .strokeBorder(
+                        Color(nsColor: .separatorColor),
+                        lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
+                    )
+                }
             }
-        }
-    }
-}
-
-/// The small stepper inside a value field: AppKit's small `NSStepper`, so the
-/// arrows are the system's own and the bezel stays inside the 23 pt field.
-/// SwiftUI propagates its environment control size to a hosted AppKit control,
-/// so the representable sets `.small` on the SwiftUI side too and re-asserts
-/// it; the caller gives it AppKit's own fitting frame, never the field's
-/// height.
-private struct TerminalMiniStepper: NSViewRepresentable {
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-    let step: Double
-
-    /// AppKit's own fitting frame for a small `NSStepper`. The view reports no
-    /// intrinsic size and SwiftUI ignores the representable's ideal size in
-    /// this row, so the caller frames it with this measured size; AppKit stays
-    /// in charge of both the bezel and its size.
-    @MainActor static let fittedSize: CGSize = {
-        let probe = NSStepper()
-        probe.controlSize = .small
-        probe.sizeToFit()
-        return probe.frame.size
-    }()
-
-    func makeCoordinator() -> Coordinator {
-        Coordinator(value: $value)
-    }
-
-    func makeNSView(context: Context) -> NSStepper {
-        let stepper = NSStepper()
-        stepper.minValue = range.lowerBound
-        stepper.maxValue = range.upperBound
-        stepper.increment = step
-        stepper.valueWraps = false
-        stepper.autorepeat = true
-        stepper.controlSize = .small
-        stepper.sizeToFit()
-        stepper.target = context.coordinator
-        stepper.action = #selector(Coordinator.changed(_:))
-        stepper.setContentHuggingPriority(.required, for: .horizontal)
-        return stepper
-    }
-
-    func updateNSView(_ stepper: NSStepper, context: Context) {
-        if stepper.controlSize != .small {
-            stepper.controlSize = .small
-        }
-        if stepper.doubleValue != value {
-            stepper.doubleValue = value
-        }
-        context.coordinator.value = $value
-    }
-
-    func sizeThatFits(
-        _ proposal: ProposedViewSize,
-        nsView: NSStepper,
-        context: Context
-    ) -> CGSize? {
-        Self.fittedSize
-    }
-
-    @MainActor
-    final class Coordinator: NSObject {
-        var value: Binding<Double>
-
-        init(value: Binding<Double>) {
-            self.value = value
-        }
-
-        @objc func changed(_ sender: NSStepper) {
-            value.wrappedValue = sender.doubleValue
-        }
     }
 }
 
@@ -948,13 +747,19 @@ private struct TerminalStylePopUp: NSViewRepresentable {
     }
 
     func updateNSView(_ button: NSPopUpButton, context: Context) {
-        context.coordinator.values = values
-        if button.itemTitles != titles {
+        // Items are added one by one and carry their value: adding titles in
+        // bulk drops repeated ones, and two faces may share a style name,
+        // which shifted every later choice onto the wrong face.
+        let menuValues = button.itemArray.map { $0.representedObject as? String }
+        if menuValues != values || button.itemTitles != titles {
             button.removeAllItems()
-            button.addItems(withTitles: titles)
+            for (title, value) in zip(titles, values) {
+                let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+                item.representedObject = value
+                button.menu?.addItem(item)
+            }
         }
-        let index = values.firstIndex(of: selection) ?? 0
-        if button.indexOfSelectedItem != index {
+        if let index = values.firstIndex(of: selection), button.indexOfSelectedItem != index {
             button.selectItem(at: index)
         }
     }
@@ -962,16 +767,14 @@ private struct TerminalStylePopUp: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject {
         var selection: Binding<String>
-        var values: [String] = []
 
         init(selection: Binding<String>) {
             self.selection = selection
         }
 
         @objc func changed(_ sender: NSPopUpButton) {
-            let index = sender.indexOfSelectedItem
-            guard values.indices.contains(index) else { return }
-            selection.wrappedValue = values[index]
+            guard let value = sender.selectedItem?.representedObject as? String else { return }
+            selection.wrappedValue = value
         }
     }
 }

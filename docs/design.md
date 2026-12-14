@@ -507,44 +507,41 @@ connecting `systemOrange`, failed `systemRed`, and idle draws no dot.
 
 The four typography columns are the macOS System Settings grouped-form
 convention: a 13 pt secondary label above a native control, one shared centre
-line and the system divider between columns. Font style is the borderless
-native pop-up on a filled box; its title sits 9 pt inside the box. Font size,
-Weight and Line height are one 80 pt filled field each, with no border at rest:
-a secondary glyph, the value and, where it steps, AppKit's small stepper flush
-inside the field's trailing edge; the unit sits outside in the secondary label
-colour. AppKit draws the stepper in a 15 × 22 pt frame there, so its bezel is
-the target's compact 14 × 20 pt rather than the old full-height control. Weight
-is read-only and steps its fill toward the card. Every box is 23 pt tall.
-Increase Contrast draws the separator edge back on the Font style box and the
-three fields. The widths, insets, gaps and glyph sizes are measured from the 2×
-target at the default window size.
+line and the system divider between columns. Font style, Font size, Weight and
+Line height are each the borderless native pop-up on one filled 23 pt box with
+no border at rest; its title sits 9 pt inside the box. Increase Contrast draws
+the separator edge back on every box. The widths, insets and gaps are measured
+from the 2× target at the default window size.
+
+Nothing in the typography row is a list daVinci keeps; each menu is read from
+the installed fonts. Font style lists the family's own fixed-pitch faces by
+their style names and stores the chosen face's PostScript name, so two faces
+that share a style name stay distinct. Weight lists the weights those faces
+publish in the drawn face's slant, plus every hundred along a variable face's
+weight axis, and shows the weight actually drawn. Choosing a weight that a face
+publishes selects that face; any other weight draws the nearest variable face
+at that weight. Choosing a style hands the weight back to the face. The
+preview draws with the same regular, bold and italic faces a pane builds.
 
 The Terminal font row is the same native menu picker as the cursor rows: its
-menu lists eight fixed-pitch families sorted by name (Andale Mono, Courier,
-Courier New, JetBrains Mono, Menlo, Monaco, PT Mono and SF Mono), adds Fira
-Code and Source Code Pro only when they are installed, and keeps a configured
-family outside the list as one last item after a divider. Choosing one writes
-`terminal.font.family`, clears `terminal.font.style` and applies live.
+menu lists "SF Mono" (the system monospaced face, the empty family) and every
+installed fixed-pitch family, sorted by name, including the bundled JetBrains
+Mono. A configured family that is not installed stays as one last item after a
+divider. Choosing one writes `terminal.font.family`, clears
+`terminal.font.style` and `terminal.font.weight`, and applies live.
 
 | Token | Value | Use |
 |---|---|---|
 | `SettingsTerminal.columnGap` | 12 | between a column and its divider |
 | `SettingsTerminal.columnLabelGap` | 8 | a column label to its control |
 | `SettingsTerminal.styleWidth` | 180 | the bordered Font style pop-up's column |
-| `SettingsTerminal.sizeWidth` | 100 | the Font size field and its unit |
-| `SettingsTerminal.weightWidth` | 80 | the read-only Weight field's column, equal to its box |
-| `SettingsTerminal.lineHeightWidth` | 128 | the Line height field and its unit |
+| `SettingsTerminal.sizeWidth` | 100 | the Font size pop-up's column |
+| `SettingsTerminal.weightWidth` | 80 | the Weight pop-up's column, equal to its box |
+| `SettingsTerminal.lineHeightWidth` | 128 | the Line height pop-up's column |
 | `SettingsTerminal.controlHeight` | 23 | every column box's height, measured at 46 px in the target |
-| `SettingsTerminal.valueFieldWidth` | 80 | one value field, stepper included |
-| `SettingsTerminal.fieldTextWidth` | 24 | the editable value inside the field |
-| `SettingsTerminal.fieldLeadingInset` | 7 | the layout inset whose ink lands 8.5 pt in, as the target measures |
-| `SettingsTerminal.fieldGlyphGap` | 6.5 | the Font size glyph-to-value layout gap; its ink gap is 9 pt |
-| `SettingsTerminal.fieldGlyphGapCompact` | 5 | the Weight and Line height layout gap; its ink gap is 7.5 pt |
-| `SettingsTerminal.fieldGlyph` | 13 | the glyph size that renders 14 pt and 16.5 pt wide in the target |
 | `SettingsTerminal.stylePopUpInset` | 5 | the pop-up leading padding that puts its title at 9 pt (9 − 4) |
 | `SettingsTerminal.stylePopUpTrailingInset` | 1.5 | the trailing padding that puts the chevron ink 8 pt from the box |
-| `SettingsTerminal.fieldBorderWidth` | 1 | the field's Increase Contrast edge; no border at rest |
-| `SettingsTerminal.disabledFieldOpacity` | 0.7 | the read-only Weight field's fill |
+| `SettingsTerminal.fieldBorderWidth` | 1 | a box's Increase Contrast edge; no border at rest |
 | `SettingsTerminal.previewRadius` | 10 | the preview paper's grouped-card radius |
 | `SettingsTerminal.previewBorder` | 1 | the preview's edge |
 | `SettingsTerminal.previewBorderAlpha` | 0.45 | the quiet edge, `separatorColor` at 45% |
@@ -1065,19 +1062,21 @@ settles in about 0.4 s; the token is the pace people perceive.
 
 ### Terminal
 
-- Menlo 12 at Regular weight, stored as `terminal.font.family = "Menlo"`,
-  `terminal.font.size = 12` and `terminal.font.weight = "regular"`. The font
-  picker lists the system monospaced face as "SF Mono" at the top (the empty
-  family, `terminal.font.family = ""`), then installed fixed-pitch families,
-  each drawn in its own face. A family the user chose wins.
-  `terminal.font.weight` selects the regular face's weight (Light, Regular or
-  Medium); bold steps one heavier. Cell width is the `0` advance rounded to a
-  whole backing pixel, so glyphs keep the face's tracking.
-- A face inside the family is `terminal.font.style`, set from the system font
-  panel limited to fixed-pitch families and written by the style pop-up. The
-  face wins over `terminal.font.weight` when it resolves; otherwise the weight
-  picks it. Weight in Settings is read-only and shows the face's own numeric
-  weight (`TerminalFont.cssWeight`), so it reports what is drawn.
+- Menlo 12, stored as `terminal.font.family = "Menlo"` and
+  `terminal.font.size = 12`, at Menlo's own normal face. The font picker lists
+  the system monospaced face as "SF Mono" at the top (the empty family,
+  `terminal.font.family = ""`), then every installed fixed-pitch family, each
+  drawn in its own face. A family the user chose wins. Cell width is the `0`
+  advance rounded to a whole backing pixel, so glyphs keep the face's
+  tracking.
+- Faces come from the family's fonts, never from a list (D75).
+  `terminal.font.style` is a face's PostScript or style name;
+  `terminal.font.weight` is a CSS weight from 1 to 1000, empty to keep the
+  face's own. With neither set the family's normal face (CSS weight 400)
+  draws. A named face is drawn at the weight when its variable axis covers
+  it; a weight alone picks a face by CSS font matching. Bold is the family's
+  face at the CSS "bolder" weight, italic its italic nearest the regular
+  weight, and CoreText's own trait only when the family has no such face.
 - Line height is the font's own ascent + descent + leading plus
   `terminal.font.lineHeight`, a percentage from −20 through 100 (default 0),
   rounded to the nearest backing pixel. Glyphs stay centred in the taller cell,
@@ -1515,8 +1514,8 @@ or the empty pane paper while the first frame arrives.
     the terminal palettes; they are edited in the file, not in Settings.
     Appearance is not duplicated in the View menu or anywhere else.
   - Terminal: a Typography card with the native Terminal font menu picker; one
-    row of four columns (Font style pop-up, Font size stepper, read-only
-    Weight, Line height stepper) with labels above and one 23 pt box height,
+    row of four pop-up columns (Font style, Font size, Weight, Line height)
+    with labels above and one 23 pt box height,
     split by hairline dividers; and a three-line preview inset in the same
     card, three levels below the card tone in dark, in the effective palette,
     face, size and line height, updating live. Colors carries Improve text
