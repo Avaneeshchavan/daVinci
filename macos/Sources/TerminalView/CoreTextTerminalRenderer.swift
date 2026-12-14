@@ -775,17 +775,47 @@ public final class CoreTextTerminalRenderer {
         let cellWidth = metrics.cellWidth
         guard let glyphRuns = CTLineGetGlyphRuns(line) as? [CTRun] else { return }
         for glyphRun in glyphRuns {
-            let count = CTRunGetGlyphCount(glyphRun)
-            guard count > 0 else { continue }
-            let range = CFRange(location: 0, length: count)
-            var glyphs = [CGGlyph](repeating: 0, count: count)
-            var indices = [CFIndex](repeating: 0, count: count)
-            var advances = [CGSize](repeating: .zero, count: count)
+            let shaped = CTRunGetGlyphCount(glyphRun)
+            guard shaped > 0 else { continue }
+            let range = CFRange(location: 0, length: shaped)
+            var glyphs = [CGGlyph](repeating: 0, count: shaped)
+            var indices = [CFIndex](repeating: 0, count: shaped)
+            var advances = [CGSize](repeating: .zero, count: shaped)
             CTRunGetGlyphs(glyphRun, range, &glyphs)
             CTRunGetStringIndices(glyphRun, range, &indices)
             CTRunGetAdvances(glyphRun, range, &advances)
             let runFont = Self.font(of: glyphRun) ?? face
             context.setFillColor(cgColor(run.foreground))
+
+            if let fills = Self.lineBoxGlyphs(
+                font: runFont,
+                glyphs: glyphs,
+                advances: advances,
+                tolerance: 0.5 / metrics.scale
+            ) {
+                var kept: [Int] = []
+                for glyph in 0..<shaped {
+                    guard fills[glyph] else {
+                        kept.append(glyph)
+                        continue
+                    }
+                    let offset = min(max(0, indices[glyph]), cellForOffset.count - 1)
+                    drawLineBox(
+                        glyphs[glyph],
+                        font: runFont,
+                        advance: advances[glyph].width,
+                        cell: cellForOffset[offset],
+                        span: spanForOffset[offset],
+                        run: run,
+                        context: context
+                    )
+                }
+                guard !kept.isEmpty else { continue }
+                glyphs = kept.map { glyphs[$0] }
+                indices = kept.map { indices[$0] }
+                advances = kept.map { advances[$0] }
+            }
+            let count = glyphs.count
 
             if Self.isInstalledFallback(glyphRun)
                 || Self.isPrivateUseFallback(glyphRun, font: runFont, face: face, text: text) {
@@ -822,10 +852,67 @@ public final class CoreTextTerminalRenderer {
         }
     }
 
+    /// Which glyphs of a run fill their face's whole line box: ink across the
+    /// glyph's advance and from the face's descent to its ascent. A font
+    /// draws a glyph that way so it joins the cells beside, above and below
+    /// it, so the renderer maps that box onto the cell box instead of drawing
+    /// it at a size and baseline chosen for another face or another line
+    /// height. Nil when no glyph in the run does, which is every run of
+    /// ordinary text. Half a device pixel absorbs rounding in the outlines.
+    static func lineBoxGlyphs(
+        font: CTFont,
+        glyphs: [CGGlyph],
+        advances: [CGSize],
+        tolerance: CGFloat
+    ) -> [Bool]? {
+        let ascent = CTFontGetAscent(font)
+        let descent = CTFontGetDescent(font)
+        guard ascent + descent > 0, !glyphs.isEmpty else { return nil }
+        var outlines = glyphs
+        var ink = [CGRect](repeating: .zero, count: glyphs.count)
+        let union = CTFontGetBoundingRectsForGlyphs(font, .horizontal, &outlines, &ink, glyphs.count)
+        guard union.maxY >= ascent - tolerance, union.minY <= tolerance - descent else { return nil }
+        let fills = ink.indices.map { glyph -> Bool in
+            let rect = ink[glyph]
+            let advance = advances[glyph].width
+            return advance > 0 && !rect.isEmpty
+                && rect.minX <= tolerance && rect.maxX >= advance - tolerance
+                && rect.minY <= tolerance - descent && rect.maxY >= ascent - tolerance
+        }
+        return fills.contains(true) ? fills : nil
+    }
+
+    /// Maps a glyph's line box, its advance by its face's descent-to-ascent
+    /// height, onto the cells the engine gave it. Ink the font drew past that
+    /// box to avoid seams keeps its proportion and overlaps the neighbour by
+    /// the same fraction.
+    private func drawLineBox(
+        _ glyph: CGGlyph,
+        font: CTFont,
+        advance: CGFloat,
+        cell: Int,
+        span: Int,
+        run: TerminalTextRun,
+        context: CGContext
+    ) {
+        let ascent = CTFontGetAscent(font)
+        let descent = CTFontGetDescent(font)
+        context.saveGState()
+        context.translateBy(x: run.origin.x + CGFloat(cell) * metrics.cellWidth, y: run.origin.y)
+        context.scaleBy(
+            x: CGFloat(span) * metrics.cellWidth / advance,
+            y: metrics.cellHeight / (ascent + descent)
+        )
+        var drawn = glyph
+        var position = CGPoint(x: 0, y: descent)
+        CTFontDrawGlyphs(font, &drawn, &position, 1, context)
+        context.restoreGState()
+    }
+
     /// Draws a run whose face was found for coverage, not chosen for the
-    /// grid. A cluster whose advance or ink is wider than its cells is scaled
-    /// down about its cell's baseline origin rather than spilling into the
-    /// next cell. A cluster that fits draws at its natural size.
+    /// grid. The face's line box is fitted to the cell's height, and a
+    /// cluster whose advance or ink is still wider than its cells is scaled
+    /// down further rather than spilling into the next cell.
     private func drawFitted(
         font: CTFont,
         glyphs: [CGGlyph],
@@ -840,6 +927,12 @@ public final class CoreTextTerminalRenderer {
         func offset(_ glyph: Int) -> Int {
             min(max(0, indices[glyph]), cellForOffset.count - 1)
         }
+        // The face's designer placed every glyph inside its line box. A box
+        // taller than the cell is scaled to the cell's height, never up, so
+        // the face's glyphs keep the sizes and positions it gave them.
+        let descent = CTFontGetDescent(font)
+        let faceLine = CTFontGetAscent(font) + descent
+        let lineScale = faceLine > metrics.cellHeight ? metrics.cellHeight / faceLine : 1
         var start = 0
         while start < glyphs.count {
             let cell = cellForOffset[offset(start)]
@@ -868,10 +961,18 @@ public final class CoreTextTerminalRenderer {
             }
             let width = max(penX, inkRight)
             let available = CGFloat(spanForOffset[offset(start)]) * cellWidth
-            let scale = width > available && width > 0 ? available / width : 1
+            let scale = min(lineScale, width > 0 ? available / width : 1)
+            // The face's line box is centred in the cell the way the cell
+            // centres the terminal face's own line.
+            let baseline = run.origin.y
+                + (metrics.cellHeight - faceLine * scale) / 2
+                + descent * scale
 
             context.saveGState()
-            context.translateBy(x: run.origin.x + CGFloat(cell) * cellWidth, y: run.baseline)
+            context.translateBy(
+                x: run.origin.x + CGFloat(cell) * cellWidth,
+                y: (baseline * metrics.scale).rounded() / metrics.scale
+            )
             context.scaleBy(x: scale, y: scale)
             CTFontDrawGlyphs(font, clusterGlyphs, positions, clusterGlyphs.count, context)
             context.restoreGState()

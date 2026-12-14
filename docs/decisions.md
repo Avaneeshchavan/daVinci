@@ -1440,3 +1440,36 @@ installed face covers still drew as a boxed question mark.
 - **Revisit** if a user fallback list is added to the CoreText renderer, or if
   two-cell Nerd Font icons followed by a space should grow into the blank cell.
 
+## D72 — A glyph that fills its face's line box fills the cell
+
+**Accepted.** Powerline separators and caps drawn from Meslo Nerd Font behind
+Menlo showed the next segment's background as square corners around the
+triangle. The glyph was drawn at its face's size on Menlo's baseline: Meslo's
+line box at 12 pt is 18.66 pt (ascent 13.48, descent 5.17) and the separator's
+ink runs from -5.27 to 13.58, while the cell is 14.0 pt. The same mismatch
+appeared with a Nerd Font as the terminal face whenever
+`terminal.font.lineHeight` or rounding made the cell taller than the face's
+line.
+
+- **The rule reads the outline, not a list.** A glyph whose ink reaches its
+  advance on both sides and its face's descent and ascent fills that face's
+  line box; its font drew it to join the cells around it. The renderer maps
+  that box onto the cells the engine gave the character, per axis. Ink the
+  font drew past the box to hide seams keeps the same fraction and overlaps
+  the neighbour by it. Half a device pixel absorbs rounding in the outlines.
+  No codepoint, block or family is named. Letters, digits, punctuation, CJK
+  and emoji never reach all four edges; a check shapes them in Menlo and the
+  system face and confirms none is mapped.
+- **A borrowed face keeps its own proportions.** For the glyphs D71 already
+  fits (installed fallback and private-use glyphs from a face other than the
+  terminal's), the face's line box is scaled to the cell's height when it is
+  taller, never up, and centred in the cell the way the cell centres the
+  terminal face's own line. Icons keep the size and position their face gave
+  them relative to its line; the 17.75 pt branch icon no longer bleeds into
+  the rows above and below a 14 pt row.
+- **Cost.** One `CTFontGetBoundingRectsForGlyphs` call per glyph run; per-glyph
+  tests run only when the run's union reaches both the ascent and the
+  descent.
+- **Revisit** if a terminal face ships line-box glyphs that are meant to be
+  drawn at their natural size inside a taller cell.
+

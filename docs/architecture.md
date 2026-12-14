@@ -29,7 +29,7 @@ The daemon sends a snapshot at sequence **N**, followed by every event after **N
 
 IDs are random 128-bit values and never reused. UI position and PID are not IDs.
 
-A glyph's face is the primary face, then the user fallback list, then CoreText's cascade, then an installed face that covers that cluster, then LastResort. The installed face is looked up per cluster from the font registry, with no family or codepoint named in code; the CoreText renderer and the shaped catalog use the same rule. A private-use glyph from a face other than the terminal's own is scaled down to fit its cells.
+A glyph's face is the primary face, then the user fallback list, then CoreText's cascade, then an installed face that covers that cluster, then LastResort. The installed face is looked up per cluster from the font registry, with no family or codepoint named in code; the CoreText renderer and the shaped catalog use the same rule. A private-use glyph from a face other than the terminal's own is drawn with that face's line box fitted to the cell's height and scaled down to fit its cells. A glyph whose ink fills its own face's line box (its advance and its descent-to-ascent height) is mapped onto the cell box, whatever the face, so cell-joining glyphs meet the cells around them.
 
 ```text
 window → tab → split tree → pane
