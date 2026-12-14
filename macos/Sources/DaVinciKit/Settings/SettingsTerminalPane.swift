@@ -243,34 +243,32 @@ struct TerminalPane: View {
             }
             if showsSize {
                 column("Font size", width: DesignTokens.SettingsTerminal.sizeWidth) {
-                    HStack(spacing: DesignTokens.Space.s) {
-                        TerminalValueField(glyph: "textformat.size") {
-                            HStack(spacing: 0) {
-                                TextField("", value: sizeBinding, format: .number)
-                                    .labelsHidden()
-                                    .textFieldStyle(.plain)
-                                    .frame(width: DesignTokens.SettingsTerminal.fieldTextWidth)
-                                    .accessibilityLabel("Font size")
-                                    .onSubmit { model.commitFontSize() }
-                                Spacer(minLength: 0)
-                                TerminalMiniStepper(
-                                    value: sizeBinding,
-                                    range: 8...72,
-                                    step: 1
-                                )
-                                .controlSize(.small)
-                                .frame(
-                                    width: TerminalMiniStepper.fittedSize.width,
-                                    height: TerminalMiniStepper.fittedSize.height
-                                )
-                            }
-                        }
-                        .frame(
-                            width: DesignTokens.SettingsTerminal.valueFieldWidth,
-                            height: DesignTokens.SettingsTerminal.controlHeight
+                    TerminalStylePopUp(
+                        titles: sizeChoices.map { "\($0) pt" },
+                        values: sizeChoices.map(String.init),
+                        selection: sizePopupBinding
+                    )
+                    .padding(.leading, DesignTokens.SettingsTerminal.stylePopUpInset)
+                    .padding(.trailing, DesignTokens.SettingsTerminal.stylePopUpTrailingInset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(
+                            cornerRadius: DesignTokens.Radius.control,
+                            style: .continuous
                         )
-                        Text("pt")
-                            .foregroundStyle(.secondary)
+                        .fill(surface.field)
+                    )
+                    .overlay {
+                        if contrast == .increased {
+                            RoundedRectangle(
+                                cornerRadius: DesignTokens.Radius.control,
+                                style: .continuous
+                            )
+                            .strokeBorder(
+                                Color(nsColor: .separatorColor),
+                                lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
+                            )
+                        }
                     }
                 }
             }
@@ -300,37 +298,32 @@ struct TerminalPane: View {
             }
             if showsLineHeight {
                 column("Line height", width: DesignTokens.SettingsTerminal.lineHeightWidth) {
-                    HStack(spacing: DesignTokens.Space.s) {
-                        TerminalValueField(
-                            glyph: "arrow.up.and.down.text.horizontal",
-                            glyphGap: DesignTokens.SettingsTerminal.fieldGlyphGapCompact
-                        ) {
-                            HStack(spacing: 0) {
-                                TextField("", value: lineHeightBinding, format: .number)
-                                    .labelsHidden()
-                                    .textFieldStyle(.plain)
-                                    .frame(width: DesignTokens.SettingsTerminal.fieldTextWidth)
-                                    .accessibilityLabel("Line height")
-                                    .onSubmit { model.commitFontLineHeight() }
-                                Spacer(minLength: 0)
-                                TerminalMiniStepper(
-                                    value: lineHeightBinding,
-                                    range: TerminalLineHeight.minimumPercent...TerminalLineHeight.maximumPercent,
-                                    step: 1
-                                )
-                                .controlSize(.small)
-                                .frame(
-                                    width: TerminalMiniStepper.fittedSize.width,
-                                    height: TerminalMiniStepper.fittedSize.height
-                                )
-                            }
-                        }
-                        .frame(
-                            width: DesignTokens.SettingsTerminal.valueFieldWidth,
-                            height: DesignTokens.SettingsTerminal.controlHeight
+                    TerminalStylePopUp(
+                        titles: lineHeightChoices.map { "\($0)%" },
+                        values: lineHeightChoices.map(String.init),
+                        selection: lineHeightPopupBinding
+                    )
+                    .padding(.leading, DesignTokens.SettingsTerminal.stylePopUpInset)
+                    .padding(.trailing, DesignTokens.SettingsTerminal.stylePopUpTrailingInset)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(
+                        RoundedRectangle(
+                            cornerRadius: DesignTokens.Radius.control,
+                            style: .continuous
                         )
-                        Text("%")
-                            .foregroundStyle(.secondary)
+                        .fill(surface.field)
+                    )
+                    .overlay {
+                        if contrast == .increased {
+                            RoundedRectangle(
+                                cornerRadius: DesignTokens.Radius.control,
+                                style: .continuous
+                            )
+                            .strokeBorder(
+                                Color(nsColor: .separatorColor),
+                                lineWidth: DesignTokens.SettingsTerminal.fieldBorderWidth
+                            )
+                        }
                     }
                 }
             }
@@ -426,6 +419,28 @@ struct TerminalPane: View {
 
     private var sizeBinding: Binding<Double> {
         Binding(get: { model.fontSize }, set: { model.fontSize = $0; model.commitFontSize() })
+    }
+
+    private var sizeChoices: [Int] { Array(9...32) }
+
+    private var sizePopupBinding: Binding<String> {
+        Binding(
+            get: { String(Int(model.fontSize.rounded())) },
+            set: { if let value = Double($0) { model.fontSize = value; model.commitFontSize() } }
+        )
+    }
+
+    private var lineHeightChoices: [Int] {
+        let low = Int(TerminalLineHeight.minimumPercent.rounded())
+        let high = Int(TerminalLineHeight.maximumPercent.rounded())
+        return Array(stride(from: low, through: high, by: 5))
+    }
+
+    private var lineHeightPopupBinding: Binding<String> {
+        Binding(
+            get: { String(Int(model.fontLineHeight.rounded())) },
+            set: { if let value = Double($0) { model.fontLineHeight = value; model.commitFontLineHeight() } }
+        )
     }
 
     private var lineHeightBinding: Binding<Double> {
