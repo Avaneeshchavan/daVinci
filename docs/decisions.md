@@ -1472,4 +1472,21 @@ line.
   descent.
 - **Revisit** if a terminal face ships line-box glyphs that are meant to be
   drawn at their natural size inside a taller cell.
+## D73 — The renderer draws each cell where the engine put it
+
+**Accepted.** `CoreTextTerminalRenderer` joined a run's cell texts into one
+string and, when the run held a wide character, guessed each character's
+width again with `TerminalCellWidth`, a table of East Asian and emoji ranges.
+A disagreement with the engine, such as any wide character outside the table,
+newer Unicode or a width the engine decided some other way, fell back to an
+even share and placed later glyphs in the wrong cells. The engine is the only
+authority on widths (D1, D2), so the renderer no longer has an opinion.
+
+- `TerminalTextRun.cells` keeps each engine cell's text and width in order.
+  The renderer maps every UTF-16 offset to the cell and span its engine cell
+  occupies, so joined text that shapes into one grapheme still draws from the
+  cell the engine chose.
+- `TerminalCellWidth` and the width guess are deleted. A check widens a narrow
+  letter to two cells and confirms the next glyph draws in the third cell;
+  on `a072d50` it drew in the second.
 

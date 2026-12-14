@@ -52,8 +52,22 @@ public struct PaintedImage: Equatable, Sendable {
     }
 }
 
+/// One engine cell inside a text run: its text and the cells the engine gave
+/// it.
+public struct TerminalRunCell: Equatable, Sendable {
+    public var text: String
+    public var width: Int
+
+    public init(text: String, width: Int) {
+        self.text = text
+        self.width = width
+    }
+}
+
 /// A contiguous styled stretch of one row. Text is already a grapheme-cluster
 /// string; `cellWidth` is where the next run resumes, not a font measurement.
+/// `cells` keeps each engine cell's text and width, so the renderer places
+/// every glyph where the engine put it instead of re-deriving widths.
 public struct TerminalTextRun: Equatable, Sendable {
     public var row: Int
     public var column: Int
@@ -64,6 +78,7 @@ public struct TerminalTextRun: Equatable, Sendable {
     public var cellWidth: Int
     public var origin: CGPoint
     public var baseline: CGFloat
+    public var cells: [TerminalRunCell]
 
     public init(
         row: Int,
@@ -74,7 +89,8 @@ public struct TerminalTextRun: Equatable, Sendable {
         font: FontRole,
         cellWidth: Int,
         origin: CGPoint,
-        baseline: CGFloat
+        baseline: CGFloat,
+        cells: [TerminalRunCell]
     ) {
         self.row = row
         self.column = column
@@ -85,6 +101,7 @@ public struct TerminalTextRun: Equatable, Sendable {
         self.cellWidth = cellWidth
         self.origin = origin
         self.baseline = baseline
+        self.cells = cells
     }
 }
 
@@ -504,6 +521,7 @@ public final class CoreTextTerminalRenderer {
                    current.column + current.cellWidth == column {
                     active?.text += cell.text
                     active?.cellWidth += width
+                    active?.cells.append(TerminalRunCell(text: cell.text, width: width))
                 } else {
                     flush()
                     active = TerminalTextRun(
@@ -515,7 +533,8 @@ public final class CoreTextTerminalRenderer {
                         font: style.font,
                         cellWidth: width,
                         origin: CGPoint(x: cellRect.minX, y: cellRect.minY),
-                        baseline: metrics.baselineY(rowIndex, in: plan.bounds)
+                        baseline: metrics.baselineY(rowIndex, in: plan.bounds),
+                        cells: [TerminalRunCell(text: cell.text, width: width)]
                     )
                 }
             } else {
@@ -678,73 +697,47 @@ public final class CoreTextTerminalRenderer {
         defer { context.restoreGState() }
         context.textMatrix = .identity
 
-        let characters = Array(run.text)
-        let cells = Self.cellWidths(of: characters, total: run.cellWidth)
         let face = font.face(run.font)
         let bold = run.font == .bold || run.font == .boldItalic
-        var pending = ""
+        var pending: [TerminalRunCell] = []
         var pendingColumn = 0
-        var pendingCells: [Int] = []
 
         func flushText() {
             guard !pending.isEmpty else { return }
-            drawSnapped(
-                pending,
-                firstCell: pendingColumn,
-                cells: pendingCells,
-                run: run,
-                face: face,
-                context: context
-            )
-            pending = ""
-            pendingCells = []
+            drawSnapped(pending, firstCell: pendingColumn, run: run, face: face, context: context)
+            pending = []
         }
 
-        var cell = 0
-        for (offset, character) in characters.enumerated() {
-            defer { cell += cells[offset] }
-            if let scalar = character.unicodeScalars.first,
-               character.unicodeScalars.count == 1,
-               TerminalBoxDrawing.handles(scalar) {
+        var column = 0
+        for cell in run.cells {
+            defer { column += cell.width }
+            let scalars = cell.text.unicodeScalars
+            if let scalar = scalars.first, scalars.count == 1, TerminalBoxDrawing.handles(scalar) {
                 flushText()
                 let rect = CGRect(
-                    x: run.origin.x + CGFloat(cell) * metrics.cellWidth,
+                    x: run.origin.x + CGFloat(column) * metrics.cellWidth,
                     y: run.origin.y,
-                    width: CGFloat(cells[offset]) * metrics.cellWidth,
+                    width: CGFloat(cell.width) * metrics.cellWidth,
                     height: metrics.cellHeight
                 )
                 context.setFillColor(cgColor(run.foreground))
                 TerminalBoxDrawing.draw(scalar, in: rect, context: context, bold: bold)
             } else {
-                if pending.isEmpty { pendingColumn = cell }
-                pending.append(character)
-                pendingCells.append(cells[offset])
+                if pending.isEmpty { pendingColumn = column }
+                pending.append(cell)
             }
         }
         flushText()
     }
 
-    /// Cells per character. The engine already decided widths and the run
-    /// records their sum; a run whose sum equals its character count is all
-    /// narrow, which is the common case. Otherwise East Asian wide and emoji
-    /// presentation characters take two cells, and any disagreement with the
-    /// recorded sum falls back to an even share.
-    private static func cellWidths(of characters: [Character], total: Int) -> [Int] {
-        guard characters.count != total else { return Array(repeating: 1, count: characters.count) }
-        let guessed = characters.map { TerminalCellWidth.of($0) }
-        if guessed.reduce(0, +) == total { return guessed }
-        let share = max(1, total / max(1, characters.count))
-        return Array(repeating: share, count: characters.count)
-    }
-
     private func drawSnapped(
-        _ text: String,
+        _ cells: [TerminalRunCell],
         firstCell: Int,
-        cells: [Int],
         run: TerminalTextRun,
         face: CTFont,
         context: CGContext
     ) {
+        let text = cells.map(\.text).joined()
         let attributes: [NSAttributedString.Key: Any] = [
             kCTFontAttributeName as NSAttributedString.Key: face,
             kCTForegroundColorAttributeName as NSAttributedString.Key: cgColor(run.foreground),
@@ -755,20 +748,19 @@ public final class CoreTextTerminalRenderer {
             line: CTLineCreateWithAttributedString(attributed)
         )
 
-        // The cell each UTF-16 offset starts in, relative to the run, and
-        // how many cells its character spans.
+        // The engine cell each UTF-16 offset belongs to, relative to the
+        // run, and how many cells the engine gave it.
         var cellForOffset: [Int] = []
         var spanForOffset: [Int] = []
         cellForOffset.reserveCapacity(text.utf16.count)
         spanForOffset.reserveCapacity(text.utf16.count)
-        var cell = firstCell
-        for (index, character) in text.enumerated() {
-            let span = index < cells.count ? cells[index] : 1
-            for _ in 0..<String(character).utf16.count {
-                cellForOffset.append(cell)
-                spanForOffset.append(span)
+        var column = firstCell
+        for cell in cells {
+            for _ in 0..<cell.text.utf16.count {
+                cellForOffset.append(column)
+                spanForOffset.append(cell.width)
             }
-            cell += span
+            column += cell.width
         }
         guard !cellForOffset.isEmpty else { return }
 
@@ -1012,24 +1004,5 @@ public final class CoreTextTerminalRenderer {
         let object = value as CFTypeRef
         guard CFGetTypeID(object) == CTFontGetTypeID() else { return nil }
         return unsafeDowncast(object, to: CTFont.self)
-    }
-}
-
-/// Display width of one character in cells, used only when a run's recorded
-/// width shows it holds wide characters. It follows the engine's East Asian
-/// wide and emoji presentation rules for the common ranges.
-enum TerminalCellWidth {
-    static func of(_ character: Character) -> Int {
-        guard let scalar = character.unicodeScalars.first else { return 1 }
-        if character.unicodeScalars.contains(where: { $0.value == 0xFE0F }) { return 2 }
-        if scalar.properties.isEmojiPresentation { return 2 }
-        switch scalar.value {
-        case 0x1100...0x115F, 0x2E80...0x303E, 0x3041...0x33FF, 0x3400...0x4DBF,
-             0x4E00...0x9FFF, 0xA000...0xA4CF, 0xAC00...0xD7A3, 0xF900...0xFAFF,
-             0xFE30...0xFE4F, 0xFF00...0xFF60, 0xFFE0...0xFFE6, 0x20000...0x3FFFD:
-            return 2
-        default:
-            return 1
-        }
     }
 }

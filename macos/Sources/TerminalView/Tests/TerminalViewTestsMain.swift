@@ -117,6 +117,9 @@ struct TerminalViewTestsMain {
         LineBoxChecks.run { name, condition in
             reporter.check(name, condition)
         }
+        CellWidthChecks.run { name, condition in
+            reporter.check(name, condition)
+        }
         GlyphWeightChecks.run { name, condition, detail in
             reporter.check(name, condition, detail)
         }
