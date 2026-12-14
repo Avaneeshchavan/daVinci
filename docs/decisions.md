@@ -1398,3 +1398,45 @@ planned change. The code of conduct file is removed as well: a project with one
 maintainer had a process it could not run. `CONTRIBUTING.md` now carries the
 conduct that matters in practice, and the review section keeps only the
 security-reporting pointer.
+
+## D71 — Missing glyphs are resolved per cluster, not by four probe codepoints
+
+**Accepted.** Supersedes the "How the face is found" and "One face" parts of
+D70. D70 chose one installed face by intersecting the faces that cover
+`U+E0B0`, `U+E0A0`, `U+F015` and `U+F179`, and cascaded only that face. Any
+character the chosen face lacked still drew LastResort, and a symbol font
+without all four probes was never used. On the maintainer's Mac (576 installed
+faces, Menlo primary) 551 private-use and symbol codepoints that some
+installed face covers still drew as a boxed question mark.
+
+- **Per cluster, at draw time.** The CoreText renderer shapes a run as before.
+  Only when a glyph run comes back as LastResort does it ask
+  `TerminalFallbackFonts` for an installed face covering each cluster in that
+  run, set that face on the cluster and shape once more. A line with no
+  LastResort run is drawn from the first shape.
+- **The lookup names nothing.** A cluster's required scalars (variation
+  selectors, joiners and combining marks are left to CoreText) become a
+  `kCTFontCharacterSetAttribute` query; the ranking is D70's (monospaced, then
+  neither bold nor italic, then the first PostScript name) and LastResort and
+  hidden system faces are excluded. The font is rebuilt from the PostScript
+  name, as #589 found it must be. Bold and italic runs take the face's styled
+  member when it has one.
+- **Cost.** Monospaced faces found earlier are tried first with
+  `CTFontGetGlyphsForCharacters`, so after a symbol font answers once its other
+  icons cost no registry query. Answers, including "none", are cached per
+  cluster up to 4096 entries and dropped with the face list when the installed
+  family set changes. Measured in a fresh process on the maintainer's Mac: the
+  first registry query 21–43 ms (once per process), a later registry query
+  4–5 ms, another icon from a known face 3–11 µs, a cached cluster under 1 µs.
+- **Fit to the cell.** A face found for coverage, and a face CoreText's cascade
+  picked for a private-use character, were not chosen for the grid. Their
+  clusters are scaled down about the cell's baseline origin when the advance
+  or ink is wider than the cells the engine gave the character. On this Mac
+  CoreText draws `U+F02A2` from the proportional Meslo Nerd Font with ink
+  13.3 pt wide in a 9.5 pt cell. Emoji and CJK from CoreText's cascade are not
+  private use and keep their current drawing.
+- **No cascade attribute.** `TerminalFont` no longer carries a cascade list,
+  so faces and metrics are again exactly the chosen family's.
+- **Revisit** if a user fallback list is added to the CoreText renderer, or if
+  two-cell Nerd Font icons followed by a space should grow into the blank cell.
+

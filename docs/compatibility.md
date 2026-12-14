@@ -49,7 +49,7 @@ control methods land, every program is still a gap end to end.
 |---|---|---|---|
 | POSIX `sh` prompt and `read` | **Exercised** | Prompt text rendered; a replied line was echoed back by the program. | No shell integration or prompt marker from daVinci. |
 | zsh or bash login shell with prompt integration | **Gap** | Nothing. | `davinci wait --prompt`, prompt marks, command start and exit reporting all need pane control and are unverified. |
-| fzf, starship, Powerlevel10k and similar prompt tools | **Gap** | Not installed and not run. Powerline and Nerd glyphs resolve through an installed fixed-pitch face. | All other behavior, including narrow-width fallback and redraw. |
+| fzf, starship, Powerlevel10k and similar prompt tools | **Gap** | Not installed and not run. Powerline, Nerd and other private-use glyphs resolve per character through any installed face that covers them, preferring a fixed-pitch one, and are fitted to their cells. | All other behavior, including narrow-width fallback and redraw. |
 | Large paste and bracketed paste | **Gap** | Nothing. | No input path through a pane; multiline, cancel and bounded-queue behavior unverified. |
 
 ## Full-screen programs

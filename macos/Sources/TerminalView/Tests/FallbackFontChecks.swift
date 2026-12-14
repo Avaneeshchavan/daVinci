@@ -1,87 +1,58 @@
+import CoreGraphics
 import CoreText
 import Foundation
 
+/// The fallback names no family and no codepoint, so neither do these checks:
+/// each one finds its subject among the fonts installed on the machine and
+/// prints a skip when the machine has none.
+@MainActor
 enum FallbackFontChecks {
     static func run(_ check: (String, Bool) -> Void) {
         rankingChecks(check)
-        cascadeChecks(check)
-        cacheChecks(check)
+        scalarChecks(check)
+        let primary = CTFontCreateWithName("Menlo" as CFString, 13, nil)
+        unchangedLineChecks(check, primary: primary)
+        cascadeFitChecks(check, primary: primary)
+        guard let subject = Subject.find(primary: primary) else {
+            print("skip: fallback lookup — no installed face covers a LastResort codepoint")
+            return
+        }
+        lookupChecks(check, primary: primary, subject: subject)
+        cacheChecks(check, subject: subject)
+        fitChecks(check, subject: subject)
     }
 
     private static func rankingChecks(_ check: (String, Bool) -> Void) {
-        let monoRegular = TerminalFallbackFace(
-            postScriptName: "Zeta-Mono",
-            family: "Zeta",
-            monospaced: true,
-            bold: false,
-            italic: false
-        )
-        let monoBold = TerminalFallbackFace(
-            postScriptName: "Alpha-Bold",
-            family: "Alpha",
-            monospaced: true,
-            bold: true,
-            italic: false
-        )
-        let monoItalic = TerminalFallbackFace(
-            postScriptName: "Beta-Italic",
-            family: "Beta",
-            monospaced: true,
-            bold: false,
-            italic: true
-        )
+        func face(_ name: String, mono: Bool, bold: Bool = false, italic: Bool = false)
+            -> TerminalFallbackFace {
+            TerminalFallbackFace(
+                postScriptName: name,
+                family: name,
+                monospaced: mono,
+                bold: bold,
+                italic: italic
+            )
+        }
+        let monoRegular = face("Zeta-Mono", mono: true)
+        let monoBold = face("Alpha-Bold", mono: true, bold: true)
+        let monoItalic = face("Beta-Italic", mono: true, italic: true)
         check(
             "fallback: the mono regular face wins",
-            TerminalFallbackFonts.choose(from: [monoBold, monoItalic, monoRegular])
-                == monoRegular
-        )
-
-        let plainProportional = TerminalFallbackFace(
-            postScriptName: "Aaa-Plain",
-            family: "Aaa",
-            monospaced: false,
-            bold: false,
-            italic: false
+            TerminalFallbackFonts.choose(from: [monoBold, monoItalic, monoRegular]) == monoRegular
         )
         check(
             "fallback: a monospaced face beats a plain proportional one",
-            TerminalFallbackFonts.choose(from: [plainProportional, monoBold]) == monoBold
-        )
-        check(
-            "fallback: a plain face is chosen only within the best weight",
-            TerminalFallbackFonts.choose(from: [monoBold, monoItalic])?.postScriptName
-                == "Alpha-Bold"
-        )
-
-        let secondMono = TerminalFallbackFace(
-            postScriptName: "Zeta-Mono",
-            family: "Zeta",
-            monospaced: true,
-            bold: false,
-            italic: false
-        )
-        let firstMono = TerminalFallbackFace(
-            postScriptName: "Aardvark-Mono",
-            family: "Aardvark",
-            monospaced: true,
-            bold: false,
-            italic: false
+            TerminalFallbackFonts.choose(from: [face("Aaa-Plain", mono: false), monoBold])
+                == monoBold
         )
         check(
             "fallback: the first PostScript name is stable",
-            TerminalFallbackFonts.choose(from: [secondMono, firstMono]) == firstMono
-        )
-
-        let lastResort = TerminalFallbackFace(
-            postScriptName: "LastResort",
-            family: "LastResort",
-            monospaced: true,
-            bold: false,
-            italic: false
+            TerminalFallbackFonts.choose(from: [monoRegular, face("Aardvark-Mono", mono: true)])?
+                .postScriptName == "Aardvark-Mono"
         )
         check(
             "fallback: LastResort is never chosen",
-            TerminalFallbackFonts.choose(from: [lastResort]) == nil
+            TerminalFallbackFonts.choose(from: [face("LastResort", mono: true)]) == nil
         )
         check(
             "fallback: no candidates choose nothing",
@@ -89,143 +60,267 @@ enum FallbackFontChecks {
         )
     }
 
-    /// The probe codepoints are private use, so no family name appears here.
-    private static func cascadeChecks(_ check: (String, Bool) -> Void) {
-        let menlo = CTFontCreateWithName("Menlo" as CFString, 13, nil)
-        let target = "你"
-        let face = CTFontCreateForString(
-            menlo,
-            target as CFString,
-            CFRange(location: 0, length: target.utf16.count)
+    private static func scalarChecks(_ check: (String, Bool) -> Void) {
+        check(
+            "fallback: a presentation selector is not required of the face",
+            TerminalFallbackFonts.requiredScalars(of: "\u{2602}\u{FE0F}").map(\.value) == [0x2602]
         )
-        let faceName = CTFontCopyPostScriptName(face) as String
-        let menloName = CTFontCopyPostScriptName(menlo) as String
-        guard faceName != "LastResort", faceName != menloName else {
-            print("skip: fallback cascade — no installed face covers \(target)")
+        check(
+            "fallback: a combining mark is not required of the face",
+            TerminalFallbackFonts.requiredScalars(of: "e\u{0301}").map(\.value) == [0x65]
+        )
+        check(
+            "fallback: a cluster of selectors alone still asks for something",
+            TerminalFallbackFonts.requiredScalars(of: "\u{FE0F}").map(\.value) == [0xFE0F]
+        )
+    }
+
+    /// The common path must not cost a second shape.
+    private static func unchangedLineChecks(_ check: (String, Bool) -> Void, primary: CTFont) {
+        let attributed = NSMutableAttributedString(
+            string: "plain text",
+            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): primary]
+        )
+        let line = CTLineCreateWithAttributedString(attributed)
+        let resolved = TerminalFallbackFonts.resolvingLastResort(in: attributed, line: line)
+        check("fallback: a line without LastResort is returned as is", resolved === line)
+    }
+
+    private static func lookupChecks(
+        _ check: (String, Bool) -> Void,
+        primary: CTFont,
+        subject: Subject
+    ) {
+        let text = "A" + subject.cluster + "B"
+        let attributed = NSMutableAttributedString(
+            string: text,
+            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): primary]
+        )
+        let before = runs(of: CTLineCreateWithAttributedString(attributed))
+        check(
+            "fallback: CoreText alone draws the subject with LastResort",
+            before.contains { $0.name == "LastResort" }
+        )
+
+        let line = TerminalFallbackFonts.resolvingLastResort(
+            in: attributed,
+            line: CTLineCreateWithAttributedString(attributed)
+        )
+        let after = runs(of: line)
+        let primaryName = CTFontCopyPostScriptName(primary) as String
+        check("fallback: no LastResort run is left", !after.contains { $0.name == "LastResort" })
+        check(
+            "fallback: Latin keeps the primary face",
+            after.filter { !$0.fallback }.allSatisfy { $0.name == primaryName }
+        )
+        check(
+            "fallback: the subject draws from the installed face that covers it",
+            after.contains { $0.fallback && $0.name == subject.face }
+        )
+    }
+
+    private static func cacheChecks(_ check: (String, Bool) -> Void, subject: Subject) {
+        let clock = ContinuousClock()
+        TerminalFallbackFonts.invalidate()
+        var cold: String?
+        let coldTime = clock.measure {
+            cold = TerminalFallbackFonts.postScriptName(covering: subject.cluster)
+        }
+        var warm: String?
+        let warmTime = clock.measure {
+            warm = TerminalFallbackFonts.postScriptName(covering: subject.cluster)
+        }
+        print(
+            "fallback: lookup \(milliseconds(coldTime)) ms cold, "
+                + "\(milliseconds(warmTime)) ms cached"
+        )
+        check("fallback: the answer is cached", cold == warm && cold == subject.face)
+        check("fallback: a cached answer costs no registry query", warmTime < coldTime)
+    }
+
+    /// A face found for coverage may be wider than a cell. Its ink must stay
+    /// inside the cells the engine gave the character.
+    private static func fitChecks(_ check: (String, Bool) -> Void, subject: Subject) {
+        print("fallback: \(subject.face) advance \(subject.advance) pt")
+        checkFits(check, cluster: subject.cluster, name: "the installed fallback glyph")
+    }
+
+    /// CoreText's own cascade can pick a face for a supplementary private-use
+    /// icon whose ink is wider than its advance. That glyph is fitted too.
+    private static func cascadeFitChecks(_ check: (String, Bool) -> Void, primary: CTFont) {
+        let cellWidth = TerminalMetrics(font: TerminalFont(family: "Menlo", size: 13)).cellWidth
+        let primaryName = CTFontCopyPostScriptName(primary) as String
+        let candidates = Subject.coveredPrivateUse(UInt32(0xF0000)...0xF1FFF)
+        let wide = candidates.lazy.compactMap { value -> String? in
+            guard let scalar = Unicode.Scalar(value) else { return nil }
+            let cluster = String(scalar)
+            let face = CTFontCreateForString(
+                primary,
+                cluster as CFString,
+                CFRange(location: 0, length: cluster.utf16.count)
+            )
+            let name = CTFontCopyPostScriptName(face) as String
+            guard name != "LastResort", name != primaryName else { return nil }
+            var characters = Array(cluster.utf16)
+            var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+            guard CTFontGetGlyphsForCharacters(face, &characters, &glyphs, characters.count)
+            else { return nil }
+            let ink = CTFontGetBoundingRectsForGlyphs(face, .horizontal, &glyphs, nil, 1)
+            return ink.maxX > cellWidth ? cluster : nil
+        }.first
+        guard let wide else {
+            print("skip: fallback cascade fit — no cascade face draws a private-use glyph past its cell")
             return
         }
+        checkFits(check, cluster: wide, name: "a cascade private-use glyph")
+    }
 
-        let descriptor = CTFontCopyFontDescriptor(face)
-        let font = TerminalFont(
-            family: "Menlo",
-            size: 13,
-            fallbackDescriptors: [descriptor]
+    private static func checkFits(_ check: (String, Bool) -> Void, cluster: String, name: String) {
+        let renderer = CoreTextTerminalRenderer(font: TerminalFont(family: "Menlo", size: 13))
+        let metrics = renderer.metrics
+        let columns = 4
+        let bounds = CGRect(
+            x: 0,
+            y: 0,
+            width: CGFloat(columns) * metrics.cellWidth,
+            height: metrics.cellHeight
         )
-        let text = "A\(target)"
-        let attributed = NSAttributedString(
-            string: text,
-            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font.regular]
+        let cells = [TerminalCell(text: cluster)]
+            + Array(repeating: TerminalCell(text: " "), count: columns - 1)
+        let frame = TerminalFrame(
+            columns: columns,
+            rows: 1,
+            screenRows: [TerminalRow(cells: cells)]
         )
-        let line = CTLineCreateWithAttributedString(attributed as CFAttributedString)
-        let runs = CTLineGetGlyphRuns(line) as? [CTRun] ?? []
-
-        var latinName: String?
-        var targetName: String?
-        for run in runs {
-            let range = CTRunGetStringRange(run)
-            let attributes = CTRunGetAttributes(run) as NSDictionary
-            guard range.length > 0,
-                  let value = attributes[kCTFontAttributeName as String]
-            else { continue }
-            let object = value as CFTypeRef
-            guard CFGetTypeID(object) == CTFontGetTypeID() else { continue }
-            let runFont = unsafeDowncast(object, to: CTFont.self)
-            let name = CTFontCopyPostScriptName(runFont) as String
-            if range.location == 0 {
-                latinName = name
-            }
-            if range.location == 1 {
-                targetName = name
-            }
+        guard let ink = inkColumns(renderer, frame: frame, bounds: bounds, scale: 2) else {
+            check("fallback: the fit render has a context", false)
+            return
         }
-        check("fallback: Latin keeps the primary face", latinName == menloName)
-        check("fallback: the cascade supplies the missing glyph", targetName == faceName)
+        let cellPixels = Int((metrics.cellWidth * 2).rounded())
+        print("fallback: \(name) inks columns \(ink.lowerBound)..<\(ink.upperBound) of a \(cellPixels) px cell")
+        check("fallback: \(name) draws", !ink.isEmpty)
+        // One pixel of antialiasing past the edge is invisible.
+        check("fallback: \(name) stays inside its cell", ink.upperBound <= cellPixels + 1)
+    }
 
-        probeCascadeChecks(check)
+    // MARK: - Helpers
 
-        for scale in [CGFloat(1), 2] {
-            let cascaded = TerminalMetrics(
-                font: TerminalFont(
-                    family: "Menlo",
-                    size: 13,
-                    fallbackDescriptors: [descriptor]
-                ),
-                displayScale: scale
-            )
-            let plain = TerminalMetrics(
-                font: TerminalFont(family: "Menlo", size: 13, fallbackDescriptors: []),
-                displayScale: scale
-            )
-            check(
-                "fallback: the cascade keeps the \(Int(scale))x grid",
-                cascaded == plain
-            )
+    /// A cluster the primary face and CoreText's cascade draw with
+    /// LastResort, and the installed face that covers it. The widest such
+    /// glyph is preferred so the fit check has something to fit.
+    private struct Subject {
+        let cluster: String
+        let face: String
+        let advance: CGFloat
+
+        static func find(primary: CTFont) -> Subject? {
+            var best: Subject?
+            for value in coveredPrivateUse(UInt32(0xE000)...0xF8FF).prefix(64) {
+                guard let scalar = Unicode.Scalar(value) else { continue }
+                let cluster = String(scalar)
+                let system = CTFontCreateForString(
+                    primary,
+                    cluster as CFString,
+                    CFRange(location: 0, length: cluster.utf16.count)
+                )
+                guard (CTFontCopyPostScriptName(system) as String) == "LastResort" else { continue }
+                guard let name = TerminalFallbackFonts.postScriptName(covering: cluster) else {
+                    continue
+                }
+                let advance = advanceOf(cluster, face: name)
+                if best == nil || advance > best!.advance {
+                    best = Subject(cluster: cluster, face: name, advance: advance)
+                }
+                // One wider than a cell exercises the fit; stop there.
+                if advance > CTFontGetSize(primary) { break }
+            }
+            return best
+        }
+
+        /// Private-use codepoints some installed face covers, read from the
+        /// faces' own character sets so the scan costs no registry query.
+        static func coveredPrivateUse(_ range: ClosedRange<UInt32>) -> [UInt32] {
+            let collection = CTFontCollectionCreateFromAvailableFonts(nil)
+            let descriptors = CTFontCollectionCreateMatchingFontDescriptors(collection)
+                as? [CTFontDescriptor] ?? []
+            var covered = Set<UInt32>()
+            for descriptor in descriptors {
+                let font = CTFontCreateWithFontDescriptor(descriptor, 13, nil)
+                guard (CTFontCopyPostScriptName(font) as String) != "LastResort" else { continue }
+                let set = CTFontCopyCharacterSet(font)
+                for value in range where CFCharacterSetIsLongCharacterMember(set, value) {
+                    covered.insert(value)
+                }
+            }
+            return covered.sorted()
+        }
+
+        private static func advanceOf(_ cluster: String, face name: String) -> CGFloat {
+            let font = CTFontCreateWithName(name as CFString, 13, nil)
+            var characters = Array(cluster.utf16)
+            var glyphs = [CGGlyph](repeating: 0, count: characters.count)
+            _ = CTFontGetGlyphsForCharacters(font, &characters, &glyphs, characters.count)
+            var advances = [CGSize](repeating: .zero, count: glyphs.count)
+            _ = CTFontGetAdvancesForGlyphs(font, .horizontal, &glyphs, &advances, glyphs.count)
+            return advances.reduce(0) { $0 + $1.width }
         }
     }
 
-    /// A descriptor answered by a character-set query is bound to that set.
-    /// The cascade must cover every probe, not only the one that found the
-    /// face. This needs an installed symbol font, so CI prints a skip.
-    private static func probeCascadeChecks(_ check: (String, Bool) -> Void) {
-        let fallbacks = TerminalFallbackFonts.descriptors()
-        guard let descriptor = fallbacks.first,
-              let faceName = CTFontDescriptorCopyAttribute(descriptor, kCTFontNameAttribute) as? String
-        else {
-            print("skip: fallback probes — no installed symbol font")
-            return
-        }
-        let font = TerminalFont(family: "Menlo", size: 13, fallbackDescriptors: fallbacks)
-        let text = "\u{F179}\u{E0B0}\u{F015}\u{E0A0}"
-        let attributed = NSAttributedString(
-            string: text,
-            attributes: [NSAttributedString.Key(kCTFontAttributeName as String): font.regular]
-        )
-        let line = CTLineCreateWithAttributedString(attributed as CFAttributedString)
-        let names = (CTLineGetGlyphRuns(line) as? [CTRun] ?? []).compactMap { run -> String? in
+    private static func runs(of line: CTLine) -> [(name: String, fallback: Bool)] {
+        (CTLineGetGlyphRuns(line) as? [CTRun] ?? []).compactMap { run in
             let attributes = CTRunGetAttributes(run) as NSDictionary
             guard let value = attributes[kCTFontAttributeName as String] else { return nil }
             let object = value as CFTypeRef
             guard CFGetTypeID(object) == CTFontGetTypeID() else { return nil }
-            return CTFontCopyPostScriptName(unsafeDowncast(object, to: CTFont.self)) as String
+            let name = CTFontCopyPostScriptName(unsafeDowncast(object, to: CTFont.self)) as String
+            return (name, attributes[TerminalFallbackFonts.runAttribute.rawValue] != nil)
         }
-        check(
-            "fallback: every probe draws from the chosen face",
-            !names.isEmpty && names.allSatisfy { $0 == faceName }
-        )
     }
 
-    private static func cacheChecks(_ check: (String, Bool) -> Void) {
-        let clock = ContinuousClock()
-        TerminalFallbackFonts.invalidate()
-        var first: [CTFontDescriptor] = []
-        let cold = clock.measure {
-            first = TerminalFallbackFonts.descriptors()
+    /// The pixel columns holding anything other than the background.
+    private static func inkColumns(
+        _ renderer: CoreTextTerminalRenderer,
+        frame: TerminalFrame,
+        bounds: CGRect,
+        scale: CGFloat
+    ) -> Range<Int>? {
+        let width = Int((bounds.width * scale).rounded())
+        let height = Int((bounds.height * scale).rounded())
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let bitmapInfo = CGImageAlphaInfo.premultipliedFirst.rawValue
+            | CGBitmapInfo.byteOrder32Little.rawValue
+        let drawn: Bool = pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress,
+                width: width,
+                height: height,
+                bitsPerComponent: 8,
+                bytesPerRow: width * 4,
+                space: colorSpace,
+                bitmapInfo: bitmapInfo
+            ) else { return false }
+            context.scaleBy(x: scale, y: scale)
+            renderer.draw(frame, in: context, bounds: bounds, showCursor: false)
+            return true
         }
-        let warm = clock.measure {
-            _ = TerminalFallbackFonts.descriptors()
+        guard drawn else { return nil }
+        let background = Array(pixels[(width - 1) * 4..<(width * 4)])
+        var first = width
+        var last = -1
+        for y in 0..<height {
+            for x in 0..<width {
+                let offset = (y * width + x) * 4
+                let differs = (0..<3).contains {
+                    abs(Int(pixels[offset + $0]) - Int(background[$0])) > 24
+                }
+                if differs {
+                    first = min(first, x)
+                    last = max(last, x)
+                }
+            }
         }
-        let again = TerminalFallbackFonts.descriptors()
-        let postScriptNames = first.compactMap {
-            CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String
-        }
-        print(
-            "fallback: discovery \(milliseconds(cold)) ms for "
-                + "\(postScriptNames) face(s), cached \(milliseconds(warm)) ms"
-        )
-        check(
-            "fallback: the lookup is cached",
-            postScriptNames == names(of: again)
-        )
-        check(
-            "fallback: the cascade holds at most one face",
-            first.count <= 1
-        )
-    }
-
-    private static func names(of descriptors: [CTFontDescriptor]) -> [String] {
-        descriptors.compactMap {
-            CTFontDescriptorCopyAttribute($0, kCTFontNameAttribute) as? String
-        }
+        return last < first ? 0..<0 : first..<(last + 1)
     }
 
     private static func milliseconds(_ duration: Duration) -> Double {

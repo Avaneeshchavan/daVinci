@@ -749,17 +749,26 @@ public final class CoreTextTerminalRenderer {
             kCTFontAttributeName as NSAttributedString.Key: face,
             kCTForegroundColorAttributeName as NSAttributedString.Key: cgColor(run.foreground),
         ]
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: attributes))
+        let attributed = NSMutableAttributedString(string: text, attributes: attributes)
+        let line = TerminalFallbackFonts.resolvingLastResort(
+            in: attributed,
+            line: CTLineCreateWithAttributedString(attributed)
+        )
 
-        // The cell each UTF-16 offset starts in, relative to the run.
+        // The cell each UTF-16 offset starts in, relative to the run, and
+        // how many cells its character spans.
         var cellForOffset: [Int] = []
+        var spanForOffset: [Int] = []
         cellForOffset.reserveCapacity(text.utf16.count)
+        spanForOffset.reserveCapacity(text.utf16.count)
         var cell = firstCell
         for (index, character) in text.enumerated() {
+            let span = index < cells.count ? cells[index] : 1
             for _ in 0..<String(character).utf16.count {
                 cellForOffset.append(cell)
+                spanForOffset.append(span)
             }
-            cell += index < cells.count ? cells[index] : 1
+            cell += span
         }
         guard !cellForOffset.isEmpty else { return }
 
@@ -776,6 +785,22 @@ public final class CoreTextTerminalRenderer {
             CTRunGetStringIndices(glyphRun, range, &indices)
             CTRunGetAdvances(glyphRun, range, &advances)
             let runFont = Self.font(of: glyphRun) ?? face
+            context.setFillColor(cgColor(run.foreground))
+
+            if Self.isInstalledFallback(glyphRun)
+                || Self.isPrivateUseFallback(glyphRun, font: runFont, face: face, text: text) {
+                drawFitted(
+                    font: runFont,
+                    glyphs: glyphs,
+                    indices: indices,
+                    advances: advances,
+                    cellForOffset: cellForOffset,
+                    spanForOffset: spanForOffset,
+                    run: run,
+                    context: context
+                )
+                continue
+            }
 
             // Glyphs of one cluster (a base and its marks) keep their relative
             // advances; each cluster starts at its cell's leading edge.
@@ -793,9 +818,91 @@ public final class CoreTextTerminalRenderer {
                 penX += advances[glyph].width
             }
             // Glyph drawing paints with the context fill, not the attribute.
-            context.setFillColor(cgColor(run.foreground))
             CTFontDrawGlyphs(runFont, glyphs, positions, count, context)
         }
+    }
+
+    /// Draws a run whose face was found for coverage, not chosen for the
+    /// grid. A cluster whose advance or ink is wider than its cells is scaled
+    /// down about its cell's baseline origin rather than spilling into the
+    /// next cell. A cluster that fits draws at its natural size.
+    private func drawFitted(
+        font: CTFont,
+        glyphs: [CGGlyph],
+        indices: [CFIndex],
+        advances: [CGSize],
+        cellForOffset: [Int],
+        spanForOffset: [Int],
+        run: TerminalTextRun,
+        context: CGContext
+    ) {
+        let cellWidth = metrics.cellWidth
+        func offset(_ glyph: Int) -> Int {
+            min(max(0, indices[glyph]), cellForOffset.count - 1)
+        }
+        var start = 0
+        while start < glyphs.count {
+            let cell = cellForOffset[offset(start)]
+            var end = start + 1
+            while end < glyphs.count, cellForOffset[offset(end)] == cell { end += 1 }
+
+            var clusterGlyphs = Array(glyphs[start..<end])
+            var positions: [CGPoint] = []
+            positions.reserveCapacity(clusterGlyphs.count)
+            var inkRects = [CGRect](repeating: .zero, count: clusterGlyphs.count)
+            CTFontGetBoundingRectsForGlyphs(
+                font,
+                .horizontal,
+                &clusterGlyphs,
+                &inkRects,
+                clusterGlyphs.count
+            )
+            var penX: CGFloat = 0
+            var inkRight: CGFloat = 0
+            for (index, glyph) in (start..<end).enumerated() {
+                positions.append(CGPoint(x: penX, y: 0))
+                if !inkRects[index].isEmpty {
+                    inkRight = max(inkRight, penX + inkRects[index].maxX)
+                }
+                penX += advances[glyph].width
+            }
+            let width = max(penX, inkRight)
+            let available = CGFloat(spanForOffset[offset(start)]) * cellWidth
+            let scale = width > available && width > 0 ? available / width : 1
+
+            context.saveGState()
+            context.translateBy(x: run.origin.x + CGFloat(cell) * cellWidth, y: run.baseline)
+            context.scaleBy(x: scale, y: scale)
+            CTFontDrawGlyphs(font, clusterGlyphs, positions, clusterGlyphs.count, context)
+            context.restoreGState()
+            start = end
+        }
+    }
+
+    /// A private-use character has no standard shape or width, so a face
+    /// CoreText's cascade picked for one can draw it at any size. Only text
+    /// from a face other than the terminal's own is fitted; the terminal
+    /// face was chosen for the grid.
+    private static func isPrivateUseFallback(
+        _ glyphRun: CTRun,
+        font: CTFont,
+        face: CTFont,
+        text: String
+    ) -> Bool {
+        guard CTFontCopyPostScriptName(font) as String != CTFontCopyPostScriptName(face) as String
+        else { return false }
+        let range = CTRunGetStringRange(glyphRun)
+        let characters = text as NSString
+        guard range.location != kCFNotFound, range.location < characters.length else { return false }
+        let cluster = characters.substring(
+            with: characters.rangeOfComposedCharacterSequence(at: range.location)
+        )
+        return cluster.unicodeScalars.first?.properties.generalCategory == .privateUse
+    }
+
+    private static func isInstalledFallback(_ glyphRun: CTRun) -> Bool {
+        let attributes = CTRunGetAttributes(glyphRun) as NSDictionary
+        return attributes[TerminalFallbackFonts.runAttribute.rawValue] != nil
     }
 
     private static func font(of glyphRun: CTRun) -> CTFont? {
