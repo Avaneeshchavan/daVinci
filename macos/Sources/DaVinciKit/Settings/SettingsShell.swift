@@ -486,9 +486,12 @@ struct SettingsSymbolTile: View {
     }
 
     private var fillColour: NSColor {
+        if pane == .terminal {
+            return DesignTokens.Settings.tileDarkTop
+        }
         switch iconStyle {
-        case .colour: pane.tileTint
-        case .dark: DesignTokens.Settings.tileDarkTop
+        case .colour: return pane.tileTint
+        case .dark: return DesignTokens.Settings.tileDarkTop
         }
     }
 
@@ -502,14 +505,20 @@ struct SettingsSymbolTile: View {
     }
 
     private var rampColours: [Color] {
+        if pane == .terminal {
+            return [
+                Color(nsColor: DesignTokens.Settings.tileDarkTop),
+                Color(nsColor: DesignTokens.Settings.tileDarkBottom),
+            ]
+        }
         switch iconStyle {
         case .colour:
-            [
+            return [
                 Color(nsColor: DesignTokens.Settings.tileTop(pane.tileTint)),
                 Color(nsColor: DesignTokens.Settings.tileBottom(pane.tileTint)),
             ]
         case .dark:
-            [
+            return [
                 Color(nsColor: DesignTokens.Settings.tileDarkTop),
                 Color(nsColor: DesignTokens.Settings.tileDarkBottom),
             ]
@@ -540,20 +549,45 @@ struct SettingsSymbolTile: View {
         }
     }
 
-    private var glyph: some View {
-        Image(systemName: pane.symbol)
-            .symbolRenderingMode(.monochrome)
-            .font(
-                .system(
-                    size: symbolSize * pane.tileSymbolScale,
-                    weight: .regular
+    @ViewBuilder private var glyph: some View {
+        if let symbol = pane.symbol {
+            Image(systemName: symbol)
+                .symbolRenderingMode(.monochrome)
+                .font(
+                    .system(
+                        size: symbolSize * pane.tileSymbolScale,
+                        weight: .regular
+                    )
                 )
-            )
-            .foregroundStyle(Color(nsColor: glyphColour))
-            .offset(
-                x: pane.tileSymbolOffset.width,
-                y: pane.tileSymbolOffset.height
-            )
+                .foregroundStyle(Color(nsColor: glyphColour))
+                .offset(
+                    x: pane.tileSymbolOffset.width,
+                    y: pane.tileSymbolOffset.height
+                )
+        } else {
+            // The tile is the screen: a light prompt at its upper left, as the
+            // macOS Terminal icon draws one, set in the system monospaced face.
+            Text(">_")
+                .font(
+                    .system(
+                        size: symbolSize * pane.tileSymbolScale,
+                        weight: .semibold,
+                        design: .monospaced
+                    )
+                )
+                .foregroundStyle(Color(nsColor: glyphColour))
+                .frame(
+                    maxWidth: .infinity,
+                    maxHeight: .infinity,
+                    alignment: .topLeading
+                )
+                .padding(.leading, DesignTokens.Settings.tilePromptLeading)
+                .padding(.top, DesignTokens.Settings.tilePromptTop)
+                .offset(
+                    x: pane.tileSymbolOffset.width,
+                    y: pane.tileSymbolOffset.height
+                )
+        }
     }
 
     private var glyphColour: NSColor {

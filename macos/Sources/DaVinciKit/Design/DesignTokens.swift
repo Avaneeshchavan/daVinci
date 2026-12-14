@@ -686,6 +686,13 @@ public enum DesignTokens {
         /// size, so its frame lands on whole pixels at 2×.
         public static let tileRadius: CGFloat = 5
         public static let tileSymbol: CGFloat = 13
+        /// The Terminal prompt's text-frame insets inside the tile. The ink
+        /// sits one fifth of the tile in from the leading and top edges, as
+        /// the macOS Terminal icon places it; the top value subtracts the
+        /// monospaced line box's lead above the glyph, so the two visible
+        /// insets come out equal at whole pixels.
+        public static let tilePromptLeading: CGFloat = 3
+        public static let tilePromptTop: CGFloat = 0
         /// A tile's hairline inner stroke, so the tile separates from the
         /// sidebar, and its white alpha.
         public static let tileStroke: CGFloat = 0.5

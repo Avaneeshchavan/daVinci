@@ -30,16 +30,18 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     /// The sidebar row's SF Symbol. Every pane gets its own glyph, so a glance
     /// reads the section before the title does. The symbols are Apple's own SF
-    /// Symbols; no pane shares one. Terminal uses the outline so its frame and
-    /// prompt read as a light prompt on a dark screen, and Developer uses the
-    /// hammer Apple's developer tools present.
-    var symbol: String {
+    /// Symbols; no pane shares one. Shortcuts uses the Command key, as the
+    /// system presents a chord, and Developer uses the hammer Apple's
+    /// developer tools present. Terminal has none: its tile draws a light
+    /// `>_` prompt on the dark screen itself, like the macOS Terminal icon, so
+    /// it is the one documented exception.
+    var symbol: String? {
         switch self {
         case .server: "server.rack"
         case .general: "gear"
         case .interface: "rectangle.split.2x1.fill"
-        case .terminal: "apple.terminal"
-        case .shortcuts: "keyboard.fill"
+        case .terminal: nil
+        case .shortcuts: "command"
         case .notifications: "bell.badge.fill"
         case .machines: "network"
         case .developer: "hammer.fill"
@@ -76,22 +78,25 @@ enum SettingsPane: String, CaseIterable, Identifiable, Hashable {
 
     /// A per-symbol optical scale on the shared tile symbol size. The result is
     /// always a whole 0.5 pt step, so the glyph's frame lands on whole pixels
-    /// at 2× and the keyboard's key holes stay crisp.
+    /// at 2× and its edges stay crisp. Terminal's scale sets its prompt's
+    /// monospaced point size, measured so the two characters' ink is about
+    /// 0.53 of the tile wide.
     var tileSymbolScale: CGFloat {
         switch self {
         case .server, .general: 11.5 / DesignTokens.Settings.tileSymbol
         case .machines: 13 / DesignTokens.Settings.tileSymbol
-        case .interface: 12 / DesignTokens.Settings.tileSymbol
-        case .terminal: 12 / DesignTokens.Settings.tileSymbol
-        case .shortcuts: 11.5 / DesignTokens.Settings.tileSymbol
+        case .interface: 10.5 / DesignTokens.Settings.tileSymbol
+        case .terminal: 10 / DesignTokens.Settings.tileSymbol
+        case .shortcuts: 14 / DesignTokens.Settings.tileSymbol
         case .notifications: 12.5 / DesignTokens.Settings.tileSymbol
         case .developer: 11.5 / DesignTokens.Settings.tileSymbol
         }
     }
 
     /// A per-symbol optical offset in points, in 0.5 pt steps, measured from
-    /// the 2× render so each glyph's ink centre lands on the tile centre.
-    /// Positive x moves the ink right and positive y down.
+    /// the 2× render so each glyph's ink lands where its tile recipe places
+    /// it: the centre for a symbol, the upper-left quadrant for Terminal's
+    /// prompt. Positive x moves the ink right and positive y down.
     var tileSymbolOffset: CGSize {
         switch self {
         case .server: .zero
