@@ -1580,3 +1580,27 @@ pane builds. The font menu was a curated list of ten families.
 - The system monospaced family has no public name. Its menu label stays
   "SF Mono"; the setting stores the empty family, and its faces are read the
   same way as any other.
+
+## D76 — Agents use the person's actions, and Ask uses the person's own model
+
+**Accepted.** daVinci is built for agents as well as people. Anything a person can do in the app, an agent can do through the same named actions. A person can ask for something in words and have it done at once. The plan is [agents](agents.md), Milestone F in [phases](phases.md).
+
+- **One action path.** `ShortcutAction` becomes the single registry behind menus, shortcuts, ⌘K, the CLI, MCP and Ask. Settings are exposed as a schema generated from the config loader. A parity check in CI keeps agent paths from falling behind.
+- **The app serves its own state on its own Unix socket.** Relaying app calls through the daemon was rejected: the daemon would wait on a client (rule 4), and a remote daemon could reach local app actions (rule 12). AppleScript and App Intents may come later as wrappers over the same registry.
+- **MCP over stdio.** `davinci mcp` offers a small, grouped tool set whose enums are generated from the registries. There's no network listener (rule 7).
+- **Consent comes from the person, never from text.** Effect classes decide what's free, what needs a grant and what needs a confirmation. Model output and the text it reads are untrusted (rule 8).
+- **The person's own model, with no provider of ours.**
+  - Codex app-server is the first adapter, with OpenAI's Sign in with ChatGPT for open-source, locally hosted apps, an API key, or a local model.
+  - Claude is reached through the person's own Claude Code session using `davinci mcp`, or through an API key.
+  - daVinci doesn't hold or route Claude plan credentials, because Anthropic's terms don't allow third-party apps to. Starting a signed-in `claude` as Ask's brain waits for Anthropic's written answer.
+- **Speech is on-device only,** and the microphone is open only while the talk key is held.
+
+**Reason.** Agents now do much of a developer's terminal work, and a person asking in words is faster than finding a menu. Exposing structured state and real actions is faster, cheaper and more exact than letting a model look at screenshots and click. Using the person's own subscriptions keeps daVinci free, with no accounts and no relay, as [Never](phases.md#never) requires.
+
+**Consequence.**
+- Every new user-facing action, setting or piece of state needs an agent path in the same change.
+- The protocol gains app-endpoint and subscription calls, in their own PR.
+- The daemon gains a child that isn't on a PTY, for the brain adapter.
+- Privacy and the security review gain an opt-in path that sends a request to the person's chosen provider.
+
+**Revisit** when a provider's terms change, or when on-device models can serve Ask without a provider.

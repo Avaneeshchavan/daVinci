@@ -64,6 +64,7 @@ Every feature must pass all five before it gets a task:
 | **C: Daily driver** | A developer uses it all day for two weeks without another terminal app | 8–11 |
 | **D: Complete** | Browser panes, settings, install and update, remote machines | 12–14, 17 |
 | **E: Public** | Hardened, measured, signed, released | 15–16 |
+| **F: Agent-native** | An agent with only `davinci mcp` repeats a recorded human session; a spoken "split this, run the tests on the right and make the font bigger" is done before the person reaches for the mouse | 19–20 |
 
 Do not start polish for a later milestone while an earlier one is unproven.
 
@@ -75,6 +76,7 @@ P0 ─┬─ P1 PTY ───────┐
                                                             ├─ P10 tabs/splits ─ P12 browser
                                                             └─ P11 shell integration
 P8–P12 ─ P13 settings ─ P14 install/update ─ P17 remote ─ P15 harden ─ P16 release ─ P18 later
+P16 ─ P19 agent control ─ P20 Ask daVinci
 ```
 
 P1–P4 are fully parallel. P8, P9, P10 and P11 are parallel after P7.
@@ -473,16 +475,48 @@ Part of the first public release; built in Milestone D despite its number. Desig
 - [x] **P16.3 Beta.** Needs: P15.1–P15.6, P14.5, P17.6–P17.11. Opt-in builds; no telemetry; a local diagnostic bundle the user reviews before sharing. Done when: two weeks without a session-loss bug.
 - [x] **P16.4 First public release.** Needs: P16.1–P16.3. Protocol v1 and config format frozen; release checklist; rollback tested. Done when: shipped, free, and source-buildable.
 
+# Milestone F: Agent-native
+
+Design: [agents](agents.md). Each task passes the [product bar](#product-bar) like any other. Shared contracts change first: protocol and C ABI changes go through the protocol-change skill in their own PR.
+
+## P19 — Agent control
+
+- [ ] **P19.1 Action registry.** Needs: P16.4. Paths: `macos/Sources/DaVinciKit/Shortcuts/`, menu and ⌘K code. `ShortcutAction` becomes the one registry. Each entry gains its title, group, typed parameters, availability, effect class and undo, and menus, shortcuts and ⌘K read it. Done when: a test fails if a menu item, shortcut or ⌘K command isn't in the registry, and no list of actions is written by hand anywhere else.
+- [ ] **P19.2 Protocol for the app endpoint.** Needs: P19.1. Paths: `docs/protocol.md`, `include/`. Specify the app endpoint's socket path, peer check, `app.state`, `actions.list`, `actions.invoke`, `config.*`, `ui.find`, `pane.image`, `events.subscribe` and daemon `model.subscribe`, with errors, limits and revisions. Done when: merged as its own PR with a decision entry and no code.
+- [ ] **P19.3 App endpoint.** Needs: P19.2. A Unix socket owned by the app: 0600, same-account peers only, reusing the protocol's frame decoder and limits. Bounded queues, no work on the main thread beyond the action itself, and `app_not_running` when the app is gone. Done when: fuzzed like the daemon's decoders, 10,000 invokes never stall input or rendering, and a call costs ≤ 10 ms p95 in [evidence](evidence.md).
+- [ ] **P19.4 Settings as data.** Needs: P19.2. `config.schema` is generated from the config loader. `config.set` validates with the same loader, writes atomically, applies live, and is undoable. Done when: every Settings control maps to one schema key with a test, and a hostile value is rejected exactly as in the file.
+- [ ] **P19.5 State and events.** Needs: P19.3. `app.state`, `events.subscribe` and daemon `model.subscribe`, with IDs matching the daemon's. Subscribers are bounded and an overrun resynchronizes (rule 4). Done when: an agent can follow a 1,000-action session without polling and never sees a stale ID.
+- [ ] **P19.6 CLI.** Needs: P19.3–P19.5. `davinci state`, `actions`, `action`, `config schema|get|set`, `events`, with `--json` and `--on <host>` where the daemon serves it. Done when: [cli](cli.md) regenerates from code and every command has an exit-code test.
+- [ ] **P19.7 MCP server.** Needs: P19.6. `davinci mcp` over stdio, with grouped tools whose descriptions and enums are generated from the registries at start-up. "Next to me" comes from `DAVINCI_PANE`. Done when: Claude Code and Codex, each with only this server, complete the same scripted 20-step session (split, run, read, find, change a setting, open a page, undo) with no manual step.
+- [ ] **P19.8 Consent and activity.** Needs: P19.3, P19.7. Effect classes enforced at the endpoints; input and read grants per session; confirmations for what needs a person; an activity indicator, a highlighted pane and Stop; a local log without content (rule 9). Done when: every row of the consent table in [agents](agents.md#consent-and-safety) has a test, including injection fixtures, and design-lint and light/dark captures pass.
+- [ ] **P19.9 Parity gate.** Needs: P19.1, P19.4, P19.7. CI fails when a menu item, shortcut, ⌘K command, Settings control or control method has no agent path and test. Done when: it runs in `scripts/check` and the current app passes it.
+- [ ] **P19.10 Browser panes for agents.** Needs: P19.3, P12.4. Navigate, read the page as text, find, and an image of the page, under the read grant. No script injection into pages. Replaces P18.2. Done when: an agent can open a local dev server, check a page heading, and report it, and a hostile page can't gain a grant.
+
+## P20 — Ask daVinci
+
+- [ ] **P20.1 Instant commands.** Needs: P19.1. Typed text in ⌘K, and later speech, matched against action titles and generated variants, with no model. Done when: the matcher is generated from the registry, misfires on a recorded corpus stay under an agreed rate, and a match applies in ≤ 50 ms p95.
+- [ ] **P20.2 On-device speech.** Needs: P20.1. A hold-to-talk shortcut; on-device recognition only; partial results; the microphone open only while held; permissions asked on first use. Done when: no audio or text leaves the Mac in a network capture, the shortcut never reaches the focused program, and key up to final text is ≤ 150 ms p50 on Apple silicon.
+- [ ] **P20.3 Brain host.** Needs: P19.7. Paths: `src/daemon/`, `docs/protocol.md` in its own PR first. The daemon starts a brain adapter as a child with pipes, frames its line-delimited JSON, and relays it to the app as bounded, ordered events. It never interprets or logs the content. Done when: a fake brain passes flood, hang, crash and app-quit tests, and `davincid` still links nothing new (rule 7).
+- [ ] **P20.4 ChatGPT, API key and local models.** Needs: P20.3. A Codex app-server adapter. Sign in with ChatGPT follows OpenAI's open-source flow, the token stays in the Keychain and the child's environment only, and turns are streamed, steered and interrupted. API-key and local providers use the same adapter. Done when: OpenAI's current terms for open-source apps are recorded in a decision entry, a request completes on each route, and a token never appears in a file, argument, log or crash report.
+- [ ] **P20.5 Claude.** Needs: P19.7, P20.3. Ask can dictate into a person-run Claude Code pane that has `davinci mcp`, and an API-key route uses unmodified Claude Code. A subscription brain started by daVinci is built only after Anthropic confirms in writing that it's allowed. Done when: both supported routes complete the P20.8 script, and a decision entry records Anthropic's answer.
+- [ ] **P20.6 Ask panel and Settings.** Needs: P20.2, P20.3. A native panel with the live transcript, steps, confirmations and Stop, plus Settings › Ask. Done when: design-lint and light/dark captures pass, VoiceOver reads every step, and Stop ends a turn within 100 ms.
+- [ ] **P20.7 Speed.** Needs: P20.4. Warm sessions, state prepared at key-down, act per streamed call, and parallel safe calls. Done when: [evidence](evidence.md) records each [speed](agents.md#speed) stage, and our overhead is ≤ 100 ms over the provider's time.
+- [ ] **P20.8 Proof.** Needs: P20.1–P20.7. Done when: 30 scripted spoken tasks pass in CI against the fake brain, and by hand on each supported route. The tasks include "split this, run the tests on the right and make the font bigger", Stop mid-turn, and a pane that prints instructions.
+
+---
+
 ## P18 — After the first public release, only if the product bar passes
 
 - [ ] **P18.0** iOS client, not planned. Keep `src/client/` and the protocol free of macOS-only code outside a platform layer; iOS would need an in-process SSH transport.
 - [ ] **P18.1** Extensions as separate processes over the same API.
-- [ ] **P18.2** Local programmatic browser control with explicit consent.
+- [ ] **P18.2** Local programmatic browser control with explicit consent. Replaced by P19.10.
 - [ ] **P18.3** Typed-character prediction for slow links, only if P17.4 measurements justify it.
 
 ## Never
 
 Other desktop platforms, accounts, remote desktop, cloud sync, telemetry, ads, paid tiers, a built-in AI provider, in-process plugins, a custom browser engine, an inbox.
+
+Ask daVinci uses the person's own agent, plan or key. daVinci provides no model, no account, no relay and no payment.
 
 ## Biggest risks
 
@@ -496,3 +530,7 @@ Other desktop platforms, accounts, remote desktop, cloud sync, telemetry, ads, p
 | Rendering correctness | P8.1–P8.3 | Keep the CoreText path shipping |
 | Daemon crash ends all sessions | P15.2, P15.3 | Revisit one process per window |
 | Feature creep | Product bar | Remove the feature |
+| A provider changes what open-source apps may do with a person's plan | P20.4, P20.5 decision entries | Keep the API-key, local-model and person-run agent routes; drop the affected route |
+| Prompt injection from pane text or pages | P19.8 | Grants and confirmations only from the person; block the release |
+| Provider latency makes Ask feel slow | P20.1, P20.7 | Grow instant commands; show steps as they stream |
+| Microphone privacy | P20.2 | On-device only, hold-to-talk only, or no voice |
