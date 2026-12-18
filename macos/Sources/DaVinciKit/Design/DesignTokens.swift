@@ -360,17 +360,18 @@ public enum DesignTokens {
     // MARK: Focus
 
     public enum Focus {
-        /// How far an unfocused pane's veil dims its content. The veil is the
-        /// window base tone, so the step is measured from the rendered paper.
-        public static let inactiveDim: CGFloat = 0.2
+        /// No veil over an unfocused pane: the owner wants its neighbours
+        /// almost the same tone as the focused one, a hair lighter. The one
+        /// step that marks focus is the focused paper's shade below.
+        public static let inactiveDim: CGFloat = 0
         /// How far the focused paper moves toward black. The two appearances
         /// have different paper brightness, so one fraction cannot produce the
         /// same rendered step in both; each value is measured against the
         /// design backdrop (4–6 levels in dark, 8–13 in light with the veil).
         /// The blend rounds to whole sRGB levels, so the light fraction is a
         /// little larger than the dark one.
-        public static let shadeDark: CGFloat = 0.12
-        public static let shadeLight: CGFloat = 0.075
+        public static let shadeDark: CGFloat = 0.01
+        public static let shadeLight: CGFloat = 0.01
         /// The focused paper: the pane paper shaded toward black. It resolves
         /// inside the appearance so light and dark both keep the measured
         /// step, and Increase Contrast keeps it at least as strong.
