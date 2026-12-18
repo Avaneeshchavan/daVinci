@@ -5,8 +5,10 @@ import SwiftUI
 ///
 /// macOS has no public API for the Icon & widget style. System Settings
 /// records it in the global `AppleIconAppearanceTheme` default, so the
-/// sidebar reads that key and follows the same look. A missing key, or any
-/// value the system does not use, falls back to the colour style.
+/// sidebar reads that key and follows the same look in a dark window. In a
+/// light window the colour style always draws, as the native Settings tiles
+/// do; a missing key or any value the system does not use falls back to the
+/// colour style too.
 enum SettingsIconStyle: String, Equatable {
     case colour
     case dark
@@ -24,9 +26,10 @@ enum SettingsIconStyle: String, Equatable {
         if let override, let style = SettingsIconStyle(rawValue: override) {
             return style
         }
+        guard windowIsDark else { return .colour }
         guard let theme else { return .colour }
         if theme.hasSuffix("Dark") { return .dark }
-        if theme.contains("Automatic") { return windowIsDark ? .dark : .colour }
+        if theme.contains("Automatic") { return .dark }
         return .colour
     }
 

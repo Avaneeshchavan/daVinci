@@ -783,10 +783,17 @@ public enum DesignTokens {
         /// step below its own surface instead of a value that is not visible.
         public static let settingsDividerAlphaDark: CGFloat = 0.15
         public static let settingsDividerAlphaLight: CGFloat = 0.40
-        /// The Settings window's neutral control tint. Switches, segmented
-        /// selections, sliders and keyboard focus are graphite, not the
-        /// accent blue, as the measured window shows.
+        /// The Settings window's neutral control tint. Segmented selections,
+        /// sliders and keyboard focus are graphite, not the accent blue, as
+        /// the measured window shows.
         public static var controlTint: NSColor { .systemGray }
+        /// A switch's ON tint: the system accent in the light appearance,
+        /// which respects the user's accent and Increase Contrast, and the
+        /// graphite `controlTint` in dark. The OFF track and knob stay the
+        /// native control's.
+        public static func switchTint(dark: Bool) -> NSColor {
+            dark ? controlTint : .controlAccentColor
+        }
         /// The Pane spacing picker. AppKit's large segmented control is 28 pt
         /// tall, and the one-line row's content is 25 pt, so without help the
         /// row would grow to 42 pt and break the measured 39 pt rhythm around
@@ -859,6 +866,12 @@ public enum DesignTokens {
         public static let pickerTileRadius: CGFloat = 12
         public static let pickerRingWidth: CGFloat = 3
         public static let pickerRingGap: CGFloat = 3
+        /// The selected tile ring: the system accent in the light appearance,
+        /// which respects the user's accent and Increase Contrast, and the
+        /// measured `secondaryLabelColor` graphite in dark.
+        public static func pickerRing(dark: Bool) -> NSColor {
+            dark ? .secondaryLabelColor : .controlAccentColor
+        }
         public static let pickerLabelClearance: CGFloat = 8
         public static let pickerCaptionClearance: CGFloat = 8
         /// A 13 pt label's ink sits 3 pt above its text frame's bottom and a

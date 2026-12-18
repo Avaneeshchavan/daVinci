@@ -143,12 +143,15 @@ extension View {
 /// not on the title's first line, which is how a native two-line setting row
 /// aligns its trailing control.
 private struct SettingsCenteredSwitch: ToggleStyle {
+    let tint: Color
+
     func makeBody(configuration: Configuration) -> some View {
         HStack(alignment: .center, spacing: DesignTokens.Space.m) {
             configuration.label
             Spacer(minLength: DesignTokens.Space.m)
             Toggle("", isOn: configuration.$isOn)
                 .toggleStyle(.switch)
+                .tint(tint)
                 .labelsHidden()
                 .accessibilityHidden(true)
         }
@@ -161,6 +164,7 @@ struct SettingsToggle: View {
     let flag: BoolSetting
     let title: String
     var detail: String?
+    @Environment(\.settingsSurface) private var surface
 
     var body: some View {
         Toggle(isOn: Binding(
@@ -169,7 +173,11 @@ struct SettingsToggle: View {
         )) {
             SettingsRowLabel(title, detail: detail)
         }
-        .toggleStyle(SettingsCenteredSwitch())
+        .toggleStyle(
+            SettingsCenteredSwitch(
+                tint: Color(nsColor: DesignTokens.Settings.switchTint(dark: surface.dark))
+            )
+        )
         .settingsRowChrome(twoLine: detail != nil)
     }
 }
@@ -181,12 +189,17 @@ struct SettingsToggleRow: View {
     @Binding var isOn: Bool
     let title: String
     var detail: String?
+    @Environment(\.settingsSurface) private var surface
 
     var body: some View {
         Toggle(isOn: $isOn) {
             SettingsRowLabel(title, detail: detail)
         }
-        .toggleStyle(SettingsCenteredSwitch())
+        .toggleStyle(
+            SettingsCenteredSwitch(
+                tint: Color(nsColor: DesignTokens.Settings.switchTint(dark: surface.dark))
+            )
+        )
         .settingsRowChrome(twoLine: detail != nil)
     }
 }

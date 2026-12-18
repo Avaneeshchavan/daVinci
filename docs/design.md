@@ -39,7 +39,9 @@ The reasons are recorded in [decisions](decisions.md) D34–D38, D45 and D47.
    `controlAccentColor`, `selectedContentBackgroundColor`,
    `unemphasizedSelectedContentBackgroundColor`, `textBackgroundColor`. No
    `NSColor(white:alpha:)` in chrome. Settings never uses the blue accent for
-   a selected row; its category tints are only the tiles below.
+   a selected row; in the light appearance the selected tile ring and switch
+   ON state use `controlAccentColor`, and the sidebar category tints are only
+   the tiles below.
 7. **Dynamic colours stay dynamic.** Never take `.cgColor` of a dynamic
    `NSColor` outside `effectiveAppearance.performAsCurrentDrawingAppearance`.
 8. **Liquid Glass is the functional layer.** Floating controls and overlays use
@@ -188,8 +190,10 @@ blended toward `labelColor`, not fixed colours.
 
 Sidebar tiles are the only tinted chrome. Each pane belongs to one colour
 family drawn from a system category colour, so Increase Contrast and the
-appearance apply automatically. The dark icon style draws every family as a
-near-black squircle with the family's glyph, as macOS's own settings icons do.
+appearance apply automatically. A light window always draws the colour ramp
+with a white glyph; a dark window follows the system icon style, where the
+dark style draws every family as a near-black squircle with the family's
+glyph, as macOS's own settings icons do.
 
 | Token | Colour | Use |
 |---|---|---|
@@ -340,7 +344,9 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.tileDarkGreyLift` / `tileDarkGraphiteAlpha` | 0.55 / 0.92 | the dark style's grey glyph lift toward white and the graphite glyph alpha |
 | `Settings.chevronTarget` × `chevronGlyph` | 24 × 12 | the circular chevron button and its glyph |
 | `Settings.chevronHover` / `chevronPressed` | `quaternarySystemFill` / `tertiarySystemFill` | the chevron's circular pointer states |
-| `Settings.controlTint` | `NSColor.systemGray` | the Settings window's neutral control tint: switches, segmented selection, sliders and focus are graphite, never accent blue |
+| `Settings.controlTint` | `NSColor.systemGray` | the Settings window's neutral control tint: segmented selection, sliders and focus are graphite, never accent blue |
+| `Settings.switchTint(dark:)` | light: `controlAccentColor`; dark: `controlTint` | a switch's ON tint; OFF and the knob stay native |
+| `Settings.pickerRing(dark:)` | light: `controlAccentColor`; dark: `secondaryLabelColor` | the selected Appearance or Pane style tile ring |
 | `Settings.Segmented.rowCompensation` | 1.5 | half of the 3 pt by which the 28 pt large picker exceeds the 25 pt one-line row content; keeps the Pane spacing row at the measured 39 pt |
 | `Settings.cardTop` | 64 | first card top |
 | `Settings.cardLeading` / `cardTrailing` | 21 / 20 | card insets from the sidebar and the window |
@@ -394,9 +400,10 @@ insets its content 10 pt above and below, and every kit row removes 3 pt so a
 one-line row measures 38 pt and a two-line row 45 pt from the same tokens.
 The Server, Developer, Shortcuts and activity rows reuse the kit's
 `SettingsPathRow`, `SettingsNavigationRow`, `SettingsFilterField` and toggle
-rows instead of carrying their own. The appearance tiles and the theme cards
-draw their selected ring in `secondaryLabelColor`, measured at `#898989` on
-the dark frame. With
+rows instead of carrying their own. The appearance and pane-style tiles draw
+their selected ring in `pickerRing`: the measured `secondaryLabelColor`
+graphite (`#898989` on the dark frame) in dark, and `controlAccentColor` in
+light. With
 `window.tintWithTheme = false` the surface resolves to the neutral system
 grouped tones (`windowBackgroundColor`, `controlBackgroundColor`) and the
 sidebar keeps its material with no tint, so the chrome follows macOS without
@@ -423,14 +430,16 @@ and the blue Developer tile complete the set.
 Every bordered button and every hover affordance in Settings is a capsule or
 a circle, set once by the root's capsule border shape. A navigation row is
 plain content; only its trailing 24 pt chevron is a button, and only that
-circle takes the pointer fill. The window's controls use `controlTint`: switch
-tracks, sliders, the segmented selection and keyboard focus are graphite, not
-the accent blue. The one segmented control (Pane spacing) is AppKit's own
+circle takes the pointer fill. The window's controls use `controlTint`:
+sliders, the segmented selection and keyboard focus are graphite, not the
+accent blue. Switches use `switchTint`: graphite in dark and the native light
+system accent in light, with the OFF track and knob staying the control's own.
+The one segmented control (Pane spacing) is AppKit's own
 `NSSegmentedControl` at the large size, where the system draws a 28 pt track;
 on macOS 26 and later it also requests the capsule border shape, and on macOS
 14 and 15 it uses the system's large control as is. Its selected segment sets
-the bezel colour to the same graphite `controlTint` the switches get, because
-a SwiftUI tint never reaches a hosted AppKit control. Each segment's SF Symbol
+the bezel colour to the graphite `controlTint`, because a SwiftUI tint never
+reaches a hosted AppKit control. Each segment's SF Symbol
 is configured at the control's own 13 pt font size, regular weight and medium
 scale, and drawn with `scaleNone` so the system uses that size instead of
 shrinking it. The 28 pt picker is 3 pt taller than the 25 pt one-line row
@@ -1436,13 +1445,14 @@ or the empty pane paper while the first frame arrives.
   icon rather than by the group row. It observes the same `DaemonStatusModel`
   the Server pane shows, never a fixed string. Selecting it opens the Server
   pane, so Server is not repeated in the groups below.
-- Rows carry a `Size.settingsTile` (20) tile that follows the system's Icon &
-  widget style. In the colour style the tile ramps one system category colour
-  (`tileColourLift` / `tileColourShade`) and draws the SF Symbol in white at
-  `Settings.tileSymbol` (13) scaled to a whole 0.5 pt size. In the dark style
-  the tile is the fixed near-black `tileDarkTop` → `tileDarkBottom` squircle
-  with a `tileDarkRimTop` / `tileDarkRimBottom` rim and the family colour's
-  dark-appearance glyph. The seven families and their glyphs:
+- Rows carry a `Size.settingsTile` (20) tile. A light window always draws the
+  colour style: the tile ramps one system category colour (`tileColourLift` /
+  `tileColourShade`) and draws the SF Symbol in white at `Settings.tileSymbol`
+  (13) scaled to a whole 0.5 pt size. In a dark window the tile follows the
+  system's Icon & widget style; in the dark style it is the fixed near-black
+  `tileDarkTop` → `tileDarkBottom` squircle with a `tileDarkRimTop` /
+  `tileDarkRimBottom` rim and the family colour's dark-appearance glyph. The
+  seven families and their glyphs:
 
   | Pane | Glyph | Family |
   |---|---|---|
@@ -1489,8 +1499,9 @@ or the empty pane paper while the first frame arrives.
   `SettingsFooterNote(icon:)`, `SettingsRowLabel`, `SettingsHelpButton`
   (16 pt `info.circle`, 12 pt inline, opening a popover), `SettingsNavigationRow` (pushes a
   sub-page in the detail column; Back/Forward and the toolbar title include
-  it), `SettingsTilePicker` (109 × 82 pt tiles, 12 pt radius, 3 pt ring, 3 pt
-  gap and 3 pt ring gap, semibold selected caption, centred art),
+  it), `SettingsTilePicker` (100 × 70 pt tiles, 12 pt radius, 3 pt ring, 3 pt gap
+  and 3 pt ring gap, `pickerRing` accent in light and graphite in dark,
+  semibold selected caption, centred art),
   `SettingsIconSegmented` (native
   `Picker(.segmented)` with `Label(title, systemImage:)`),
   `SettingsCopyButton` (36 pt circular bordered `doc.on.doc`) and

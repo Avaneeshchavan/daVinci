@@ -463,7 +463,7 @@ struct SettingsTilePicker<Value: Hashable>: View {
                 style: .continuous
             )
             .strokeBorder(
-                Color(nsColor: .secondaryLabelColor),
+                Color(nsColor: DesignTokens.Settings.pickerRing(dark: surface.dark)),
                 lineWidth: DesignTokens.Settings.pickerRingWidth
             )
             .padding(-(DesignTokens.Settings.pickerRingGap + DesignTokens.Settings.pickerRingWidth))
