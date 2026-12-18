@@ -27,7 +27,7 @@ the network, and the local socket rejects peers owned by another user.
 
 ## What can leave your Mac
 
-daVinci itself sends nothing. Three paths can carry data off the machine, and all
+daVinci itself sends nothing. Four paths can carry data off the machine, and all
 are things you start:
 
 - **Web pages.** When a browser pane is in the window (P12), WebKit makes the
@@ -48,6 +48,12 @@ are things you start:
   and audio never leaves it. Credentials stay in your Keychain and are passed
   only to the agent process. Nothing goes to daVinci or to the project. See
   [agents](agents.md#privacy).
+- **Your whole Mac (planned, off until you turn it on).** When Ask acts in
+  another app, the target app's element labels and values go to your chosen
+  provider. Screen frames of that app go too, only when it changed and only
+  when a step needs pixels. Whole-screen capture is a separate opt-in.
+  Password fields are never read. See
+  [agents](agents.md#part-3-your-whole-mac).
 
 Building from source also uses the network once: `zig build` downloads the
 pinned libghostty-vt engine. That is a build-time download of a public library,

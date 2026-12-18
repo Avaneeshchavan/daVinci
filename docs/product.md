@@ -57,7 +57,7 @@ Normal panes share a persistent daVinci website profile; a private pane uses a n
 
 **V1:** local macOS sessions, tabs, splits, scrollback, search, selection, undo close, shell integration, remote Macs over SSH, IME, themes, shortcuts, CLI, saved layouts, browser panes.
 
-**Later:** daemon live-upgrade, extensions as separate processes, agent control and Ask daVinci (Milestone F).
+**Later:** daemon live-upgrade, extensions as separate processes, agent control, Ask daVinci and acting in other apps (Milestone F).
 
 **Not planned:** other desktop platforms, a custom browser engine or web-rendered terminal, built-in model provider (Ask uses the person's own), cloud account, telemetry by default, or a general IDE.
 

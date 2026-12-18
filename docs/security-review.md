@@ -46,6 +46,7 @@ wired into the shipping app yet.
 | Same-UID processes | Can act as the user | Accepted by `SECURITY.md`; not a sandbox |
 | Agent requests (planned, [agents](agents.md)) | Same-UID; the gate stops model mistakes and injection, not malware | Effect classes, per-session grants and confirmations only a person can give, enforced at the app endpoint, `davinci mcp` and the Ask host |
 | Model output and brain adapter streams (planned) | Untrusted | Bounded line framing in the daemon, never interpreted or logged there; every tool call passes the gate |
+| Other apps' screen and Accessibility text (planned, P21) | Untrusted | Read only from the target app; secure fields never read; on-screen text never grants; irreversible steps always ask the person |
 | Other local users | Must be denied | Runtime path checks and `getpeereid` at accept |
 
 The daemon has no network listener. Every `socket`/`bind`/`listen` call in
