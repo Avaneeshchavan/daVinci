@@ -59,6 +59,7 @@ struct WorkspaceTestsMain {
         paneFocusChecks(reporter)
         chromePixelChecks(reporter)
         paneGapChecks(reporter)
+        compactDividerChecks(reporter)
         startupGapChecks(reporter)
         structuralMotionChecks(reporter)
 
@@ -2041,6 +2042,283 @@ struct WorkspaceTestsMain {
         }
     }
 
+    /// Compact spacing: the cards meet the window edge and each other,
+    /// square and flush, split by one `separatorColor` hairline. The parser
+    /// checks the geometry at rest, through resizes and at each drag step,
+    /// and the rendered bitmap checks the one-device-pixel line in dark and
+    /// light at 1× and 2×. The hairline follows an appearance change and
+    /// compact cards draw no second edge under Increase Contrast.
+    @MainActor
+    private static func compactDividerChecks(_ reporter: Reporter) {
+        let saved = WorkspaceChrome.current
+        defer {
+            WorkspaceChrome.current = saved
+            WorkspaceMotion.increaseContrastOverride = nil
+            WorkspaceMotion.reduceTransparencyOverride = nil
+            WorkspaceMotion.reduceMotionOverride = nil
+        }
+        WorkspaceChrome.current = .fallback
+        WorkspaceMotion.reduceTransparencyOverride = false
+
+        let a = id(1)
+        let b = id(2)
+        let c = id(3)
+        let d = id(4)
+        var layout = SplitLayout(pane: a)
+        _ = try! layout.split(a, direction: .right, newPane: b, splitID: id(101))
+        _ = try! layout.split(a, direction: .down, newPane: c, splitID: id(102))
+        _ = try! layout.split(b, direction: .down, newPane: d, splitID: id(103))
+        try! layout.focus(a)
+
+        let size = NSSize(width: 1_200, height: 800)
+        let dark = NSAppearance(named: .darkAqua)!
+        let light = NSAppearance(named: .aqua)!
+
+        struct RGBA {
+            var r: CGFloat, g: CGFloat, b: CGFloat, a: CGFloat
+        }
+
+        func resolved(_ color: NSColor, in appearance: NSAppearance) -> RGBA? {
+            var result: NSColor?
+            appearance.performAsCurrentDrawingAppearance {
+                result = NSColor(cgColor: color.cgColor)?.usingColorSpace(.sRGB)
+                    ?? color.usingColorSpace(.sRGB)
+            }
+            guard let c = result else { return nil }
+            return RGBA(
+                r: c.redComponent,
+                g: c.greenComponent,
+                b: c.blueComponent,
+                a: c.alphaComponent
+            )
+        }
+
+        for scale in [CGFloat(1), CGFloat(2)] {
+            let view = SplitWorkspaceView(
+                frame: NSRect(origin: .zero, size: size),
+                splitLayout: layout
+            )
+            view.isAutomaticResizeDraining = false
+            view.cardStyle = .standard
+            view.minimumPaneWidth = 280
+            view.minimumPaneHeight = 160
+            view.backingScaleForCheck = scale
+            view.paneGap = 0
+            view.paneMaterial = .paper
+            view.headerProvider = { _ in WorkspacePaneHeader(title: "pane") }
+            for pane in layout.paneIDs {
+                view.setContentView(NSView(), for: pane)
+            }
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: size),
+                styleMask: [.borderless],
+                backing: .buffered,
+                defer: false
+            )
+            window.isReleasedWhenClosed = false
+            window.appearance = dark
+            window.contentView = view
+            view.layoutSubtreeIfNeeded()
+            defer { window.close() }
+
+            let baseColor = WorkspaceChrome.current.focusVeil
+            view.setWindowBaseForCheck(baseColor, appearance: dark)
+            window.displayIfNeeded()
+            CATransaction.flush()
+
+            let labelScale = scale == 1 ? "1×" : "2×"
+
+            func setAppearance(_ appearance: NSAppearance) {
+                view.appearance = appearance
+                window.appearance = appearance
+                view.setWindowBaseForCheck(baseColor, appearance: appearance)
+                view.layoutSubtreeIfNeeded()
+                window.displayIfNeeded()
+                CATransaction.flush()
+            }
+
+            func checkGeometry(_ label: String) -> [WorkspaceID: NSRect]? {
+                guard let frames = cardFrames(view), frames.count == 4 else {
+                    reporter.check("compact \(labelScale) \(label): cards exist", false)
+                    return nil
+                }
+                let pixel = 1 / scale
+                let outer = [
+                    frames[a]!.minX,
+                    frames[a]!.minY,
+                    view.bounds.width - frames[b]!.maxX,
+                    view.bounds.height - frames[c]!.maxY,
+                ]
+                let inner = [
+                    frames[b]!.minX - frames[a]!.maxX,
+                    frames[d]!.minX - frames[c]!.maxX,
+                    frames[c]!.minY - frames[a]!.maxY,
+                    frames[d]!.minY - frames[b]!.maxY,
+                ]
+                reporter.check(
+                    "compact \(labelScale) \(label): cards meet the window edge",
+                    outer.allSatisfy { abs($0) <= 0.01 },
+                    outer.map { String(format: "%.3f", $0) }.joined(separator: ", ")
+                )
+                reporter.check(
+                    "compact \(labelScale) \(label): cards are one device pixel apart",
+                    inner.allSatisfy { abs($0 - pixel) <= 0.001 },
+                    inner.map { String(format: "%.3f", $0) }.joined(separator: ", ")
+                )
+                let edges = frames.values.flatMap { [$0.minX, $0.maxX, $0.minY, $0.maxY] }
+                reporter.check(
+                    "compact \(labelScale) \(label): every card edge lands on the backing pixel",
+                    edges.allSatisfy { abs($0 * scale - ($0 * scale).rounded()) <= 0.001 },
+                    edges.map { String(format: "%.3f", Double($0)) }.joined(separator: ", ")
+                )
+                return frames
+            }
+
+            func capture(_ appearance: NSAppearance) -> ((Int, Int) -> Pixel)? {
+                CATransaction.flush()
+                let width = Int((view.bounds.width * scale).rounded())
+                let height = Int((view.bounds.height * scale).rounded())
+                guard let context = CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width * 4,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+                ), let root = view.layer else { return nil }
+                context.translateBy(x: 0, y: CGFloat(height))
+                context.scaleBy(x: scale, y: -scale)
+                view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                    root.render(in: context)
+                }
+                guard let data = context.data else { return nil }
+                let bytes = data.bindMemory(to: UInt8.self, capacity: width * height * 4)
+                return { x, y in
+                    let px = min(max(x, 0), width - 1)
+                    let py = min(max(y, 0), height - 1)
+                    let offset = (py * width + px) * 4
+                    return Pixel(r: Int(bytes[offset]), g: Int(bytes[offset + 1]), b: Int(bytes[offset + 2]))
+                }
+            }
+
+            func expectedLine(_ appearance: NSAppearance) -> Pixel? {
+                guard let base = resolved(baseColor, in: appearance),
+                      let separator = resolved(.separatorColor, in: appearance) else { return nil }
+                let alpha = separator.a
+                return Pixel(
+                    r: Int(((separator.r * alpha + base.r * (1 - alpha)) * 255).rounded()),
+                    g: Int(((separator.g * alpha + base.g * (1 - alpha)) * 255).rounded()),
+                    b: Int(((separator.b * alpha + base.b * (1 - alpha)) * 255).rounded())
+                )
+            }
+
+            /// Checks both divider axes on the rendered bitmap: exactly one
+            /// device pixel of the expected separator tone and paper on both
+            /// sides.
+            func checkPixels(_ label: String, frames: [WorkspaceID: NSRect], appearance: NSAppearance) {
+                guard let sample = capture(appearance),
+                      let expected = expectedLine(appearance) else {
+                    reporter.check("compact \(labelScale) \(label): pixel capture", false)
+                    return
+                }
+                // Vertical divider between the top-left and top-right cards.
+                let column = Int((frames[a]!.maxX * scale).rounded())
+                let row = Int((frames[a]!.midY * scale).rounded(.down))
+                let left = sample(column - 1, row)
+                let line = sample(column, row)
+                let right = sample(column + 1, row)
+                reporter.check(
+                    "compact \(labelScale) \(label): side-by-side divider is one separator pixel",
+                    line.distance(to: expected) <= 3
+                        && line.distance(to: left) > 6
+                        && line.distance(to: right) > 6,
+                    "expected \(expected.text), left \(left.text), line \(line.text), right \(right.text)"
+                )
+                // Horizontal divider between the two left-column cards.
+                let dividerRow = Int((frames[a]!.maxY * scale).rounded())
+                let columnAtRow = Int((frames[a]!.midX * scale).rounded(.down))
+                let above = sample(columnAtRow, dividerRow - 1)
+                let horizontalLine = sample(columnAtRow, dividerRow)
+                let below = sample(columnAtRow, dividerRow + 1)
+                reporter.check(
+                    "compact \(labelScale) \(label): stacked divider is one separator pixel",
+                    horizontalLine.distance(to: expected) <= 3
+                        && horizontalLine.distance(to: above) > 6
+                        && horizontalLine.distance(to: below) > 6,
+                    "expected \(expected.text), above \(above.text), line \(horizontalLine.text), below \(below.text)"
+                )
+            }
+
+            guard let rest = checkGeometry("rest") else { continue }
+            reporter.check(
+                "compact \(labelScale) rest: cards are square and the split draws the divider",
+                [a, b, c, d].allSatisfy { (view.paneCard($0)?.layer?.cornerRadius ?? -1) == 0 }
+            )
+            view.setWindowBaseForCheck(baseColor, appearance: dark)
+            checkPixels("dark", frames: rest, appearance: dark)
+            setAppearance(light)
+            checkPixels("light", frames: rest, appearance: light)
+            // Changing appearance again resolves the dynamic separator anew.
+            setAppearance(dark)
+            checkPixels("dark again", frames: rest, appearance: dark)
+
+            let rootExtent = view.splitExtentForCheck(id(101)) ?? size.width
+            for ratio in [0.3, 0.301, 0.497, 0.5, 0.7, 0.703] {
+                view.simulateDividerDragForCheck(id(101), to: rootExtent * CGFloat(ratio))
+                view.layoutSubtreeIfNeeded()
+                guard let frames = checkGeometry("drag \(ratio)") else { break }
+                if ratio == 0.497 {
+                    checkPixels("drag side-by-side", frames: frames, appearance: dark)
+                }
+                view.endDividerDrag()
+            }
+            let rowExtent = view.splitExtentForCheck(id(102)) ?? size.height
+            for ratio in [0.3, 0.301, 0.497, 0.5, 0.7, 0.703] {
+                view.simulateDividerDragForCheck(id(102), to: rowExtent * CGFloat(ratio))
+                view.layoutSubtreeIfNeeded()
+                guard let frames = checkGeometry("stacked drag \(ratio)") else { break }
+                if ratio == 0.497 {
+                    checkPixels("drag stacked", frames: frames, appearance: dark)
+                }
+                view.endDividerDrag()
+            }
+
+            view.frame = NSRect(x: 0, y: 0, width: 1_201, height: 799)
+            view.layoutSubtreeIfNeeded()
+            if let frames = checkGeometry("odd resize") {
+                checkPixels("odd resize", frames: frames, appearance: dark)
+            }
+            view.frame = NSRect(origin: .zero, size: size)
+            view.paneGap = 6
+            view.layoutSubtreeIfNeeded()
+            let comfortableFrames = cardFrames(view)
+            reporter.check(
+                "compact \(labelScale): switching to comfortable restores the rounded gap",
+                comfortableFrames.map { frames in
+                    abs(frames[a]!.minX - 6) <= 0.01
+                        && abs(frames[a]!.minY - 6) <= 0.01
+                        && abs((frames[b]!.minX - frames[a]!.maxX) - 6) <= 0.01
+                        && (view.paneCard(a)?.layer?.cornerRadius ?? 0) > 0
+                } ?? false,
+                comfortableFrames.map { frames in "\(frames[a]!) \(frames[b]!)" } ?? "no cards"
+            )
+            view.paneGap = 0
+            view.layoutSubtreeIfNeeded()
+            _ = checkGeometry("switched back to compact")
+
+            WorkspaceMotion.increaseContrastOverride = true
+            for pane in [a, b, c, d] {
+                view.paneCard(pane)?.refreshForAccessibilityDisplay()
+            }
+            reporter.check(
+                "compact \(labelScale): Increase Contrast keeps one divider and no card edge",
+                [a, b, c, d].allSatisfy { pane in
+                    let backing = view.paneCard(pane)?.layer
+                    return (backing?.borderWidth ?? -1) == 0
+                }
+            )
+            WorkspaceMotion.increaseContrastOverride = false
+        }
+    }
+
     /// A workspace built before its gap and window-button frame are known
     /// must keep every card and divider on the gap in effect, and settle on
     /// the frames a workspace gets when the values arrive first.
@@ -2101,7 +2379,36 @@ struct WorkspaceTestsMain {
             )
         }
 
+        func checkCompactGaps(_ label: String, _ view: SplitWorkspaceView, scale: CGFloat) {
+            guard let frames = cardFrames(view) else {
+                reporter.check("startup \(label): cards exist", false)
+                return
+            }
+            let pixel = 1 / scale
+            let outer = [
+                frames[a]!.minX,
+                frames[a]!.minY,
+                view.bounds.width - frames[b]!.maxX,
+                view.bounds.height - frames[c]!.maxY,
+            ]
+            let inner = [
+                frames[b]!.minX - frames[a]!.maxX,
+                frames[c]!.minY - frames[b]!.maxY,
+            ]
+            reporter.check(
+                "startup \(label): compact cards meet the window edge",
+                outer.allSatisfy { abs($0) <= 0.01 },
+                outer.map { String(format: "%.2f", $0) }.joined(separator: ", ")
+            )
+            reporter.check(
+                "startup \(label): compact cards are one device pixel apart",
+                inner.allSatisfy { abs($0 - pixel) <= 0.001 },
+                inner.map { String(format: "%.2f", $0) }.joined(separator: ", ")
+            )
+        }
+
         let (startup, startupWindow) = makeView()
+        startup.backingScaleForCheck = 2
         startup.cardStyle = .standard
         for pane in layout.paneIDs {
             startup.setContentView(NSView(), for: pane)
@@ -2114,20 +2421,21 @@ struct WorkspaceTestsMain {
         startup.layoutSubtreeIfNeeded()
         checkGaps("comfortable", startup, want: 6)
 
-        startup.paneGap = 2
+        startup.paneGap = 0
         startup.layoutSubtreeIfNeeded()
-        checkGaps("compact", startup, want: 2)
+        checkCompactGaps("compact", startup, scale: 2)
         let settled = cardFrames(startup)
 
         let (ready, readyWindow) = makeView()
-        ready.paneGap = 2
+        ready.backingScaleForCheck = 2
+        ready.paneGap = 0
         ready.windowButtonsFrame = buttons
         ready.cardStyle = .standard
         for pane in layout.paneIDs {
             ready.setContentView(NSView(), for: pane)
         }
         ready.layoutSubtreeIfNeeded()
-        checkGaps("values first", ready, want: 2)
+        checkCompactGaps("values first", ready, scale: 2)
         let reference = cardFrames(ready)
         defer {
             startupWindow.close()

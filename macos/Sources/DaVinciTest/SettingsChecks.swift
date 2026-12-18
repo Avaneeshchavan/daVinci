@@ -1478,10 +1478,12 @@ enum SettingsChecks {
                 && PaneHeaderControls.allCases.map(\.rawValue) == ["focused", "always"]
         )
         check(
-            "settings interface: compact spacing keeps the one-gap rule",
+            "settings interface: compact spacing is flush with one compact divider",
             PaneSpacing.allCases.map(\.rawValue) == ["comfortable", "compact"]
                 && PaneSpacing.comfortable.gap == DesignTokens.Space.paneGap
                 && PaneSpacing.compact.gap == DesignTokens.Space.paneGapCompact
+                && DesignTokens.Space.paneGapCompact == 0
+                && DesignTokens.Line.compactDivider == 1
         )
         check(
             "settings interface: an invalid material is rejected on its line",
