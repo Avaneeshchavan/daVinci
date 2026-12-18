@@ -2311,8 +2311,12 @@ struct WorkspaceTestsMain {
             reporter.check(
                 "compact \(labelScale): Increase Contrast keeps one divider and no card edge",
                 [a, b, c, d].allSatisfy { pane in
-                    let backing = view.paneCard(pane)?.layer
-                    return (backing?.borderWidth ?? -1) == 0
+                    let card = view.paneCard(pane)
+                    let backing = card?.layer
+                    let rim = backing?.sublayers?.first(where: {
+                        $0.name == WorkspacePaneRimRenderer.hostLayerName
+                    })
+                    return (backing?.borderWidth ?? -1) == 0 && (rim == nil || rim?.isHidden == true)
                 }
             )
             WorkspaceMotion.increaseContrastOverride = false
@@ -2583,19 +2587,30 @@ struct WorkspaceTestsMain {
             let backing = view.layer
             return backing?.borderWidth ?? 0
         }
+        func rimVisible(of view: NSView) -> Bool {
+            view.layer?.sublayers?.first(where: {
+                $0.name == WorkspacePaneRimRenderer.hostLayerName
+            })?.isHidden == false
+        }
         let edgeView = WorkspacePaneCardView(pane: a, style: style)
         WorkspaceMotion.increaseContrastOverride = false
         edgeView.refreshForAccessibilityDisplay()
-        reporter.check("chrome: a card draws the pane edge at rest", borderWidth(of: edgeView) == 0.5)
+        reporter.check(
+            "chrome: a card draws the quiet rim at rest",
+            borderWidth(of: edgeView) == 1 && rimVisible(of: edgeView)
+        )
         WorkspaceMotion.increaseContrastOverride = true
         edgeView.refreshForAccessibilityDisplay()
         reporter.check(
-            "chrome: increase contrast strengthens the edge",
-            borderWidth(of: edgeView) == 1
+            "chrome: increase contrast replaces the rim with one plain edge",
+            borderWidth(of: edgeView) == 1 && !rimVisible(of: edgeView)
         )
         WorkspaceMotion.increaseContrastOverride = false
         edgeView.refreshForAccessibilityDisplay()
-        reporter.check("chrome: the edge returns to the rest width", borderWidth(of: edgeView) == 0.5)
+        reporter.check(
+            "chrome: the rim returns at rest",
+            borderWidth(of: edgeView) == 1 && rimVisible(of: edgeView)
+        )
 
         WorkspaceMotion.reduceMotionOverride = true
         reporter.check("motion: Reduce Motion override is respected", WorkspaceMotion.reduceMotion)
