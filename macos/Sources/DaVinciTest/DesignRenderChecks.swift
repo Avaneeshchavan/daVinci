@@ -1713,9 +1713,10 @@ enum DesignRenderChecks {
     /// Contrast.
     static func compactCardEdgeProblems(appearance: Appearance) -> [String] {
         var style = WorkspacePaneCardStyle.standard
-        style.gap = DesignTokens.Space.paneGapCompact
+        style.gap = DesignTokens.Line.compactDivider / 2
         style.outerInset = DesignTokens.Space.paneGapCompact
         style.topInset = DesignTokens.Space.paneGapCompact
+        style.cornerRadius = 0
         let card = WorkspacePaneCardView(
             pane: WorkspaceID(high: 0, low: 94),
             style: style
