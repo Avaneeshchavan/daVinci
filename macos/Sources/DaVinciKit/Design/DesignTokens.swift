@@ -367,9 +367,8 @@ public enum DesignTokens {
         /// How far the focused paper moves toward black. The two appearances
         /// have different paper brightness, so one fraction cannot produce the
         /// same rendered step in both; each value is measured against the
-        /// design backdrop (4–6 levels in dark, 8–13 in light with the veil).
-        /// The blend rounds to whole sRGB levels, so the light fraction is a
-        /// little larger than the dark one.
+        /// design backdrop: 1 % in both, which renders 1 level darker in dark
+        /// and 2 in light with no veil, so a neighbour reads a hair lighter.
         public static let shadeDark: CGFloat = 0.01
         public static let shadeLight: CGFloat = 0.01
         /// The focused paper: the pane paper shaded toward black. It resolves

@@ -3258,8 +3258,10 @@ enum DesignRenderChecks {
         unfocused: WorkspacePaneCardView
     ) -> [String] {
         var problems: [String] = []
-        if colorsMatch(focused.paperColor, unfocused.paperColor, in: focused.effectiveAppearance) {
-            problems.append("the focused and unfocused panes use one paper")
+        // The step is only 1 %, under `colorsMatch`'s tolerance, so compare
+        // the exact components: the focused paper must be strictly darker.
+        if !isDarker(focused.paperColor, than: unfocused.paperColor, in: focused.effectiveAppearance) {
+            problems.append("the focused paper is not darker than the unfocused paper")
         }
         if !colorsMatch(focused.paperColor, DesignTokens.Surface.paneFocused, in: focused.effectiveAppearance) {
             problems.append("the focused paper is not the token shade")
@@ -3268,6 +3270,24 @@ enum DesignRenderChecks {
             problems.append("the unfocused paper is not the pane paper")
         }
         return problems
+    }
+
+    /// Every sRGB component of `lhs` is at or below `rhs`'s and at least one
+    /// is strictly below, without rounding to whole levels.
+    static func isDarker(_ lhs: NSColor, than rhs: NSColor, in appearance: NSAppearance) -> Bool {
+        var left: NSColor?
+        var right: NSColor?
+        appearance.performAsCurrentDrawingAppearance {
+            left = lhs.usingColorSpace(.sRGB)
+            right = rhs.usingColorSpace(.sRGB)
+        }
+        guard let left, let right else { return false }
+        let pairs = [
+            (left.redComponent, right.redComponent),
+            (left.greenComponent, right.greenComponent),
+            (left.blueComponent, right.blueComponent),
+        ]
+        return pairs.allSatisfy { $0.0 <= $0.1 } && pairs.contains { $0.0 < $0.1 }
     }
 
     static func colorsMatch(_ lhs: NSColor, _ rhs: NSColor, in appearance: NSAppearance) -> Bool {
@@ -3322,8 +3342,9 @@ enum DesignRenderChecks {
         return problems
     }
 
-    /// Focus tone: the focused fill is 4–6 levels darker than the unfocused
-    /// one in dark and 8–13 in light, and its title ink is at least 10 levels
+    /// Focus tone: the focused fill is 1–2 levels darker than the unfocused
+    /// one in dark and 1–3 in light (a 1 % shade and no veil, measured at
+    /// 1 and 2), and its title ink is at least 10 levels
     /// brighter. The unfocused veil uses the window base, never black.
     static func focusToneProblems(
         focused: PaneRender,
@@ -3334,7 +3355,7 @@ enum DesignRenderChecks {
         let focusedFill = fillLuminance(focused)
         let unfocusedFill = fillLuminance(unfocused)
         let lift = (unfocusedFill - focusedFill).rounded()
-        let range: ClosedRange<Double> = appearance == .dark ? 4...6 : 8...13
+        let range: ClosedRange<Double> = appearance == .dark ? 1...2 : 1...3
         if !range.contains(lift) {
             problems.append(
                 String(format: "fill focused %.1f, unfocused %.1f, lift %.1f", focusedFill, unfocusedFill, lift)
@@ -3572,7 +3593,9 @@ enum DesignRenderChecks {
         if appearance == .light, window.luminance >= pane.luminance {
             problems.append("the window base is not darker than the pane in light")
         }
-        if focusedPaper.luminance >= pane.luminance {
+        // A 1 % shade can round to the same whole sRGB level in dark, so
+        // compare the unrounded components.
+        if !isDarker(DesignTokens.Surface.paneFocused, than: DesignTokens.Surface.pane, in: appearance.appearance) {
             problems.append("the focused paper is not darker than the pane paper")
         }
         if !colorsMatch(DesignTokens.Focus.veil, DesignTokens.Surface.window, in: appearance.appearance) {

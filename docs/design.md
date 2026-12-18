@@ -913,8 +913,8 @@ settles in about 0.4 s; the token is the pace people perceive.
 - The focused card paints `Surface.paneFocused`, the pane paper shaded toward
   black by `Focus.shade`; the unfocused cards paint `Surface.pane` and carry
   `Focus.veil` (the window base tone) at `Focus.inactiveDim` when two or more
-  panes are visible and Dim inactive panes is on. The rendered body is 4–6
-  levels darker in dark and 8–13 in light. The veil makes the other panes
+  panes are visible and Dim inactive panes is on. The rendered body is 1–2
+  levels darker in dark and 1–3 in light. The veil makes the other panes
   slightly lighter in dark and greyer in light; the focused pane reads as the
   slightly darker, crisper one, and its text a little brighter. A single pane
   and the focused pane never dim.
@@ -1783,8 +1783,8 @@ Every UI change is checked in:
   - the gap and the pane differ by at least 6 luminance levels in light and
     dark, with the gap lighter in dark and darker in light;
   - the focused card draws `Surface.paneFocused` and the unfocused card draws
-    `Surface.pane`; the rendered focused fill is 4–6 levels darker in dark and
-    8–13 in light, its dark title ink at least 10 levels brighter, and the
+    `Surface.pane`; the rendered focused fill is 1–2 levels darker in dark and
+    1–3 in light, its dark title ink at least 10 levels brighter, and the
     light title has less contrast;
   - the pane edge is one uniform separator hairline with Increase Contrast and
     absent at rest;
