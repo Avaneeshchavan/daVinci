@@ -171,6 +171,9 @@ public struct WorkspaceChrome: @unchecked Sendable {
         headerControlPressed: 0.10,
         headerControlHoverIncreaseContrast: 0.12,
         headerControlPressedIncreaseContrast: 0.18,
+        // Workspace cannot import the token module, so the fallback mirrors
+        // `DesignTokens.Line.paneEdge*`: width, Increase Contrast width and
+        // the light/Increase Contrast label blends of `separatorColor`.
         applyEdge: { view, drawsEdge, increaseContrast in
             view.wantsLayer = true
             guard let layer = view.layer else { return }
