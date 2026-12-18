@@ -351,15 +351,55 @@ public enum DesignTokens {
     // MARK: Lines and alpha
 
     public enum Line {
-        /// Pane hairline in `separatorColor`, drawn only with Increase Contrast.
+        /// The pane card's hairline edge at rest, in points. Comfortable
+        /// spacing draws it on the clipped card layer, so it follows the
+        /// card's continuous corner; compact spacing leaves the one divider
+        /// between flush panes to the split view.
         public static let paneEdge: CGFloat = 0.5
         /// The compact pane divider: one device pixel in `separatorColor`,
         /// AppKit's thin split-view divider look. The split view draws it
         /// between flush panes with no backdrop gap.
         public static let compactDivider: CGFloat = 1
+        /// Increase Contrast draws the same edge twice as thick.
+        public static let paneEdgeIncreaseContrast: CGFloat = 1
+        /// How far the light at-rest edge blends from `separatorColor` toward
+        /// `labelColor`. In light the plain separator resolves to the window
+        /// base tone, so the edge needs this step to clear the backdrop as
+        /// well as the paper; in dark the separator already clears both.
+        public static let paneEdgeLightLabelBlend: CGFloat = 0.10
+        /// How far Increase Contrast blends the edge from `separatorColor`
+        /// toward `labelColor`, stronger than rest in both appearances.
+        public static let paneEdgeIncreaseContrastLabelBlend: CGFloat = 0.25
+        /// The at-rest pane hairline. `separatorColor` and `labelColor` are
+        /// semantic, so the appearance applies without a fixed colour.
+        public static var paneEdgeColor: NSColor {
+            paneEdgeBlend(Line.paneEdgeLightLabelBlend, onlyInLight: true)
+        }
+        /// The Increase Contrast pane hairline, stronger than rest.
+        public static var paneEdgeIncreaseContrastColor: NSColor {
+            paneEdgeBlend(Line.paneEdgeIncreaseContrastLabelBlend, onlyInLight: false)
+        }
         /// The Settings sidebar separator, one device pixel at 2×. The native
         /// frame measures a single sampled separator-coloured line.
         public static let settingsSeparator: CGFloat = 0.5
+
+        private static func paneEdgeBlend(_ fraction: CGFloat, onlyInLight: Bool) -> NSColor {
+            NSColor(name: nil) { appearance in
+                var result = NSColor.separatorColor
+                appearance.performAsCurrentDrawingAppearance {
+                    let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    if onlyInLight && dark {
+                        result = NSColor.separatorColor
+                    } else {
+                        result = NSColor.separatorColor.blended(
+                            withFraction: fraction,
+                            of: .labelColor
+                        ) ?? .separatorColor
+                    }
+                }
+                return result
+            }
+        }
     }
 
     // MARK: Focus
@@ -1176,21 +1216,31 @@ public enum DesignTokens {
 
     // MARK: Helpers
 
-    /// One hairline around a pane card, in the system separator colour. It
-    /// never re-alphas the dynamic colour, so Increase Contrast still works.
-    /// Resolve it again when the appearance changes. Pass false at rest: the
-    /// card has no edge until Increase Contrast asks for one.
+    /// One hairline around a comfortable pane card, from the semantic edge
+    /// colour. It resolves again when the appearance changes. Pass
+    /// `showsEdge` false in compact spacing, where the split view draws the
+    /// one divider between flush panes; `increaseContrast` makes the edge
+    /// wider and stronger.
     @MainActor
-    public static func applyPaneEdge(to view: NSView, showsEdge: Bool = true) {
+    public static func applyPaneEdge(
+        to view: NSView,
+        showsEdge: Bool = true,
+        increaseContrast: Bool = false
+    ) {
         view.wantsLayer = true
         guard let layer = view.layer else { return }
         guard showsEdge else {
             layer.borderWidth = 0
             return
         }
+        let colour = increaseContrast
+            ? Line.paneEdgeIncreaseContrastColor
+            : Line.paneEdgeColor
         view.effectiveAppearance.performAsCurrentDrawingAppearance {
-            layer.borderColor = NSColor.separatorColor.cgColor
+            layer.borderColor = colour.cgColor
         }
-        layer.borderWidth = Line.paneEdge
+        layer.borderWidth = increaseContrast
+            ? Line.paneEdgeIncreaseContrast
+            : Line.paneEdge
     }
 }

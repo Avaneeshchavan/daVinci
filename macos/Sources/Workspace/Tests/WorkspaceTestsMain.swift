@@ -1700,8 +1700,8 @@ struct WorkspaceTestsMain {
 
         let edge = pixel(frame.minX, frame.midY)
         reporter.check(
-            "chrome: no pane edge at rest",
-            edge.distance(to: focusedPaperColor) <= 2,
+            "chrome: draws the pane edge at rest",
+            edge.distance(to: focusedPaperColor) > 2 && edge.distance(to: windowColor) > 2,
             edge.text
         )
 
@@ -1713,8 +1713,8 @@ struct WorkspaceTestsMain {
         }
         let contrastEdge = contrastPixel(frame.minX, frame.midY)
         reporter.check(
-            "chrome: increase contrast draws the pane edge",
-            contrastEdge.distance(to: focusedPaperColor) > 2,
+            "chrome: increase contrast strengthens the pane edge",
+            contrastEdge.distance(to: focusedPaperColor) > edge.distance(to: focusedPaperColor),
             contrastEdge.text
         )
         WorkspaceMotion.increaseContrastOverride = false
@@ -2586,16 +2586,16 @@ struct WorkspaceTestsMain {
         let edgeView = WorkspacePaneCardView(pane: a, style: style)
         WorkspaceMotion.increaseContrastOverride = false
         edgeView.refreshForAccessibilityDisplay()
-        reporter.check("chrome: a card has no edge at rest", borderWidth(of: edgeView) == 0)
+        reporter.check("chrome: a card draws the pane edge at rest", borderWidth(of: edgeView) == 0.5)
         WorkspaceMotion.increaseContrastOverride = true
         edgeView.refreshForAccessibilityDisplay()
         reporter.check(
-            "chrome: increase contrast draws the edge",
-            borderWidth(of: edgeView) == 0.5
+            "chrome: increase contrast strengthens the edge",
+            borderWidth(of: edgeView) == 1
         )
         WorkspaceMotion.increaseContrastOverride = false
         edgeView.refreshForAccessibilityDisplay()
-        reporter.check("chrome: the edge clears again", borderWidth(of: edgeView) == 0)
+        reporter.check("chrome: the edge returns to the rest width", borderWidth(of: edgeView) == 0.5)
 
         WorkspaceMotion.reduceMotionOverride = true
         reporter.check("motion: Reduce Motion override is respected", WorkspaceMotion.reduceMotion)

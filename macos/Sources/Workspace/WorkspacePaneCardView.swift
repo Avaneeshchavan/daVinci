@@ -59,8 +59,9 @@ public struct WorkspaceChrome: @unchecked Sendable {
     /// The stronger steps Increase Contrast asks for.
     public var headerControlHoverIncreaseContrast: CGFloat
     public var headerControlPressedIncreaseContrast: CGFloat
-    /// Applies the token pane edge, or removes it, in the current appearance.
-    public var applyEdge: @MainActor (NSView, Bool) -> Void
+    /// Draws or clears the comfortable at-rest card edge, and strengthens it
+    /// when the second argument is true for Increase Contrast.
+    public var applyEdge: @MainActor (NSView, Bool, Bool) -> Void
 
     public init(
         headerFont: NSFont,
@@ -92,7 +93,7 @@ public struct WorkspaceChrome: @unchecked Sendable {
         headerControlPressed: CGFloat,
         headerControlHoverIncreaseContrast: CGFloat,
         headerControlPressedIncreaseContrast: CGFloat,
-        applyEdge: @escaping @MainActor (NSView, Bool) -> Void
+        applyEdge: @escaping @MainActor (NSView, Bool, Bool) -> Void
     ) {
         self.headerFont = headerFont
         self.subtitleFont = subtitleFont
@@ -170,17 +171,27 @@ public struct WorkspaceChrome: @unchecked Sendable {
         headerControlPressed: 0.10,
         headerControlHoverIncreaseContrast: 0.12,
         headerControlPressedIncreaseContrast: 0.18,
-        applyEdge: { view, shows in
+        applyEdge: { view, drawsEdge, increaseContrast in
             view.wantsLayer = true
             guard let layer = view.layer else { return }
-            guard shows else {
+            guard drawsEdge else {
                 layer.borderWidth = 0
                 return
             }
             view.effectiveAppearance.performAsCurrentDrawingAppearance {
-                layer.borderColor = NSColor.separatorColor.cgColor
+                let dark = view.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                let separator = NSColor.separatorColor
+                let colour: NSColor
+                if increaseContrast {
+                    colour = separator.blended(withFraction: 0.25, of: .labelColor) ?? separator
+                } else if dark {
+                    colour = separator
+                } else {
+                    colour = separator.blended(withFraction: 0.10, of: .labelColor) ?? separator
+                }
+                layer.borderColor = colour.cgColor
             }
-            layer.borderWidth = 0.5
+            layer.borderWidth = increaseContrast ? 1 : 0.5
         }
     )
 
@@ -499,9 +510,9 @@ public protocol WorkspacePaneFocusable: AnyObject {
 }
 
 /// One pane drawn as a continuous-corner card: the terminal paper, a title
-/// line and the content. Separation from the window comes from the material
-/// behind the card; no edge is drawn at rest. An unfocused pane carries a
-/// translucent veil so the focused pane is unmistakable.
+/// line and the content. A hairline edge follows the card's continuous corner
+/// at rest in comfortable spacing. An unfocused pane carries a translucent
+/// veil so the focused pane is unmistakable.
 @MainActor
 final class WorkspacePaneCardView: NSView {
     let pane: WorkspaceID
@@ -1090,13 +1101,14 @@ final class WorkspacePaneCardView: NSView {
         needsLayout = true
     }
 
-    /// No edge at rest. Increase Contrast asks for the one separator hairline,
-    /// except in compact: the cards are square and share the split view's one
-    /// compact divider, so a card edge would double it.
+    /// A comfortable card draws its one hairline edge at rest and a stronger
+    /// one with Increase Contrast. Compact cards are square and share the
+    /// split view's one compact divider, so a card edge would double it.
     private func updateEdge() {
         WorkspaceChrome.current.applyEdge(
             self,
-            WorkspaceMotion.increaseContrast && style.cornerRadius > 0
+            style.cornerRadius > 0,
+            WorkspaceMotion.increaseContrast
         )
     }
 }

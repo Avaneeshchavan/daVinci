@@ -727,7 +727,13 @@ extension WorkspaceChrome {
             headerControlPressed: tokens.Fill.headerControlPressed,
             headerControlHoverIncreaseContrast: tokens.Fill.headerControlHoverIncreaseContrast,
             headerControlPressedIncreaseContrast: tokens.Fill.headerControlPressedIncreaseContrast,
-            applyEdge: { view, shows in tokens.applyPaneEdge(to: view, showsEdge: shows) }
+            applyEdge: { view, draws, increaseContrast in
+                tokens.applyPaneEdge(
+                    to: view,
+                    showsEdge: draws,
+                    increaseContrast: increaseContrast
+                )
+            }
         )
     }
 
