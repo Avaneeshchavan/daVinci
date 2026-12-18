@@ -4,7 +4,7 @@ The UI contract for the macOS app: surfaces, metrics, type, materials and
 motion. A UI change that does not follow it is not ready. The values live in
 [`DesignTokens.swift`](../macos/Sources/DaVinciKit/Design/DesignTokens.swift);
 [`scripts/design-lint`](../scripts/design-lint) enforces the banned patterns.
-The reasons are recorded in [decisions](decisions.md) D34–D38, D45 and D47.
+The reasons are recorded in [decisions](decisions.md) D34–D38, D45, D47 and D78.
 
 ## 1. Rules
 
@@ -29,8 +29,9 @@ The reasons are recorded in [decisions](decisions.md) D34–D38, D45 and D47.
    one tint and text stays opaque. The system `NSGlassEffectView` is not used
    for panes: its specular light appears on the horizontal edges only and it
    dims the paper for a non-key window. **Paper** is the opaque alternative.
-   Reduce Transparency and Increase Contrast fall back to paper. Never
-   hand-draw a glass gradient, rim, highlight or shadow.
+   Reduce Transparency and Increase Contrast fall back to paper. A comfortable
+   card draws one `Line` hairline edge on its clipped layer, above the paper;
+   never hand-draw a glass gradient, rim, highlight or shadow.
 5. **Concentric corners.** On macOS 27 and later a pane card asks AppKit for a
    container-concentric radius with `Radius.pane` as the minimum. Earlier
    systems use `Radius.pane`.
@@ -152,21 +153,25 @@ tokens rather than a colour of its own.
 | `Glass.paneFallbackMaterial` | `NSVisualEffectView.Material.underWindowBackground` | the pane material on every release; it samples behind the window like the window base |
 | `Glass.sidebarMaterial` | `NSVisualEffectView.Material.sidebar` | every sidebar column, blending `.behindWindow` so the desktop shows through in light and dark |
 
-Measured in the offscreen render (`davinci-app-test --design`): the window-base
-fill is 12 levels lighter than the focused card in dark (`#262626` against
-`#1A1A1A`) and 10 levels darker than it in light (`#E4E4E4` against `#EEEEEE`).
+Measured in the offscreen render (`davinci-app-test --design`) with three panes:
+the window base is `#262626` (38 levels) in dark and `#E4E4E4` (228) in light.
+The Glass paper is `#1D1D1D` focused and `#1E1E1E` unfocused in dark (29 and 30),
+and `#FAFAFA` focused and `#FCFCFC` unfocused in light (250 and 252); the Paper
+card is `#1C1C1C` in both focus states in dark (28), and `#FDFDFD` focused and
+`#FFFFFF` unfocused in light (253 and 255). The card-to-base step is 8–10 levels
+in dark and 22–27 in light, above the two-level floor.
 The system behind-window material measures `#282828` in dark; the window base
 takes the 5% dark step to `#262626`. The raw light window background moves 15
 levels between macOS 26 and 27, so the gap takes the system selected-content
 grey and lifts it 22% toward the system paper; the result stays in the measured
 228–236 band on both releases.
-The paper tint over a black and a white test backdrop is `#161616` and
-`#2F2F2F` in dark, with the default text at 13.1:1 and 10.1:1; in light it is
-`#D8D8D8` and `#F1F1F1`, at 9.3:1 and 10.8:1. Both backdrops keep 7:1 with the
-0.90 tint. Dark focus: the rendered fill is 26 focused against 32 unfocused,
-a 6-level step, and the title ink 250 against 175. The first text line's glyph
-top is 3 pt into its cell, so it sits about 45 pt below the pane top with the
-40 pt header in the live window and the offscreen fixture.
+The paper tint over a black and a white test backdrop is `#191919` and
+`#323232` in dark, with the default text at 12.8:1 and 9.7:1; in light it is
+`#E4E4E4` and `#FDFDFD`, at 10.0:1 and 11.6:1. Both backdrops keep 7:1 with the
+0.90 tint. Dark focus: the rendered fill is 29 focused against 30 unfocused,
+a 1-level step; light is 250 against 252, a 2-level step. The first text line's
+glyph top is 3 pt into its cell, so it sits about 45 pt below the pane top with
+the 40 pt header in the live window and the offscreen fixture.
 
 ### Fills
 
@@ -613,10 +618,26 @@ row.
 
 | Token | Value | Use |
 |---|---|---|
-| `Line.paneEdge` | 0.5 | pane hairline in `separatorColor`, Increase Contrast only |
+| `Line.paneEdge` | 0.5 | comfortable pane card hairline width at rest |
+| `Line.paneEdgeIncreaseContrast` | 1 | the same edge under Increase Contrast |
+| `Line.paneEdgeLightLabelBlend` | 0.10 | how far the light at-rest edge blends from `separatorColor` toward `labelColor`, so it clears both the paper and the light window base |
+| `Line.paneEdgeIncreaseContrastLabelBlend` | 0.25 | how far Increase Contrast blends the edge from `separatorColor` toward `labelColor` |
+| `Line.paneEdgeColor` | dynamic: `separatorColor` in dark; `separatorColor` blended by `paneEdgeLightLabelBlend` toward `labelColor` in light | the at-rest pane hairline |
+| `Line.paneEdgeIncreaseContrastColor` | dynamic: `separatorColor` blended by `paneEdgeIncreaseContrastLabelBlend` toward `labelColor` | the Increase Contrast pane hairline |
 
 There is no separate focus-edge token. Focus comes from the focused paper;
-Increase Contrast uses the one separator hairline above, without an accent.
+both edges are the card's one hairline and never use the accent.
+
+Measured in the offscreen 3-pane render at 1× and 2× (`davinci-app-test
+--design`; the same pixels at both scales): the at-rest edge is `#333333` over
+`#1D1D1D` Glass paper against `#262626` in dark (22 levels from the paper and
+13 from the backdrop) and `#CFCFCF` over `#FAFAFA` against `#E4E4E4` in light
+(43 and 19); in Paper it is `#323232` over `#1C1C1C` against `#262626` in dark
+(22 and 12) and `#D1D1D1` over `#FDFDFD` against `#E4E4E4` in light (44 and 17).
+The 0.5 pt hairline renders as one pixel at both 1× and 2×. Increase Contrast
+draws `Line.paneEdgeIncreaseContrast` (2 pixels at 2×) in `#5D5D5D` in dark
+(65 levels from the paper and 55 from the backdrop) and in `#B5B5B5` in light
+(72 and 46).
 
 ### Focus
 
@@ -910,11 +931,11 @@ settles in about 0.4 s; the token is the pace people perceive.
   an `NSVisualEffectView` with `Glass.paneFallbackMaterial`
   (`.underWindowBackground`), blending `.behindWindow` and state `.active`.
   The material samples the desktop behind the window and supplies the backdrop
-  shift without a rim; never hand-draw a gradient, rim, highlight or shadow.
-  `NSGlassEffectView` is not used for panes because its edge light appears on
-  the horizontal sides only and its paper dims for a non-key window. No second
-  paper layer is painted in Glass. In Paper the card paints `Surface.pane`
-  opaque.
+  shift; the card's one hairline edge sits above the paper. Never hand-draw a
+  gradient, rim, highlight or shadow. `NSGlassEffectView` is not used for panes
+  because its edge light appears on the horizontal sides only and its paper
+  dims for a non-key window. No second paper layer is painted in Glass. In
+  Paper the card paints `Surface.pane` opaque.
 - The focused card paints `Surface.paneFocused`, the pane paper shaded toward
   black by `Focus.shade`; the unfocused cards paint `Surface.pane` and carry
   `Focus.veil` (the window base tone) at `Focus.inactiveDim` when two or more
@@ -928,11 +949,15 @@ settles in about 0.4 s; the token is the pace people perceive.
   `Space.paneGapCompact` (0): there is no outer inset or backdrop gap, and
   adjacent cards meet the split view's one `Line.compactDivider`
   device-pixel `separatorColor` hairline. Full screen keeps the same spacing.
-- In comfortable, no hairline at rest. With Increase Contrast, the material
-  falls back to opaque Paper and draws one `separatorColor` edge of
-  `Line.paneEdge`. Compact cards draw no edge of their own, including with
-  Increase Contrast, so the split view's one divider is never doubled. There
-  is no accent focus edge.
+- Every comfortable card draws one hairline at rest: `Line.paneEdge` in
+  `Line.paneEdgeColor` on the card's clipped layer, so it follows the
+  continuous corner exactly and is distinct from both the paper and the window
+  base in dark and light at 1× and 2×. With Increase Contrast it is
+  `Line.paneEdgeIncreaseContrast` (1 pt) wide in the stronger
+  `Line.paneEdgeIncreaseContrastColor`, and the material still falls back to
+  opaque Paper. Compact cards draw no edge of their own, including with
+  Increase Contrast, so the split view's one divider line is never doubled.
+  There is no accent focus edge.
 - Corners follow rule 5, with continuous curve. Compact cards are square
   (radius 0) so the inner corners meet the line edge to edge, and the
   window's own corner clips the square outer corners concentrically.
@@ -1804,8 +1829,10 @@ Every UI change is checked in:
     `Surface.pane`; the rendered focused fill is 1–2 levels darker in dark and
     1–3 in light, its dark title ink at least 10 levels brighter, and the
     light title has less contrast;
-  - the pane edge is one uniform separator hairline with Increase Contrast and
-    absent at rest;
+  - every comfortable card draws one uniform hairline edge at rest, distinct
+    from both the paper and the window backdrop in Paper and Glass, dark and
+    light, at 1× and 2×; Increase Contrast is wider and stronger, compact
+    spacing draws no card edge, and the border follows the continuous corner;
   - every header is 40 pt with a 13 pt medium title and a 13 pt regular path;
     the leading slot starts above column 0 and sits in no capsule;
   - the four controls are 22 pt with 11 pt symbols, visible on the focused pane

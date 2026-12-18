@@ -1643,3 +1643,42 @@ handling.
 **Revisit** if AppKit exposes a public way to set the thin divider's drawn
 width or hit area without overriding the split view, or if the window corner
 clip can no longer supply the outer corner.
+## D78 — Pane cards show their edge at rest
+
+**Accepted.** In comfortable spacing the owner could not read pane cards against
+the window backdrop, especially in dark mode: the only hairline appeared with
+Increase Contrast, and in light the system separator landed almost on the
+window base. Every comfortable pane card now draws one hairline
+at rest on its clipped continuous-corner layer, and Increase Contrast draws a
+stronger one. Compact spacing is unchanged: its split view draws the one divider
+between flush panes, so the card draws no edge there.
+
+- **Edge.** `Line.paneEdge` (0.5 pt) in `Line.paneEdgeColor`: `separatorColor`
+  in dark, and in light `separatorColor` blended 10% toward `labelColor`
+  (`Line.paneEdgeLightLabelBlend`) so the edge clears both the paper and the
+  window base. It is a `layer.borderWidth` on the card layer inside
+  `DesignTokens.applyPaneEdge`, so it follows the continuous corner exactly.
+- **Increase Contrast.** `Line.paneEdgeIncreaseContrast` (1 pt) in
+  `Line.paneEdgeIncreaseContrastColor`, `separatorColor` blended 25% toward
+  `labelColor` (`Line.paneEdgeIncreaseContrastLabelBlend`). Measured 2 px wide
+  at 2× and about 65/55 levels from paper/backdrop in dark and 72/46 in light.
+- **Backdrop.** The measured card-to-base step is 8–10 levels in dark and 22–27
+  in light, above the two-level floor, so `Surface.window` and `Surface.pane`
+  keep their tones. The hairline separates the card without retuning the paper
+  or the focus step.
+- **Evidence.** `davinci-app-test --design` renders three panes in Glass and
+  Paper, dark and light at 1× and 2×. At rest the measured edge is `#333333`
+  in dark Glass against `#1D1D1D` paper and `#262626` backdrop (22 and 13
+  levels), `#CFCFCF` in light Glass against `#FAFAFA` and `#E4E4E4` (43 and 19),
+  and in Paper `#323232` / `#D1D1D1` against `#1C1C1C` / `#FDFDFD` and the same
+  base. The render check fails if a card's edge disappears or is not distinct
+  from both the paper and the backdrop, and checks that a compact card draws no
+  edge.
+- **Focus.** `Surface.paneFocused`, `Focus.shade`, `Focus.inactiveDim` and
+  `Focus.veil` are untouched; `focusShadeProblems` and `focusToneProblems` pass
+  unchanged.
+
+This gives up the quiet rimless card from D47 at rest, in exchange for a card
+whose edge is readable against the backdrop in both appearances. Revisit if a
+future system separator token clears both the paper and the window base without
+the light blend, or if AppKit exposes a native card edge.
