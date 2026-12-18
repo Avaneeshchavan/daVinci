@@ -175,19 +175,146 @@ enum SettingsChecks {
                 && DesignTokens.Settings.filterFocusRing == 3
         )
         check(
-            "settings shell: the icon style follows the system default",
-            SettingsIconStyle.resolve(theme: "RegularDark", windowIsDark: false) == .dark
-                && SettingsIconStyle.resolve(theme: "RegularLight", windowIsDark: true) == .colour
-                && SettingsIconStyle.resolve(theme: "ClearDark", windowIsDark: false) == .dark
-                && SettingsIconStyle.resolve(theme: "TintedAutomatic", windowIsDark: true) == .dark
+            "settings shell: a light window always draws the colour tile style",
+            SettingsIconStyle.resolve(theme: "RegularDark", windowIsDark: false) == .colour
+                && SettingsIconStyle.resolve(theme: "ClearDark", windowIsDark: false) == .colour
                 && SettingsIconStyle.resolve(theme: "TintedAutomatic", windowIsDark: false) == .colour
-                && SettingsIconStyle.resolve(theme: nil, windowIsDark: true) == .colour
-                && SettingsIconStyle.resolve(
-                    theme: "RegularLight",
-                    windowIsDark: false,
-                    override: "dark"
-                ) == .dark
+                && SettingsIconStyle.resolve(theme: "RegularLight", windowIsDark: false) == .colour
+                && SettingsIconStyle.resolve(theme: nil, windowIsDark: false) == .colour
         )
+        check(
+            "settings shell: a dark window keeps the system icon style",
+            SettingsIconStyle.resolve(theme: "RegularDark", windowIsDark: true) == .dark
+                && SettingsIconStyle.resolve(theme: "ClearDark", windowIsDark: true) == .dark
+                && SettingsIconStyle.resolve(theme: "TintedAutomatic", windowIsDark: true) == .dark
+                && SettingsIconStyle.resolve(theme: "RegularLight", windowIsDark: true) == .colour
+                && SettingsIconStyle.resolve(theme: nil, windowIsDark: true) == .colour
+        )
+        check(
+            "settings shell: the render icon-style override still wins",
+            SettingsIconStyle.resolve(
+                theme: "RegularLight",
+                windowIsDark: false,
+                override: "dark"
+            ) == .dark
+                && SettingsIconStyle.resolve(
+                    theme: "RegularDark",
+                    windowIsDark: true,
+                    override: "colour"
+                ) == .colour
+        )
+        let light = DesignRenderChecks.Appearance.light
+        let dark = DesignRenderChecks.Appearance.dark
+        let lightAccent = light.resolve(.controlAccentColor)
+        check(
+            "settings colours: the light tile ring and switch use the system accent",
+            light.resolve(DesignTokens.Settings.pickerRing(dark: false)) == lightAccent
+                && light.resolve(DesignTokens.Settings.switchTint(dark: false)) == lightAccent
+        )
+        check(
+            "settings colours: the dark tile ring and switch stay graphite",
+            dark.resolve(DesignTokens.Settings.pickerRing(dark: true))
+                == dark.resolve(.secondaryLabelColor)
+                && dark.resolve(DesignTokens.Settings.switchTint(dark: true))
+                    == dark.resolve(DesignTokens.Settings.controlTint)
+        )
+        let lightRing = renderPickerRing(dark: false)
+        let darkRing = renderPickerRing(dark: true)
+        check(
+            "settings colours: the rendered light tile ring draws the accent token",
+            lightRing.map { $0.ring.distance(to: $0.reference) <= 2 } == true
+        )
+        check(
+            "settings colours: the rendered dark tile ring draws the graphite token",
+            darkRing.map { $0.ring.distance(to: $0.reference) <= 2 } == true
+        )
+    }
+
+    /// Samples the selected tile's ring on the left edge, at the tile's
+    /// vertical centre, beside a bottom-left swatch filled from the same
+    /// `pickerRing` token. The offscreen window is inactive, so comparing the
+    /// ring to the swatch proves the view uses the token without assuming the
+    /// active-window accent value. The ring sits 6 pt outside the 100 × 70
+    /// tile (3 pt gap plus 3 pt stroke) inside the 12 pt render padding.
+    private static func renderPickerRing(dark: Bool) -> (ring: RGB, reference: RGB)? {
+        let appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let previous = NSApp.appearance
+        NSApp.appearance = appearance
+        defer { NSApp.appearance = previous }
+        let pad = DesignTokens.Space.l
+        let width: CGFloat = 260
+        let height: CGFloat = 136
+        let view = NSHostingView(
+            rootView: SettingsTilePicker<Int>(
+                selection: .constant(1),
+                options: [
+                    .init(value: 1, title: "One", preview: AnyView(Color.white)),
+                    .init(value: 2, title: "Two", preview: AnyView(Color.black)),
+                ]
+            )
+            .padding(pad)
+            .environment(\.settingsSurface, SettingsSurface(dark: dark))
+            .frame(width: width, height: height, alignment: .topLeading)
+            .overlay(alignment: .bottomLeading) {
+                Rectangle()
+                    .fill(Color(nsColor: DesignTokens.Settings.pickerRing(dark: dark)))
+                    .frame(width: 8, height: 8)
+            }
+        )
+        view.frame = NSRect(x: 0, y: 0, width: width, height: height)
+        view.appearance = appearance
+        let window = NSWindow(
+            contentRect: view.bounds,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView = view
+        window.setFrameOrigin(NSPoint(x: -20_000, y: -20_000))
+        view.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        view.layoutSubtreeIfNeeded()
+        window.displayIfNeeded()
+        defer {
+            window.contentView = nil
+            window.close()
+        }
+        guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else {
+            return nil
+        }
+        view.cacheDisplay(in: view.bounds, to: rep)
+        let scale = CGFloat(rep.pixelsWide) / view.bounds.width
+        let ringStart = Int(((pad - DesignTokens.Settings.pickerRingGap
+            - DesignTokens.Settings.pickerRingWidth) * scale).rounded())
+        let ringEnd = Int(((pad - DesignTokens.Settings.pickerRingGap) * scale).rounded())
+        let row = Int(((pad + DesignTokens.Settings.pickerTileHeight / 2) * scale).rounded())
+        func rgb(_ colour: NSColor) -> RGB {
+            RGB(
+                Int((colour.redComponent * 255).rounded()),
+                Int((colour.greenComponent * 255).rounded()),
+                Int((colour.blueComponent * 255).rounded())
+            )
+        }
+        var ring: RGB?
+        for x in ringStart..<ringEnd {
+            guard let colour = rep.colorAt(x: x, y: row)?.usingColorSpace(.sRGB) else {
+                continue
+            }
+            ring = rgb(colour)
+            break
+        }
+        let referenceRow = Int(((height - 4) * scale).rounded())
+        let referenceColumn = Int((4 * scale).rounded())
+        guard let ring,
+              let reference = rep.colorAt(
+                  x: referenceColumn,
+                  y: referenceRow
+              )?.usingColorSpace(.sRGB)
+        else { return nil }
+        return (ring, rgb(reference))
     }
 
     /// Renders the sidebar offscreen with and without a selected row. Every
@@ -354,6 +481,15 @@ enum SettingsChecks {
                     }
                     let symbolTiles = tiles.filter { $0.pane != .terminal }
                     check(
+                        "settings sidebar: colour tiles are ramps and dark tiles are near-black (\(label))",
+                        symbolTiles.count == SettingsPane.groups.flatMap { $0 }.count - 1
+                            && symbolTiles.allSatisfy {
+                                style == .colour
+                                    ? $0.background.maxChannel > 70
+                                    : $0.background.maxChannel < 70
+                            }
+                    )
+                    check(
                         "settings sidebar: every symbol tile is ink-centred (\(label))",
                         symbolTiles.count == SettingsPane.groups.flatMap { $0 }.count - 1
                             && symbolTiles.allSatisfy {
@@ -431,6 +567,7 @@ enum SettingsChecks {
         let tile: CGFloat
         let dx: CGFloat
         let dy: CGFloat
+        let background: RGB
         var ratio: CGFloat {
             max(width, height) / tile
         }
@@ -463,21 +600,34 @@ enum SettingsChecks {
                 : DesignTokens.Settings.groupGap
             for pane in group {
                 let tileTop = top + (DesignTokens.Height.settingsRow - tile) / 2
+                let tx = Int((tileX * scale).rounded())
+                let ty = Int((tileTop * scale).rounded())
+                let side = Int((tile * scale).rounded())
                 if let ink = measureTile(
                     image,
-                    x: Int((tileX * scale).rounded()),
-                    y: Int((tileTop * scale).rounded()),
-                    side: Int((tile * scale).rounded()),
+                    x: tx,
+                    y: ty,
+                    side: side,
                     whiteGlyph: style == .colour
                 ) {
+                    let sample = image.colorAt(
+                        x: tx + Int((2.5 * scale).rounded()),
+                        y: ty + side - Int((2.5 * scale).rounded())
+                    )?.usingColorSpace(.sRGB)
+                    let background = RGB(
+                        Int(((sample?.redComponent ?? 0) * 255).rounded()),
+                        Int(((sample?.greenComponent ?? 0) * 255).rounded()),
+                        Int(((sample?.blueComponent ?? 0) * 255).rounded())
+                    )
                     tiles.append(
                         TileInk(
                             pane: pane,
                             width: ink.width,
                             height: ink.height,
-                            tile: CGFloat(Int((tile * scale).rounded())),
+                            tile: CGFloat(side),
                             dx: ink.dx,
-                            dy: ink.dy
+                            dy: ink.dy,
+                            background: background
                         )
                     )
                 }
@@ -2695,10 +2845,16 @@ enum SettingsChecks {
                 && components.contains(".listRowBackground(surface.card)")
         )
         check(
-            "settings consistency: selection rings use the measured label tone",
+            "settings consistency: selection rings use the accent in light and graphite in dark",
             source("SettingsKit.swift").contains(
-                "Color(nsColor: .secondaryLabelColor),\n                lineWidth: DesignTokens.Settings.pickerRingWidth"
+                "DesignTokens.Settings.pickerRing(dark: surface.dark)"
             )
+        )
+        check(
+            "settings consistency: switches use the accent in light and graphite in dark",
+            components.components(
+                separatedBy: "DesignTokens.Settings.switchTint(dark: surface.dark)"
+            ).count == 3
         )
         check(
             "settings consistency: the Shortcuts filter is the kit field",
