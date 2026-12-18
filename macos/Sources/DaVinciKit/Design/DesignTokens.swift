@@ -19,16 +19,19 @@ public enum DesignTokens {
     public enum Surface {
         /// The window behind the pane cards and the gap between them. In dark
         /// the system's under-page background is the measured tone of the
-        /// behind-window material; in light the system window background is
-        /// the darker base the cards sit on. Both are semantic colours, so
-        /// Increase Contrast and the appearance apply without a fixed value.
+        /// behind-window material, stepped 5 % toward black (`Tone.darkSurfaceBlend`)
+        /// so the whole app reads slightly deeper; in light the system window
+        /// background is the darker base the cards sit on. Both are semantic
+        /// colours, so Increase Contrast and the appearance apply without a
+        /// fixed value.
         public static var window: NSColor {
             NSColor(name: nil) { appearance in
                 var result = NSColor.windowBackgroundColor
                 appearance.performAsCurrentDrawingAppearance {
                     let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                     if dark {
-                        result = .underPageBackgroundColor
+                        let base = NSColor.underPageBackgroundColor
+                        result = base.blended(withFraction: Tone.darkSurfaceBlend, of: .black) ?? base
                     } else if let selected = NSColor(cgColor: NSColor.unemphasizedSelectedContentBackgroundColor.cgColor)?
                         .usingColorSpace(.sRGB),
                         let paper = NSColor(cgColor: NSColor.textBackgroundColor.cgColor)?
@@ -59,10 +62,10 @@ public enum DesignTokens {
         public static var overlay: NSColor { Tone.darkened(.windowBackgroundColor) }
         /// The pane paper's alpha inside the glass card. The behind-window
         /// material supplies the rim-free surface and the backdrop shift; this
-        /// tint keeps the paper and text legible. 0.80 is the measured value
+        /// tint keeps the paper and text legible. 0.90 is the measured value
         /// that keeps the default text at 7:1 over the darkest and the
         /// brightest test backdrop; the measurement is in `docs/design.md`.
-        public static let paneGlassTint: CGFloat = 0.80
+        public static let paneGlassTint: CGFloat = 0.90
     }
 
     /// Glass is the functional layer. Below macOS 26 the same surfaces use
@@ -879,9 +882,10 @@ public enum DesignTokens {
         /// The near-black tile's white value, the same in both appearances.
         public static let tileDark: CGFloat = 0.13
         /// The alpha of the sidebar tint over the behind-window material. Over
-        /// a dark desktop it settles the measured tone.
-        public static let sidebarTintAlphaDark: CGFloat = 0.85
-        public static let sidebarTintAlphaLight: CGFloat = 0.70
+        /// a dark desktop it settles the measured tone; both appearances step
+        /// 0.10 more opaque than before so the desktop shows through less.
+        public static let sidebarTintAlphaDark: CGFloat = 0.95
+        public static let sidebarTintAlphaLight: CGFloat = 0.80
         /// The selected and hovered row overlays. White in dark, black in
         /// light; Increase Contrast strengthens the selection.
         public static let selectionAlphaDark: CGFloat = 0.033

@@ -1094,8 +1094,9 @@ struct TerminalViewTestsMain {
         let systemDark = resolve(.textBackgroundColor, .darkAqua)
         let midnight = TerminalTheme.midnight
         reporter.check(
-            "dark paper is the system paper, not a deeper step",
-            near(midnight.background, systemDark),
+            "dark paper is the system paper stepped 5% toward black",
+            midnight.background.red < systemDark.red
+                && midnight.background.red >= systemDark.red * (1 - 2 * Tone.darkSurfaceBlend),
             "\(midnight.background) vs \(systemDark)"
         )
         reporter.check(

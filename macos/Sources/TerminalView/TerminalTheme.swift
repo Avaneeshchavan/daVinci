@@ -175,10 +175,29 @@ public enum Tone {
     /// The WCAG AA floor for body text on the terminal paper.
     public static let minimumTextContrast: Double = 4.5
 
+    /// The dark appearance's one further step toward black for the pane paper
+    /// and the window base: both move 5 % toward black, so the whole app
+    /// reads slightly deeper while the light appearance stays untouched.
+    public static let darkSurfaceBlend: CGFloat = 0.05
+
     /// The pane paper both the chrome and the terminal use. It is the system
-    /// text background, so light, dark and Increase Contrast agree and a
-    /// program's colour queries report the paper the viewer sees.
-    public static var panePaper: NSColor { .textBackgroundColor }
+    /// text background in light, and that paper stepped 5 % toward black in
+    /// dark, so the terminal and the card report one paper and a program's
+    /// colour query matches the viewer's surface.
+    public static var panePaper: NSColor {
+        NSColor(name: nil) { appearance in
+            var resolved = NSColor.textBackgroundColor
+            appearance.performAsCurrentDrawingAppearance {
+                let paper = NSColor.textBackgroundColor
+                guard appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua else {
+                    resolved = paper
+                    return
+                }
+                resolved = paper.blended(withFraction: darkSurfaceBlend, of: .black) ?? paper
+            }
+            return resolved
+        }
+    }
 
     /// A semantic colour, one scale deeper in the dark appearance only. The
     /// result stays dynamic; resolve it inside

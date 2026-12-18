@@ -686,6 +686,13 @@ enum SettingsChecks {
                 && !source("SettingsInterfacePane.swift").contains("Import Theme")
         )
         check(
+            "settings appearance: the labels are Light, Dark and System",
+            AppearanceMode.allCases.map(\.settingsTitle) == ["System", "Light", "Dark"]
+                && AppearanceMode.system.rawValue == "system"
+                && source("SettingsInterfacePane.swift").contains("AppearanceMode.system.settingsTitle")
+                && !source("SettingsPane.swift").contains("\"Auto\"")
+        )
+        check(
             "settings source: no section heading repeats its pane title",
             !source("SettingsRemoteHostsPane.swift").contains("Text(\"Remote Hosts\")")
                 && source("SettingsRemoteHostsPane.swift").contains("SettingsSection(")
@@ -720,13 +727,13 @@ enum SettingsChecks {
         }
         check(
             "settings surface: dark resolves the sampled content, sidebar and card",
-            near(dark, 15.0 / 255)
-                && near(sidebar, 19.0 / 255)
-                && near(card, 22.0 / 255)
+            near(dark, 14.0 / 255)
+                && near(sidebar, 18.0 / 255)
+                && near(card, 21.0 / 255)
         )
         check(
             "settings surface: the search field resolves the sampled fill",
-            near(DesignTokens.Settings.Surface.resolve(.searchField, dark: true), 32.0 / 255)
+            near(DesignTokens.Settings.Surface.resolve(.searchField, dark: true), 31.0 / 255)
         )
         check(
             "settings surface: the selection is a quiet overlay, never the accent",

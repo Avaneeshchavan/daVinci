@@ -261,7 +261,7 @@ enum SettingsControl: String, CaseIterable, Sendable {
 extension AppearanceMode {
     var settingsTitle: String {
         switch self {
-        case .system: "Auto"
+        case .system: "System"
         case .light: "Light"
         case .dark: "Dark"
         }

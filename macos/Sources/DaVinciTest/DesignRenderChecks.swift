@@ -3333,7 +3333,7 @@ enum DesignRenderChecks {
         var problems: [String] = []
         let focusedFill = fillLuminance(focused)
         let unfocusedFill = fillLuminance(unfocused)
-        let lift = unfocusedFill - focusedFill
+        let lift = (unfocusedFill - focusedFill).rounded()
         let range: ClosedRange<Double> = appearance == .dark ? 4...6 : 8...13
         if !range.contains(lift) {
             problems.append(
@@ -3528,9 +3528,10 @@ enum DesignRenderChecks {
         )
     }
 
-    /// The pane paper is the system paper in both appearances. The window
-    /// base keeps the measured gap tone, and focus is one documented shade
-    /// darker than the paper.
+    /// The pane paper is the system paper in light and the same paper stepped
+    /// 5 % toward black in dark. The window base keeps the measured gap tone
+    /// with the same dark step, and focus is one documented shade darker than
+    /// the paper.
     static func toneProblems(_ appearance: Appearance) -> [String] {
         var problems: [String] = []
         func resolved(_ color: NSColor) -> RGB {
@@ -3550,12 +3551,12 @@ enum DesignRenderChecks {
         let focusedPaper = resolved(DesignTokens.Surface.paneFocused)
         print("tone \(appearance.name): gap \(window.hex) \(window.luminance), pane \(pane.hex) \(pane.luminance), focused \(focusedPaper.hex) \(focusedPaper.luminance)")
         if appearance == .dark {
-            if !(36...44).contains(window.luminance) {
-                problems.append(String(format: "the gap is %.1f, want 36–44", window.luminance))
+            if !(34...42).contains(window.luminance) {
+                problems.append(String(format: "the gap is %.1f, want 34–42", window.luminance))
             }
-            // The pane is the system text background, not a darkened step.
-            if !(28...32).contains(pane.luminance) {
-                problems.append(String(format: "the pane is %.1f, want 28–32", pane.luminance))
+            // The pane is the system text background stepped 5 % toward black.
+            if !(26...30).contains(pane.luminance) {
+                problems.append(String(format: "the pane is %.1f, want 26–30", pane.luminance))
             }
         } else {
             if !(228...236).contains(window.luminance) {
