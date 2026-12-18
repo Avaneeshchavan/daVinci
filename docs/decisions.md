@@ -1682,3 +1682,61 @@ This gives up the quiet rimless card from D47 at rest, in exchange for a card
 whose edge is readable against the backdrop in both appearances. Revisit if a
 future system separator token clears both the paper and the window base without
 the light blend, or if AppKit exposes a native card edge.
+
+## D79 — Pane cards show a quiet glass rim
+
+**Accepted.** The owner asked for comfortable pane cards whose edge reads as
+a quiet glass rim: visible against the backdrop, but never a bright outline,
+in dark and light. D78's single flat hairline read as a bright line lighter
+than the paper. Each comfortable card now composes an inner glow, a top-lit
+rim highlight and a darker outer line inside its clipped continuous-corner
+layer, in Glass and Paper, dark and light, at 1× and 2×.
+
+- **System glass first.** `NSGlassEffectView` was tried for the Glass card.
+  Its header exposes no pinned-active state, so the paper dims when the window
+  resigns key; the behind-window `NSVisualEffectView` with
+  `Glass.paneFallbackMaterial` stays pinned `.active` and keeps one tone
+  (non-key renders agree within 2 levels). Panes therefore keep that
+  material on every release and compose the rim from layers for both
+  materials.
+- **Bands.** From the card edge inward: a `Glass.paneOuterLineWidth` (1 pt)
+  outer line in `Glass.paneOuterLine` (`Surface.window` darkened by
+  `Glass.paneOuterLineShadeDark` / `Light`); a `Glass.paneRimWidth` (1 pt) rim
+  highlight in `Glass.paneRimTop` / `paneRimBottom` / `paneRimSide`, a white
+  overlay in dark and a near-white tone in light that fades to the side tone
+  around the corner; and a `Glass.paneGlowDepth` (5 pt) `CAGradientLayer`
+  inner glow in `Glass.paneGlowTop` / `paneGlowBottom` / `paneGlowSide`,
+  stronger at the top than the bottom and sides and fading to transparent
+  inward. The outer line is the card layer's border; the glow and the masked
+  rim gradient are layers inside the card. `DesignTokens.applyPaneEdge` calls
+  the one `WorkspacePaneRimRenderer` recipe that the standalone fallback
+  mirrors.
+- **Measured.** In the 3-pane render at 2×, dark Glass gives paper `#1D1D1D`
+  (29), glow 54 top / 49 bottom / 48 sides, rim 86 top / 80 bottom / 54 sides,
+  outer `#181818` (24) against `#262626` (38) backdrop; dark Paper gives paper
+  28, glow 53/48/47, rim 85/80/53. Light Glass gives paper `#FAFAFA` (250),
+  glow 253/252/252, rim 254/254/251, outer `#DBDBDB` (219) against `#E4E4E4`
+  (228); light Paper gives focused paper 253, glow and top/bottom rim 254,
+  sides 251. 1× agrees within 2 levels.
+- **Checks.** The render check fails if the rim vanishes, if its step above
+  the paper exceeds `Glass.paneRimMaximumStepDark` / `Light`, if the top and
+  bottom are not stronger than the sides, or if the outer line is not darker
+  than the backdrop; it samples all four sides in Paper and Glass, dark and
+  light, at 1× and 2×.
+- **Increase Contrast and compact.** Increase Contrast replaces the rim with
+  the plain 1 pt `Line.paneEdgeIncreaseContrast` edge in
+  `Line.paneEdgeIncreaseContrastColor` (measured 65/55 levels from paper and
+  backdrop in dark, 72/46 in light). Compact cards draw no rim and no edge:
+  the split view's one `Line.compactDivider` hairline remains their only
+  separation.
+- **Focus.** `Surface.paneFocused`, `Focus.shade`, `Focus.inactiveDim` and
+  `Focus.veil` are untouched; `focusShadeProblems` and `focusToneProblems` pass
+  unchanged, and both focus states share the one rim.
+
+**Reason.** A top-lit rim and soft inner glow read as glass while staying
+quiet against the paper; a flat, uniform hairline could not. The rims are
+token-driven card layers, so appearance, light and dark resolve again without
+a fixed colour.
+
+**Revisit** if AppKit exposes a public glass state that pins the tone active
+and gives a top-lit rim, so the system view can replace the layer recipe.
