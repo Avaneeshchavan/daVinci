@@ -86,6 +86,60 @@ enum DesignRenderChecks {
                 report("window \(panes) \(plural) \(appearance.name) header geometry", render.problems)
                 print("ok: window \(panes) \(plural) \(appearance.name) rendered")
             }
+            var restEdges: [String: PaneEdgeMeasurement] = [:]
+            for material in [Workspace.PaneMaterial.paper, .glass] {
+                let materialName = material == .paper ? "paper" : "glass"
+                for checkScale in [1, 2] {
+                    scale = CGFloat(checkScale)
+                    let render = renderWindow(
+                        appearance: appearance,
+                        panes: 3,
+                        material: material,
+                        checkEdges: true
+                    )
+                    scale = 2
+                    guard let render, let edge = render.edge else {
+                        print("skip: pane edges \(materialName) \(appearance.name) \(checkScale)x could not be rendered")
+                        continue
+                    }
+                    if checkScale == 2 {
+                        restEdges[materialName] = edge
+                        if material == .paper {
+                            save(render.shot, "window-3-panes-paper-\(appearance.name)", in: out)
+                        }
+                    }
+                    report(
+                        "pane edges \(materialName) \(appearance.name) \(checkScale)x at rest are visible",
+                        edge.problems
+                    )
+                    print(edge.summary)
+                }
+                guard let rest = restEdges[materialName] else { continue }
+                let high = renderWindow(
+                    appearance: appearance,
+                    panes: 3,
+                    material: material,
+                    increaseContrast: true,
+                    checkEdges: true
+                )
+                guard let highEdge = high?.edge else {
+                    print("skip: pane edges \(materialName) \(appearance.name) increase contrast could not be rendered")
+                    continue
+                }
+                var problems = highEdge.problems
+                let stronger = highEdge.maximumWidth > rest.maximumWidth
+                    || highEdge.minimumPaperStep > rest.minimumPaperStep
+                if !stronger {
+                    problems.append(
+                        "Increase Contrast edge is not stronger than rest (width \(highEdge.maximumWidth) vs \(rest.maximumWidth), paper step \(highEdge.minimumPaperStep) vs \(rest.minimumPaperStep))"
+                    )
+                }
+                report(
+                    "pane edges \(materialName) \(appearance.name) increase contrast is stronger",
+                    problems
+                )
+                print(highEdge.summary)
+            }
             // The same pixel gaps at 1×: a divider snapped only for Retina
             // would pass 2× and still show an uneven point at 1×.
             for panes in [1, 2, 4] {
@@ -191,8 +245,8 @@ enum DesignRenderChecks {
             ] {
                 save(render.shot, "pane-\(state)-\(appearance.name)", in: out)
                 report(
-                    "pane \(state) \(appearance.name) has no edge at rest",
-                    edgeProblems(render.shot, card: render.card, expectsEdge: false)
+                    "pane \(state) \(appearance.name) draws the edge at rest",
+                    edgeProblems(render.shot, card: render.card, expectsEdge: true)
                 )
                 report(
                     "pane \(state) \(appearance.name) has no accent chrome",
@@ -409,6 +463,10 @@ enum DesignRenderChecks {
             let edge = paneEdgeChecks(appearance: appearance)
             report("pane card \(appearance.name) has one edge tone on all four sides", edge.problems)
             print(edge.summary)
+            report(
+                "pane card \(appearance.name) compact spacing draws no card edge",
+                compactCardEdgeProblems(appearance: appearance)
+            )
 
             let steady = paneToneSteadyChecks(appearance: appearance)
             report("pane tone \(appearance.name) stays steady in a non-key window", steady.problems)
@@ -741,9 +799,18 @@ enum DesignRenderChecks {
         let shot: NSBitmapImageRep
         let problems: [String]
         let gapProblems: [String]
+        var edge: PaneEdgeMeasurement? = nil
     }
 
-    static func renderWindow(appearance: Appearance, panes: Int = 3) -> WindowRender? {
+    static func renderWindow(
+        appearance: Appearance,
+        panes: Int = 3,
+        material: Workspace.PaneMaterial = .glass,
+        increaseContrast: Bool = false,
+        checkEdges: Bool = false
+    ) -> WindowRender? {
+        WorkspaceMotion.increaseContrastOverride = increaseContrast
+        defer { WorkspaceMotion.increaseContrastOverride = nil }
         let first = WorkspaceID(high: 0, low: 1)
         let right = WorkspaceID(high: 0, low: 2)
         let lower = WorkspaceID(high: 0, low: 3)
@@ -801,6 +868,7 @@ enum DesignRenderChecks {
             splitLayout: layout
         )
         workspace.cardStyle = .standard
+        workspace.paneMaterial = material
         workspace.paneBackgroundColor = DesignTokens.Surface.pane
         var headers: [WorkspaceID: WorkspacePaneHeader] = [
             first: WorkspacePaneHeader(title: "zsh", subtitle: "~"),
@@ -855,9 +923,18 @@ enum DesignRenderChecks {
             shot: gapShot
         )
         problems += renderedGaps
+        let edge = checkEdges
+            ? measurePaneEdges(
+                appearance: appearance,
+                workspace: workspace,
+                shot: gapShot,
+                material: material,
+                increaseContrast: increaseContrast
+            )
+            : nil
         window.contentView = nil
         window.close()
-        return WindowRender(shot: rep, problems: problems, gapProblems: renderedGaps)
+        return WindowRender(shot: rep, problems: problems, gapProblems: renderedGaps, edge: edge)
     }
 
     /// The standard buttons stay AppKit's own views, sit inside the first card
@@ -1024,36 +1101,50 @@ enum DesignRenderChecks {
         func pixelY(_ value: CGFloat) -> Int {
             min(max(Int((value * scale).rounded()), 0), shot.height - 1)
         }
-        func isPaper(_ color: RGB, _ paper: RGB) -> Bool {
-            color.distance(to: paper) <= 2
+        func isBackdrop(_ color: RGB) -> Bool {
+            color.distance(to: windowBase) <= 2
         }
+        // The card's hairline edge is the first device pixel inside its frame,
+        // so the gap is the backdrop run from the window edge or between two
+        // card edges, not from the first paper pixel.
         func edgeGap(_ frame: NSRect, _ edge: GapEdge) -> CGFloat {
             switch edge {
             case .left:
                 let y = pixelY(frame.midY)
-                let paper = shot[min(pixelX(frame.minX) + 1, shot.width - 1), y]
                 var x = 0
-                while x < shot.width, !isPaper(shot[x, y], paper) { x += 1 }
+                while x < shot.width, isBackdrop(shot[x, y]) { x += 1 }
                 return CGFloat(x) / scale
             case .right:
                 let y = pixelY(frame.midY)
-                let paper = shot[max(pixelX(frame.maxX) - 1, 0), y]
                 var x = shot.width - 1
-                while x >= 0, !isPaper(shot[x, y], paper) { x -= 1 }
+                while x >= 0, isBackdrop(shot[x, y]) { x -= 1 }
                 return CGFloat(shot.width - 1 - x) / scale
             case .top:
                 let x = pixelX(frame.midX)
-                let paper = shot[x, min(pixelY(frame.minY) + 1, shot.height - 1)]
                 var y = 0
-                while y < shot.height, !isPaper(shot[x, y], paper) { y += 1 }
+                while y < shot.height, isBackdrop(shot[x, y]) { y += 1 }
                 return CGFloat(y) / scale
             case .bottom:
                 let x = pixelX(frame.midX)
-                let paper = shot[x, max(pixelY(frame.maxY) - 1, 0)]
                 var y = shot.height - 1
-                while y >= 0, !isPaper(shot[x, y], paper) { y -= 1 }
+                while y >= 0, isBackdrop(shot[x, y]) { y -= 1 }
                 return CGFloat(shot.height - 1 - y) / scale
             }
+        }
+        func backdropRun(from start: Int, count: Int, step: Int, sample: (Int) -> RGB) -> Int {
+            var index = start
+            var visited = 0
+            while visited < count, index >= 0, index < count, !isBackdrop(sample(index)) {
+                index += step
+                visited += 1
+            }
+            var length = 0
+            while visited < count, index >= 0, index < count, isBackdrop(sample(index)) {
+                index += step
+                visited += 1
+                length += 1
+            }
+            return length
         }
         func internalGap(_ first: NSRect, _ second: NSRect, sideBySide: Bool) -> CGFloat? {
             if sideBySide {
@@ -1063,46 +1154,30 @@ enum DesignRenderChecks {
                 let y = pixelY((top + bottom) / 2)
                 // Sample just inside each card's shared edge, so header text
                 // in the middle of a card can never be mistaken for the gap.
-                let firstStart = max(pixelX(first.maxX) - 1, 0)
-                let secondStart = min(pixelX(second.minX) + 1, shot.width - 1)
-                let firstPaper = shot[firstStart, y]
-                let secondPaper = shot[secondStart, y]
-                guard firstPaper.distance(to: windowBase) > 2,
-                      secondPaper.distance(to: windowBase) > 2 else {
+                let firstStart = max(pixelX(first.maxX) - 2, 0)
+                let secondStart = min(pixelX(second.minX) + 2, shot.width - 1)
+                guard !isBackdrop(shot[firstStart, y]),
+                      !isBackdrop(shot[secondStart, y]) else {
                     return nil
                 }
-                var firstEdge = firstStart
-                while firstEdge + 1 < shot.width, isPaper(shot[firstEdge + 1, y], firstPaper) {
-                    firstEdge += 1
+                let pixels = backdropRun(from: firstStart, count: shot.width, step: 1) {
+                    shot[$0, y]
                 }
-                var secondEdge = secondStart
-                while secondEdge - 1 >= 0, isPaper(shot[secondEdge - 1, y], secondPaper) {
-                    secondEdge -= 1
-                }
-                let pixels = secondEdge - firstEdge - 1
                 return pixels > 0 ? CGFloat(pixels) / scale : nil
             }
             let left = max(first.minX, second.minX)
             let right = min(first.maxX, second.maxX)
             guard right - left > 8 else { return nil }
             let x = pixelX((left + right) / 2)
-            let firstStart = max(pixelY(first.maxY) - 1, 0)
-            let secondStart = min(pixelY(second.minY) + 1, shot.height - 1)
-            let firstPaper = shot[x, firstStart]
-            let secondPaper = shot[x, secondStart]
-            guard firstPaper.distance(to: windowBase) > 2,
-                  secondPaper.distance(to: windowBase) > 2 else {
+            let firstStart = max(pixelY(first.maxY) - 2, 0)
+            let secondStart = min(pixelY(second.minY) + 2, shot.height - 1)
+            guard !isBackdrop(shot[x, firstStart]),
+                  !isBackdrop(shot[x, secondStart]) else {
                 return nil
             }
-            var firstEdge = firstStart
-            while firstEdge + 1 < shot.height, isPaper(shot[x, firstEdge + 1], firstPaper) {
-                firstEdge += 1
+            let pixels = backdropRun(from: firstStart, count: shot.height, step: 1) {
+                shot[x, $0]
             }
-            var secondEdge = secondStart
-            while secondEdge - 1 >= 0, isPaper(shot[x, secondEdge - 1], secondPaper) {
-                secondEdge -= 1
-            }
-            let pixels = secondEdge - firstEdge - 1
             return pixels > 0 ? CGFloat(pixels) / scale : nil
         }
 
@@ -1515,6 +1590,156 @@ enum DesignRenderChecks {
             appearance.name, sides, body.hex, ground.hex, spread
         )
         return (problems, summary)
+    }
+
+    struct PaneEdgeMeasurement {
+        var problems: [String] = []
+        var summary: String = ""
+        var minimumPaperStep = Int.max
+        var minimumBackdropStep = Int.max
+        var maximumWidth = 0
+    }
+
+    /// Every comfortable pane card draws one hairline at rest, and Increase
+    /// Contrast draws a stronger one. Each card's four straight edges are
+    /// sampled at the first device pixel inside the frame and must differ from
+    /// both the card's own paper and the window backdrop in the gap. The
+    /// border lives on the clipped continuous-corner card layer, so it traces
+    /// the rounded edge without a second shape.
+    static func measurePaneEdges(
+        appearance: Appearance,
+        workspace: SplitWorkspaceView,
+        shot: Shot,
+        material: Workspace.PaneMaterial,
+        increaseContrast: Bool
+    ) -> PaneEdgeMeasurement {
+        let minimumStep = 6
+        let materialName = material == .paper ? "paper" : "glass"
+        var result = PaneEdgeMeasurement()
+        let cards = workspace.panePlacements().compactMap {
+            placement -> (WorkspaceID, WorkspacePaneCardView, NSRect)? in
+            guard let card = workspace.paneCard(placement.pane) else { return nil }
+            return (placement.pane, card, card.convert(card.bounds, to: workspace))
+        }
+        guard !cards.isEmpty else {
+            result.problems = ["no cards to measure"]
+            return result
+        }
+        let backdrop = shot[1, 1]
+        let expectedBorder = increaseContrast
+            ? DesignTokens.Line.paneEdgeIncreaseContrast
+            : DesignTokens.Line.paneEdge
+        let currentScale = scale
+        func firstPixel(_ value: CGFloat, limit: Int) -> Int {
+            min(max(Int((value * currentScale).rounded(.down)), 0), limit - 1)
+        }
+        func lastPixel(_ value: CGFloat, limit: Int) -> Int {
+            min(max(Int((value * currentScale).rounded(.up)) - 1, 0), limit - 1)
+        }
+        var edgeHex = ""
+        var paperHex = ""
+        for (pane, card, frame) in cards {
+            let label = pane.shortPrefix
+            if let layer = card.layer {
+                if abs(layer.borderWidth - expectedBorder) > 0.01 {
+                    result.problems.append(
+                        "card \(label) edge is \(layer.borderWidth) pt, want \(expectedBorder)"
+                    )
+                }
+                if layer.cornerCurve != .continuous {
+                    result.problems.append("card \(label) edge corner is not continuous")
+                }
+            } else {
+                result.problems.append("card \(label) has no layer")
+            }
+            let midX = firstPixel(frame.midX, limit: shot.width)
+            let midY = firstPixel(frame.midY, limit: shot.height)
+            let left = firstPixel(frame.minX, limit: shot.width)
+            let right = lastPixel(frame.maxX, limit: shot.width)
+            let top = firstPixel(frame.minY, limit: shot.height)
+            let bottom = lastPixel(frame.maxY, limit: shot.height)
+            // The bottom padding is paper in every state; the header text and
+            // control glyphs stay out of the sample.
+            let paper = shot[midX, firstPixel(max(frame.minY, frame.maxY - 8), limit: shot.height)]
+            let samples: [(String, Int, Int, Int, Int)] = [
+                ("left", left, midY, 1, 0),
+                ("right", right, midY, -1, 0),
+                ("top", midX, top, 0, 1),
+                ("bottom", midX, bottom, 0, -1),
+            ]
+            for (side, x, y, dx, dy) in samples {
+                let edge = shot[x, y]
+                if edgeHex.isEmpty {
+                    edgeHex = edge.hex
+                    paperHex = paper.hex
+                }
+                let paperStep = edge.distance(to: paper)
+                let backdropStep = edge.distance(to: backdrop)
+                result.minimumPaperStep = min(result.minimumPaperStep, paperStep)
+                result.minimumBackdropStep = min(result.minimumBackdropStep, backdropStep)
+                if paperStep < minimumStep {
+                    result.problems.append(
+                        "card \(label) \(side) edge \(edge.hex) is \(paperStep) from paper \(paper.hex)"
+                    )
+                }
+                if backdropStep < minimumStep {
+                    result.problems.append(
+                        "card \(label) \(side) edge \(edge.hex) is \(backdropStep) from backdrop \(backdrop.hex)"
+                    )
+                }
+                var width = 0
+                var sx = x
+                var sy = y
+                while sx >= 0, sy >= 0, sx < shot.width, sy < shot.height, width < 8,
+                      shot[sx, sy].distance(to: paper) > 2 {
+                    width += 1
+                    sx += dx
+                    sy += dy
+                }
+                result.maximumWidth = max(result.maximumWidth, width)
+            }
+        }
+        result.summary = String(
+            format: "edges %@ %@ %dx: %@ cards, edge %@ paper %@ backdrop %@, steps paper %d backdrop %d, width %d px",
+            materialName, appearance.name, Int(currentScale), "\(cards.count)",
+            edgeHex, paperHex, backdrop.hex,
+            result.minimumPaperStep, result.minimumBackdropStep, result.maximumWidth
+        )
+        return result
+    }
+
+    /// Compact spacing leaves the one divider between flush panes to the
+    /// split view, so a compact card draws no edge at rest or with Increase
+    /// Contrast.
+    static func compactCardEdgeProblems(appearance: Appearance) -> [String] {
+        var style = WorkspacePaneCardStyle.standard
+        style.gap = DesignTokens.Space.paneGapCompact
+        style.outerInset = DesignTokens.Space.paneGapCompact
+        style.topInset = DesignTokens.Space.paneGapCompact
+        let card = WorkspacePaneCardView(
+            pane: WorkspaceID(high: 0, low: 94),
+            style: style
+        )
+        card.appearance = appearance.appearance
+        var problems: [String] = []
+        func edgeWidth() -> CGFloat {
+            guard let layer = card.layer else { return -1 }
+            return layer.borderWidth
+        }
+        WorkspaceMotion.increaseContrastOverride = false
+        card.refreshForAccessibilityDisplay()
+        if edgeWidth() != 0 {
+            problems.append("compact card draws a \(edgeWidth()) pt edge at rest")
+        }
+        WorkspaceMotion.increaseContrastOverride = true
+        card.refreshForAccessibilityDisplay()
+        if edgeWidth() != 0 {
+            problems.append(
+                "compact card draws a \(edgeWidth()) pt edge with Increase Contrast"
+            )
+        }
+        WorkspaceMotion.increaseContrastOverride = nil
+        return problems
     }
 
     /// The installed pane surface in a non-key window. The material is pinned
@@ -3304,9 +3529,8 @@ enum DesignRenderChecks {
             && abs(left.alphaComponent - right.alphaComponent) < 0.01
     }
 
-    /// No edge at rest; one uniform separator hairline with Increase
-    /// Contrast. The colour comes from the system separator (asserted by the
-    /// design lint, not a pixel literal).
+    /// One uniform hairline edge on all four sides: the at-rest edge in both
+    /// appearances, and the stronger Increase Contrast edge.
     static func edgeProblems(
         _ shot: Shot,
         card: WorkspacePaneCardView,
