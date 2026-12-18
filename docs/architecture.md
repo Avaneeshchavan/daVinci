@@ -145,6 +145,24 @@ Keep the daemon small because it is the availability boundary. Extensions and SS
 
 The app may hold connections to several daemons: one local and others through SSH. Each machine's daemon owns its own windows; IDs are scoped by machine. The protocol is transport-neutral. See [remote](remote.md).
 
+## Agents
+
+Agents and Ask daVinci use the same actions as the person. Design: [agents](agents.md).
+
+```text
+ agent (any MCP client) ── stdio ── davinci mcp ─┬─ daemon socket ── window model, panes, text
+                                                 └─ app endpoint ─── actions, settings, UI state
+ Ask (app) ── request events ── davincid ── pipes ── brain adapter (child, person's own model)
+```
+
+| State | Owner |
+|---|---|
+| Action registry, app endpoint, Ask panel, microphone, on-device speech | app |
+| Brain adapter process and its stream, relayed without being read or logged | daemon |
+| Grants for the current agent session | the endpoint that enforces them |
+
+The app endpoint is the app's own Unix socket, not a relay through the daemon, so the daemon never waits for a client and a remote daemon can't reach local app actions.
+
 ## Browser boundary
 
 Only the app links WebKit. The daemon never loads a page. A web view belongs to one window at a time; other windows show **Open here** to move it. Browser panes do not use the terminal snapshot or input stream.

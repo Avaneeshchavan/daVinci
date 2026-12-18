@@ -12,7 +12,7 @@ A fast, general-purpose terminal multiplexer that feels native to macOS. Free so
 2. **Nothing gets lost.** Persistence is how the app works, not a feature to operate.
 3. **You never wait.** Typing, switching and opening stay instant under load.
 4. **One idea, everywhere.** Every pane splits, moves, zooms, closes and undoes the same way.
-5. **Anything by hand can be scripted.** App and CLI share actions.
+5. **Anything by hand can be scripted or asked for.** The app, the CLI and agents share one set of actions. See [agents](agents.md).
 6. **It never lies.** If something cannot be restored, say so.
 7. **Every mistake is cheap.** Prefer undo to confirmation.
 
@@ -27,12 +27,13 @@ The complexity belongs in the daemon. New features must pass the product bar in 
 - A CLI for creating, listing, attaching to and controlling sessions.
 - Browser panes beside terminals, in the same tabs and splits.
 - Remote machines: control terminals and transfer files on many other Macs over SSH. See [remote](remote.md).
+- Agent-native: agents read the app's state and use every action and setting a person can, through the CLI and an MCP server. A person can ask daVinci for something, spoken or typed, and it's done with their own model. See [agents](agents.md).
 
 ## Browser panes
 
 A pane is either `terminal` or `browser`. **Split → Browser** creates a web pane with address field, back, forward, reload, find, downloads and developer inspection. Loopback links open beside the terminal; other links open in the default browser.
 
-Normal panes share a persistent daVinci website profile; a private pane uses a nonpersistent one. URLs and layout restore, but forms, scripts and page memory may not survive app exit. V1 excludes bookmark sync, importing another browser's data, extensions and automated page control.
+Normal panes share a persistent daVinci website profile; a private pane uses a nonpersistent one. URLs and layout restore, but forms, scripts and page memory may not survive app exit. V1 excludes bookmark sync, importing another browser's data, extensions and automated page control. Agent control of browser panes is planned in P19.10, under consent.
 
 ## Required experience
 
@@ -56,9 +57,9 @@ Normal panes share a persistent daVinci website profile; a private pane uses a n
 
 **V1:** local macOS sessions, tabs, splits, scrollback, search, selection, undo close, shell integration, remote Macs over SSH, IME, themes, shortcuts, CLI, saved layouts, browser panes.
 
-**Later:** daemon live-upgrade, extensions as separate processes.
+**Later:** daemon live-upgrade, extensions as separate processes, agent control and Ask daVinci (Milestone F).
 
-**Not planned:** other desktop platforms, a custom browser engine or web-rendered terminal, built-in model provider, cloud account, telemetry by default, or a general IDE.
+**Not planned:** other desktop platforms, a custom browser engine or web-rendered terminal, built-in model provider (Ask uses the person's own), cloud account, telemetry by default, or a general IDE.
 
 ## Defaults
 
