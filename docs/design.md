@@ -249,19 +249,24 @@ the only exception.
 ### Spacing
 
 `2, 4, 6, 8, 12, 16, 20, 24, 32`. Standard gap is **8**.
-The gap from the window edge to a pane card is **6** on all four sides, and
-the gap between panes is the same **6**; the split divider uses that one value.
-Every edge of every card is measured within one device pixel of the token at
-rest, after a window resize and at each step of a divider drag, at 1× and 2×.
-The divider position snaps to the backing pixel, so the gap is a whole number
-of device pixels. Pane inner padding is **12** at the sides and bottom and
-**2** below the header. Full screen keeps the same gap; only the window-button
+In `pane.spacing = comfortable`, the gap from the window edge to a pane card
+is **6** on all four sides, and the gap between panes is the same **6**; the
+split divider uses that one value. In `pane.spacing = compact`, the cards are
+flush against the window edge and each other (`Space.paneGapCompact` is 0),
+with square inner corners, and the split view draws one device-pixel
+`Line.compactDivider` hairline in `separatorColor` between them; that line is
+the only separation, with no backdrop gap and no double edge. Every edge of
+every card is measured within one device pixel of the spacing token at rest,
+after a window resize and at each step of a divider drag, at 1× and 2×. The
+divider position snaps to the backing pixel, so the gap is a whole number of
+device pixels. Pane inner padding is **12** at the sides and bottom and **2**
+below the header. Full screen keeps the same spacing; only the window-button
 logic switches off.
 
 | Token | Value | Use |
 |---|---|---|
-| `Space.paneGap` | 6 | the one gap from a window edge to a card and between two cards |
-| `Space.paneGapCompact` | 2 | `pane.spacing = compact`: the same one gap at the smallest step |
+| `Space.paneGap` | 6 | comfortable: the one gap from a window edge to a card and between two cards |
+| `Space.paneGapCompact` | 0 | `pane.spacing = compact`: no inset or backdrop gap; the split view draws `Line.compactDivider` between the flush cards |
 | `Space.paneInset` | `paneGap` | the same value, for callers that name the window edge |
 | `Space.panePadding` | 12 | header and grid padding at the sides and bottom; the header mark aligns with column 0 |
 | `Space.paneContentGap` | 2 | header to terminal grid |
@@ -918,12 +923,19 @@ settles in about 0.4 s; the token is the pace people perceive.
   slightly lighter in dark and greyer in light; the focused pane reads as the
   slightly darker, crisper one, and its text a little brighter. A single pane
   and the focused pane never dim.
-- Outer gap `Space.paneGap` (6) on all four sides; the gap between cards is
-  the same value. Full screen keeps the same gap.
-- No hairline at rest. With Increase Contrast, the material falls back to
-  opaque Paper and draws one `separatorColor` edge of `Line.paneEdge`. There
+- Comfortable outer gap `Space.paneGap` (6) on all four sides; the gap
+  between cards is the same value. Compact (`pane.spacing = compact`) sets
+  `Space.paneGapCompact` (0): there is no outer inset or backdrop gap, and
+  adjacent cards meet the split view's one `Line.compactDivider`
+  device-pixel `separatorColor` hairline. Full screen keeps the same spacing.
+- In comfortable, no hairline at rest. With Increase Contrast, the material
+  falls back to opaque Paper and draws one `separatorColor` edge of
+  `Line.paneEdge`. Compact cards draw no edge of their own, including with
+  Increase Contrast, so the split view's one divider is never doubled. There
   is no accent focus edge.
-- Corners follow rule 5, with continuous curve.
+- Corners follow rule 5, with continuous curve. Compact cards are square
+  (radius 0) so the inner corners meet the line edge to edge, and the
+  window's own corner clips the square outer corners concentrically.
 - Header `Height.paneHeader` (40) in every pane in every row, the same paper
   as the pane, no separator.
   - Leading, in this order: one leading slot, `Space.paneTitleMark`, the
@@ -1046,13 +1058,19 @@ settles in about 0.4 s; the token is the pace people perceive.
 
 ### Splits
 
-- One `NSSplitView` per split in the daemon's tree; its divider is the
-  `Space.paneGap` between cards. Nothing is drawn in it, at rest or on hover.
-  Its thickness is the only source of an internal gap; the card fills its
-  slot, so the card edges stay one gap apart at every divider position.
-  The divider position snaps to the backing pixel, so the gap renders as a
-  whole number of device pixels at 1× and 2×, including after a drag or a
-  window resize.
+- One `NSSplitView` per split in the daemon's tree. In comfortable its
+  divider is the `Space.paneGap` between cards and nothing is drawn in it,
+  at rest or on hover. In compact its divider is one device pixel
+  (`Line.compactDivider`) drawn by the split view's own thin divider in the
+  dynamic `separatorColor`, re-resolved on an appearance change: the cards
+  abut the line with no backdrop gap and no double edge.
+  In comfortable its thickness is the only source of an internal gap; the
+  card fills its slot, so the card edges stay one gap apart at every divider
+  position. The divider position snaps to the backing pixel, so the gap or
+  the compact hairline renders as a whole number of device pixels at 1× and
+  2×, including after a drag or a window resize. AppKit's thin divider
+  proposes a 5 pt effective drag area around the drawn frame; it is kept,
+  never narrowed, and no extra effective rect is added.
 - AppKit owns the drag frames. The dragged split is not repositioned from the
   model inside the split view's resize callback; the model follows the pointer.
   Cards follow every frame, the gap stays equal, and the PTY sizes still go

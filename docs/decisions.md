@@ -1604,3 +1604,42 @@ pane builds. The font menu was a curated list of ten families.
 - Privacy and the security review gain an opt-in path that sends a request to the person's chosen provider.
 
 **Revisit** when a provider's terms change, or when on-device models can serve Ask without a provider.
+
+## D77 — Compact panes are one surface split by a hairline
+
+**Accepted.** `pane.spacing = compact` still drew each pane as a separate
+rounded card with a 2 pt backdrop gap. On the same paper the gap read as
+nothing, so nothing marked where one pane ended and the next began. Compact
+now reads as one surface cut by one hairline, while comfortable keeps its
+rounded cards and one 6 pt gap unchanged.
+
+- **Flush panes.** `Space.paneGapCompact` becomes 0: compact cards have no
+  outer inset and no gap between them. The split view still reserves one
+  device pixel between its children, and that pixel is the divider itself,
+  so no backdrop shows between cards.
+- **One hairline.** `Line.compactDivider` is one device pixel, drawn by the
+  split view's own thin divider (`drawDivider(in:)` with `dividerColor`) in
+  the dynamic `NSColor.separatorColor`. It is never re-alpha'd; the view
+  redraws when the effective appearance changes, so light, dark and
+  Increase Contrast resolve again. The divider position snaps to the
+  backing pixel at 1× and 2×, after a resize and at every drag step.
+- **Hit area.** AppKit's thin divider already proposes a 5 pt effective
+  drag rect around the drawn frame, at least as wide as the old 2 pt compact
+  gap's rect. No additional effective rect is added.
+- **Corners.** The simplest of the two candidates: compact cards are square
+  (corner radius 0) and the window's own rounded corner clips their outer
+  corners; inner corners meet the line edge to edge. No second container is
+  introduced and no backdrop sliver can appear at an inner corner. Compact
+  cards draw no separate edge, including with Increase Contrast, so the
+  split view's one line is never doubled.
+- **Not changed.** Comfortable spacing, focus shading and veil, headers,
+  controls, terminal text, fonts and cursor stay as they were.
+
+**Reason.** The owner asked for compact panes to be "isolated, but separated
+by a thin line" instead of looking like separate cards on the same paper.
+AppKit's thin split divider already supplies that pattern and its drag
+handling.
+
+**Revisit** if AppKit exposes a public way to set the thin divider's drawn
+width or hit area without overriding the split view, or if the window corner
+clip can no longer supply the outer corner.
