@@ -96,16 +96,16 @@ the accent and key-window state apply without a token per appearance.
 
 | Token | Colour | Use |
 |---|---|---|
-| `Surface.window` | dark: `NSColor.underPageBackgroundColor`; light: the selected-content grey lifted 22% toward the system paper | the window base and the gap between panes; it is the tone the behind-window material resolves to |
-| `Surface.pane` | `NSColor.textBackgroundColor` | a pane card's paper and the terminal paper |
+| `Surface.window` | dark: `NSColor.underPageBackgroundColor` stepped 5% toward black; light: the selected-content grey lifted 22% toward the system paper | the window base and the gap between panes; it is the tone the behind-window material resolves to |
+| `Surface.pane` | light: `NSColor.textBackgroundColor`; dark: `Tone.panePaper` with its 5% step toward black | a pane card's paper and the terminal paper |
 | `Surface.paneFocused` | `Surface.pane` shaded toward black by `Focus.shade` | the focused pane's paper; the other panes keep the plain paper |
-| `Surface.paneGlassTint` | 0.80 | Glass paper alpha inside the behind-window pane material; glyphs stay opaque |
+| `Surface.paneGlassTint` | 0.90 | Glass paper alpha inside the behind-window pane material; glyphs stay opaque |
 | `Surface.overlay` | `NSColor.windowBackgroundColor`, `Tone.darkened` | popover/panel base |
 
 In Glass, the card's header and body sit above one paper layer at
 `Surface.paneGlassTint`, and the layer above it is the behind-window material.
 In Paper, the paper is opaque. Reduce Transparency and Increase Contrast use
-Paper. 0.80 is measured: the default text keeps 7:1 over the darkest and the
+Paper. 0.90 is measured: the default text keeps 7:1 over the darkest and the
 brightest test backdrop (section 7), and the material's backdrop shift stays
 visible without a system rim or edge light. The terminal's own palette still
 supplies cell colours, but the paper follows the focus rules in the Panes
@@ -113,20 +113,22 @@ recipe; the card sets it through `TerminalView.surfaceColor`.
 
 ### Tone
 
-The pane paper is the system text background in both appearances. The dark
-appearance no longer takes a second step on the paper; the terminal's own
-selection and ANSI palette keep one measured scale so terminal content stays
-legible on the system paper. Light, the accent and the system label colours do
-not move.
+The pane paper is the system text background in light, and the same paper
+stepped 5 % toward black in dark (`Tone.darkSurfaceBlend`); the dark window
+base takes the same step, so the whole app reads a little deeper in dark while
+light does not move. The terminal's own selection and ANSI palette keep one
+measured scale so terminal content stays legible on the paper. Light, the
+accent and the system label colours do not move.
 
 | Token | Value | Use |
 |---|---|---|
-| `Tone.panePaper` | `NSColor.textBackgroundColor` | the one paper the chrome and the terminal share |
+| `Tone.panePaper` | light: `NSColor.textBackgroundColor`; dark: the same, 5% toward black | the one paper the chrome and the terminal share |
+| `Tone.darkSurfaceBlend` | 0.05 | the dark appearance's step toward black shared by the pane paper and the window base |
 | `Tone.darkModeScale` | 0.9 | the fraction the dark selection and ANSI palette keep after the step toward black |
 | `Tone.darkened` | dynamic | resolves a semantic colour at the scale in dark only, for overlays and the terminal hover preview |
 | `Tone.minimumTextContrast` | 4.5 | the AA floor the dark ANSI palette keeps against the paper |
 | `Tone.lightTextSoftening` | 0.08 | the share of `labelColor`'s ink the default light terminal text gives up (through its alpha), for a soft near-black; 0 under Increase Contrast |
-| `Tone.darkTextSoftening` | 0 | the same step in dark; the glass pane over a white backdrop leaves full `labelColor` at 7.1:1, so it moves only with `Surface.paneGlassTint` |
+| `Tone.darkTextSoftening` | 0 | the same step in dark; the glass pane over a white backdrop leaves full `labelColor` only just above 7:1, so it moves only with `Surface.paneGlassTint` |
 
 `Tone` lives in `TerminalTheme.swift` because `TerminalView` cannot see the
 chrome tokens and both sides use the same value.
@@ -149,17 +151,18 @@ tokens rather than a colour of its own.
 | `Glass.sidebarMaterial` | `NSVisualEffectView.Material.sidebar` | every sidebar column, blending `.behindWindow` so the desktop shows through in light and dark |
 
 Measured in the offscreen render (`davinci-app-test --design`): the window-base
-fill is 10 levels lighter than the focused card in dark (`#282828` against
-`#1D1D1D`) and 10 levels darker than it in light (`#E4E4E4` against `#EEEEEE`).
-The live behind-window material measures `#282828` in dark. The raw light
-window background moves 15 levels between macOS 26 and 27, so the gap takes the
-system selected-content grey and lifts it 22% toward the system paper; the
-result stays in the measured 228–236 band on both releases.
-The paper tint over a black and a white test backdrop is `#151515` and
-`#484848` in dark, with the default text at 13.2:1 and 7.1:1; in light it is
-`#C0C0C0` and `#F3F3F3`, at 9.2:1 and 13.8:1. Both backdrops keep 7:1 with the
-0.80 tint. Dark focus: the rendered fill is 29 focused against 34 unfocused,
-a 5-level step, and the title ink 250 against 175. The first text line's glyph
+fill is 12 levels lighter than the focused card in dark (`#262626` against
+`#1A1A1A`) and 10 levels darker than it in light (`#E4E4E4` against `#EEEEEE`).
+The system behind-window material measures `#282828` in dark; the window base
+takes the 5% dark step to `#262626`. The raw light window background moves 15
+levels between macOS 26 and 27, so the gap takes the system selected-content
+grey and lifts it 22% toward the system paper; the result stays in the measured
+228–236 band on both releases.
+The paper tint over a black and a white test backdrop is `#161616` and
+`#2F2F2F` in dark, with the default text at 13.1:1 and 10.1:1; in light it is
+`#D8D8D8` and `#F1F1F1`, at 9.3:1 and 10.8:1. Both backdrops keep 7:1 with the
+0.90 tint. Dark focus: the rendered fill is 26 focused against 32 unfocused,
+a 6-level step, and the title ink 250 against 175. The first text line's glyph
 top is 3 pt into its cell, so it sits about 45 pt below the pane top with the
 40 pt header in the live window and the offscreen fixture.
 
@@ -361,7 +364,7 @@ The row, search and toolbar values are in `DesignTokens.Settings`.
 | `Settings.pickerLabelInkInset` / `pickerCaptionInkInset` | 3 / 3.5 | a 13 pt label's ink inset inside its frame, measured at 2× and subtracted from the gaps |
 | `Settings.pickerLabelGap` / `pickerCaptionGap` | 11 / 10.5 | derived: ring width + gap + clearance, less the text ink inset |
 | `Settings.pickerRingWidth` / `pickerRingGap` | 3 / 3 | selected tile ring and gap |
-| `Settings.sidebarTintAlphaDark` / `Light` | 0.85 / 0.70 | sidebar tint over the behind-window material |
+| `Settings.sidebarTintAlphaDark` / `Light` | 0.95 / 0.80 | sidebar tint over the behind-window material |
 | `Settings.settingsDividerAlphaDark` / `Light` | 0.15 / 0.40 | the one 0.5 pt sidebar divider line, in `separatorColor`; dark matches the in-card tone, light keeps the same 11-level step on its darker sidebar |
 | `Settings.selectionAlphaDark` / `Light` | 0.033 / 0.055 | selected row overlay |
 | `Settings.selectionAlphaIncreaseContrast` | 0.10 | selected row with Increase Contrast |
@@ -375,8 +378,9 @@ lift the sidebar, card, search, field and controls. Light mirrors the system
 grouped look from the light palette background with `lightContentBlacken`
 (0.045), `lightSidebarBlacken` (0.085), `lightCardLift` (0.85),
 `lightSearchBlacken` (0.060), `lightFieldBlacken` (0.030) and
-`lightControlBlacken` (0.080). In dark this lands the content at `#0f0f0f`,
-the sidebar at `#131313` and the card at `#161616`, the sampled native tones.
+`lightControlBlacken` (0.080). In dark this lands the content at `#0e0e0e`,
+the sidebar at `#121212` and the card at `#151515`, one level below the
+sampled native tones after the 5% dark step.
 The card's native grouped fill composites over the derived base; the sampled
 result stays within three levels of the card tone.
 
@@ -450,7 +454,7 @@ caption is present, including Dark, and is semibold only while selected. Each
 tile carries the same deep diagonal wallpaper in the system blue-indigo family,
 shaded toward navy. The colour scheme tiles centre one 42 × 32 mini window at
 the same scale in all five tiles, with a 4 pt radius, an 8 pt title strip,
-three 2.4 pt traffic-light dots and two 9 pt panes; Auto splits one window
+three 2.4 pt traffic-light dots and two 9 pt panes; System splits one window
 corner to corner into the light and dark schemes. The pane style tiles centre a
 38 pt disc: Paper is the near-black solid, Glass a translucent disc with a
 1.5 pt highlight edge. A 1 pt divider in `separatorColor` separates the two
@@ -1508,7 +1512,7 @@ or the empty pane paper while the first frame arrives.
     adds an Open Login Items Settings… button. There is no App Icon section and
     no client label because the app has no such setting. No update channel:
     this build has one signed feed and no beta feed.
-  - Interface: one Appearance card with two tile groups, Color scheme (Auto,
+  - Interface: one Appearance card with two tile groups, Color scheme (System,
     Light, Dark) and Pane style (Paper, Glass), separated by the measured
     divider; Color scheme writes `appearance` and Pane style writes
     `pane.material`. Reduce Transparency forces Paper and disables the pane
