@@ -172,29 +172,14 @@ public struct WorkspaceChrome: @unchecked Sendable {
         headerControlHoverIncreaseContrast: 0.12,
         headerControlPressedIncreaseContrast: 0.18,
         // Workspace cannot import the token module, so the fallback mirrors
-        // `DesignTokens.Line.paneEdge*`: width, Increase Contrast width and
-        // the light/Increase Contrast label blends of `separatorColor`.
+        // `DesignTokens.Glass.paneRim*` and `DesignTokens.Line.paneEdgeIncreaseContrast*`.
         applyEdge: { view, drawsEdge, increaseContrast in
-            view.wantsLayer = true
-            guard let layer = view.layer else { return }
-            guard drawsEdge else {
-                layer.borderWidth = 0
-                return
-            }
-            view.effectiveAppearance.performAsCurrentDrawingAppearance {
-                let dark = view.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                let separator = NSColor.separatorColor
-                let colour: NSColor
-                if increaseContrast {
-                    colour = separator.blended(withFraction: 0.25, of: .labelColor) ?? separator
-                } else if dark {
-                    colour = separator
-                } else {
-                    colour = separator.blended(withFraction: 0.10, of: .labelColor) ?? separator
-                }
-                layer.borderColor = colour.cgColor
-            }
-            layer.borderWidth = increaseContrast ? 1 : 0.5
+            WorkspacePaneRimRenderer.apply(
+                to: view,
+                style: .fallback,
+                showsEdge: drawsEdge,
+                increaseContrast: increaseContrast
+            )
         }
     )
 
@@ -259,6 +244,309 @@ public struct WorkspacePaneSurface {
         self.view = view
         self.appliesTint = appliesTint
         self.installsContent = installsContent
+    }
+}
+
+/// The comfortable pane card's quiet glass rim: an inner glow that rises
+/// toward the edge, a top-lit rim highlight and a darker outer line. The app
+/// installs the token values from `DesignTokens.Glass`; the fallback mirrors
+/// them for the standalone Workspace tests.
+public struct WorkspacePaneRimStyle: @unchecked Sendable {
+    /// How far the inner glow reaches into the card, in points.
+    public var glowDepth: CGFloat
+    /// The rim highlight's thickness, in points.
+    public var rimWidth: CGFloat
+    /// The outer dark line's thickness, in points.
+    public var outerLineWidth: CGFloat
+    /// The glow colour at the outer edge of its band, per side. The gradient
+    /// fades to transparent inward.
+    public var glowTop: NSColor
+    public var glowBottom: NSColor
+    public var glowSide: NSColor
+    /// The rim highlight band, top-lit: stronger on the top and bottom edges
+    /// than on the sides.
+    public var rimTop: NSColor
+    public var rimBottom: NSColor
+    public var rimSide: NSColor
+    /// The outer line, darker than the window backdrop.
+    public var outerLine: NSColor
+    public var increaseContrastWidth: CGFloat
+    public var increaseContrastColor: NSColor
+
+    public init(
+        glowDepth: CGFloat,
+        rimWidth: CGFloat,
+        outerLineWidth: CGFloat,
+        glowTop: NSColor,
+        glowBottom: NSColor,
+        glowSide: NSColor,
+        rimTop: NSColor,
+        rimBottom: NSColor,
+        rimSide: NSColor,
+        outerLine: NSColor,
+        increaseContrastWidth: CGFloat,
+        increaseContrastColor: NSColor
+    ) {
+        self.glowDepth = glowDepth
+        self.rimWidth = rimWidth
+        self.outerLineWidth = outerLineWidth
+        self.glowTop = glowTop
+        self.glowBottom = glowBottom
+        self.glowSide = glowSide
+        self.rimTop = rimTop
+        self.rimBottom = rimBottom
+        self.rimSide = rimSide
+        self.outerLine = outerLine
+        self.increaseContrastWidth = increaseContrastWidth
+        self.increaseContrastColor = increaseContrastColor
+    }
+
+    /// Mirrors `DesignTokens.Glass.paneRim*` and
+    /// `DesignTokens.Line.paneEdgeIncreaseContrast*` for the standalone build.
+    public static let fallback = WorkspacePaneRimStyle(
+        glowDepth: 5,
+        rimWidth: 1,
+        outerLineWidth: 1,
+        glowTop: overlay(dark: 0.115, light: 0.60),
+        glowBottom: overlay(dark: 0.095, light: 0.45),
+        glowSide: overlay(dark: 0.085, light: 0.35),
+        rimTop: highlight(darkAlpha: 0.25, lightShade: 0.004),
+        rimBottom: highlight(darkAlpha: 0.23, lightShade: 0.004),
+        rimSide: highlight(darkAlpha: 0.11, lightShade: 0.02),
+        outerLine: outerLineColor(),
+        increaseContrastWidth: 1,
+        increaseContrastColor: increaseContrastColor()
+    )
+
+    private static func appearanceColor(_ build: @escaping (Bool) -> NSColor) -> NSColor {
+        NSColor(name: nil) { appearance in
+            var result = NSColor.textBackgroundColor
+            appearance.performAsCurrentDrawingAppearance {
+                let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                result = build(dark)
+            }
+            return result
+        }
+    }
+
+    private static func overlay(dark darkAlpha: CGFloat, light lightAlpha: CGFloat) -> NSColor {
+        appearanceColor { isDark in
+            let base = isDark ? NSColor.labelColor : NSColor.textBackgroundColor
+            let resolved = base.usingColorSpace(.sRGB) ?? base
+            return resolved.withAlphaComponent(isDark ? darkAlpha : lightAlpha)
+        }
+    }
+
+    private static func highlight(darkAlpha: CGFloat, lightShade: CGFloat) -> NSColor {
+        appearanceColor { isDark in
+            if isDark {
+                let base = NSColor.labelColor.usingColorSpace(.sRGB) ?? .labelColor
+                return base.withAlphaComponent(darkAlpha)
+            }
+            let base = NSColor.textBackgroundColor.usingColorSpace(.sRGB) ?? .textBackgroundColor
+            return base.blended(withFraction: lightShade, of: .black) ?? base
+        }
+    }
+
+    private static func outerLineColor() -> NSColor {
+        appearanceColor { isDark in
+            let base = WorkspaceChrome.fallbackWindowTone
+            let resolved = base.usingColorSpace(.sRGB) ?? base
+            // The fallback's focused paper is a little darker than the app's
+            // token shade, so the fallback line steps a touch further.
+            return resolved.blended(withFraction: isDark ? 0.45 : 0.05, of: .black) ?? resolved
+        }
+    }
+
+    private static func increaseContrastColor() -> NSColor {
+        NSColor(name: nil) { appearance in
+            var result = NSColor.separatorColor
+            appearance.performAsCurrentDrawingAppearance {
+                result = NSColor.separatorColor.blended(withFraction: 0.25, of: .labelColor)
+                    ?? NSColor.separatorColor
+            }
+            return result
+        }
+    }
+}
+
+/// Composes the comfortable card's rim bands from system layers. The token
+/// installer and the standalone fallback both call this one recipe; the card
+/// supplies the layer and its continuous-corner mask clips every band.
+@MainActor
+public enum WorkspacePaneRimRenderer {
+    public static let hostLayerName = "davinci.pane.rim"
+    private static let glowTopName = "davinci.pane.rim.glow.top"
+    private static let glowBottomName = "davinci.pane.rim.glow.bottom"
+    private static let glowLeftName = "davinci.pane.rim.glow.left"
+    private static let glowRightName = "davinci.pane.rim.glow.right"
+    private static let highlightName = "davinci.pane.rim.highlight"
+    private static let maskName = "davinci.pane.rim.mask"
+
+    private struct RimLayers {
+        let host: CALayer
+        let glowTop: CAGradientLayer
+        let glowBottom: CAGradientLayer
+        let glowLeft: CAGradientLayer
+        let glowRight: CAGradientLayer
+        let highlight: CAGradientLayer
+        let ringMask: CALayer
+    }
+
+    public static func apply(
+        to view: NSView,
+        style: WorkspacePaneRimStyle,
+        showsEdge: Bool,
+        increaseContrast: Bool
+    ) {
+        view.wantsLayer = true
+        guard let root = view.layer else { return }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+
+        let layers = rimLayers(in: root)
+        guard showsEdge else {
+            layers.host.isHidden = true
+            root.borderWidth = 0
+            return
+        }
+        if increaseContrast {
+            layers.host.isHidden = true
+            view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                root.borderColor = style.increaseContrastColor.cgColor
+            }
+            root.borderWidth = style.increaseContrastWidth
+            return
+        }
+
+        layers.host.isHidden = false
+        if root.sublayers?.last !== layers.host {
+            root.addSublayer(layers.host)
+        }
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            root.borderColor = (style.outerLine.usingColorSpace(.sRGB) ?? style.outerLine).cgColor
+        }
+        root.borderWidth = style.outerLineWidth
+        let bounds = root.bounds
+        layers.host.frame = bounds
+        let width = bounds.width
+        let height = bounds.height
+        guard width > 0, height > 0 else { return }
+
+        let outer = style.outerLineWidth
+        let rimInset = outer
+        let glowInset = outer + style.rimWidth
+        let glowDepth = min(style.glowDepth, max(0, min(width, height) / 4))
+        let bandWidth = max(0, width - glowInset * 2)
+        let bandHeight = max(0, height - glowInset * 2)
+
+        func place(_ layer: CALayer, x: CGFloat, y: CGFloat, w: CGFloat, h: CGFloat) {
+            layer.frame = CGRect(x: x, y: y, width: max(0, w), height: max(0, h))
+        }
+        // The card view is flipped: its layer's manual sublayers use top-left
+        // coordinates, so band origins and gradient ends are measured from
+        // the top edge down.
+        let topY = glowInset
+        let bottomY = height - glowInset - glowDepth
+        let rightX = width - glowInset - glowDepth
+
+        place(layers.glowTop, x: glowInset, y: topY, w: bandWidth, h: glowDepth)
+        place(layers.glowBottom, x: glowInset, y: bottomY, w: bandWidth, h: glowDepth)
+        place(layers.glowLeft, x: glowInset, y: glowInset, w: glowDepth, h: bandHeight)
+        place(layers.glowRight, x: rightX, y: glowInset, w: glowDepth, h: bandHeight)
+        layers.glowTop.startPoint = CGPoint(x: 0.5, y: 0)
+        layers.glowTop.endPoint = CGPoint(x: 0.5, y: 1)
+        layers.glowBottom.startPoint = CGPoint(x: 0.5, y: 1)
+        layers.glowBottom.endPoint = CGPoint(x: 0.5, y: 0)
+        layers.glowLeft.startPoint = CGPoint(x: 0, y: 0.5)
+        layers.glowLeft.endPoint = CGPoint(x: 1, y: 0.5)
+        layers.glowRight.startPoint = CGPoint(x: 1, y: 0.5)
+        layers.glowRight.endPoint = CGPoint(x: 0, y: 0.5)
+
+        place(layers.highlight, x: 0, y: 0, w: width, h: height)
+        let hold = min(0.45, (outer + style.rimWidth) / height)
+        let fadeEnd = min(0.49, hold + max(0, root.cornerRadius) / height)
+        layers.highlight.locations = [
+            NSNumber(value: Double(hold)),
+            NSNumber(value: Double(fadeEnd)),
+            NSNumber(value: Double(1 - fadeEnd)),
+            NSNumber(value: Double(1 - hold)),
+        ]
+        place(layers.ringMask, x: rimInset, y: rimInset, w: width - rimInset * 2, h: height - rimInset * 2)
+        layers.ringMask.cornerRadius = max(0, root.cornerRadius - rimInset)
+        layers.ringMask.cornerCurve = .continuous
+        layers.ringMask.borderWidth = style.rimWidth
+        layers.ringMask.borderColor = NSColor.black.cgColor
+
+        view.effectiveAppearance.performAsCurrentDrawingAppearance {
+            func resolved(_ color: NSColor) -> NSColor {
+                color.usingColorSpace(.sRGB) ?? color
+            }
+            func glow(_ color: NSColor) -> [CGColor] {
+                let solid = resolved(color)
+                return [solid.cgColor, solid.withAlphaComponent(0).cgColor]
+            }
+            layers.glowTop.colors = glow(style.glowTop)
+            layers.glowBottom.colors = glow(style.glowBottom)
+            layers.glowLeft.colors = glow(style.glowSide)
+            layers.glowRight.colors = glow(style.glowSide)
+            layers.highlight.colors = [
+                resolved(style.rimTop).cgColor,
+                resolved(style.rimSide).cgColor,
+                resolved(style.rimSide).cgColor,
+                resolved(style.rimBottom).cgColor,
+            ]
+        }
+    }
+
+    private static func rimLayers(in root: CALayer) -> RimLayers {
+        let host: CALayer
+        if let existing = root.sublayers?.first(where: { $0.name == hostLayerName }) {
+            host = existing
+        } else {
+            host = CALayer()
+            host.name = hostLayerName
+            host.masksToBounds = false
+            host.isHidden = true
+            root.addSublayer(host)
+        }
+        func gradient(_ name: String) -> CAGradientLayer {
+            if let existing = host.sublayers?.first(where: { $0.name == name }) as? CAGradientLayer {
+                return existing
+            }
+            let layer = CAGradientLayer()
+            layer.name = name
+            layer.type = .axial
+            layer.masksToBounds = false
+            host.addSublayer(layer)
+            return layer
+        }
+        let glowTop = gradient(glowTopName)
+        let glowBottom = gradient(glowBottomName)
+        let glowLeft = gradient(glowLeftName)
+        let glowRight = gradient(glowRightName)
+        let highlight = gradient(highlightName)
+        let ringMask: CALayer
+        if let existing = highlight.mask, existing.name == maskName {
+            ringMask = existing
+        } else {
+            ringMask = CALayer()
+            ringMask.name = maskName
+            ringMask.masksToBounds = false
+            ringMask.backgroundColor = NSColor.clear.cgColor
+            ringMask.borderColor = NSColor.black.cgColor
+            highlight.mask = ringMask
+        }
+        return RimLayers(
+            host: host,
+            glowTop: glowTop,
+            glowBottom: glowBottom,
+            glowLeft: glowLeft,
+            glowRight: glowRight,
+            highlight: highlight,
+            ringMask: ringMask
+        )
     }
 }
 
@@ -811,6 +1099,7 @@ final class WorkspacePaneCardView: NSView {
         layoutChildren()
         applyCornerRadius()
         updatePaperLayer()
+        updateEdge()
     }
 
     override func resizeSubviews(withOldSize oldSize: NSSize) {
@@ -818,6 +1107,7 @@ final class WorkspacePaneCardView: NSView {
         // Keep children in step inside an animation group, where `layout`
         // runs only after the frame has already landed.
         layoutChildren()
+        updateEdge()
     }
 
     private func layoutChildren() {
@@ -1065,6 +1355,7 @@ final class WorkspacePaneCardView: NSView {
     override func viewDidChangeEffectiveCornerRadii() {
         super.viewDidChangeEffectiveCornerRadii()
         applyCornerRadius()
+        updateEdge()
     }
     #endif
 
@@ -1104,9 +1395,10 @@ final class WorkspacePaneCardView: NSView {
         needsLayout = true
     }
 
-    /// A comfortable card draws its one hairline edge at rest and a stronger
-    /// one with Increase Contrast. Compact cards are square and share the
-    /// split view's one compact divider, so a card edge would double it.
+    /// A comfortable card draws the quiet glass rim at rest and one plain
+    /// stronger edge with Increase Contrast. Compact cards are square and
+    /// share the split view's one compact divider, so a card rim would double
+    /// it.
     private func updateEdge() {
         WorkspaceChrome.current.applyEdge(
             self,
