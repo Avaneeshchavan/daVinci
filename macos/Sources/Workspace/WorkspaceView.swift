@@ -99,8 +99,10 @@ public final class SplitWorkspaceView: NSView {
         }
     }
 
-    /// `pane.spacing`: the one gap around and between cards. Nil follows the
-    /// installed tokens; a value keeps the inset, gap and divider equal.
+    /// `pane.spacing`: the one gap around and between cards, or zero for
+    /// compact flush panes split by the one device-pixel divider. Nil follows
+    /// the installed tokens; a comfortable value keeps the inset, gap and
+    /// divider equal.
     public var paneGap: CGFloat? {
         didSet {
             guard paneGap != oldValue else { return }
@@ -108,6 +110,29 @@ public final class SplitWorkspaceView: NSView {
             updateFrames()
         }
     }
+
+    /// The compact divider is one device pixel (`Line.compactDivider`).
+    /// Workspace cannot import the token module; one device pixel is the
+    /// invariant the token records.
+    private static let compactDividerPixels: CGFloat = 1
+
+    /// Test access: the backing scale the compact divider is measured at, so
+    /// the hairline can be checked at 1× and 2× offscreen.
+    var backingScaleForCheck: CGFloat? {
+        didSet {
+            guard backingScaleForCheck != oldValue else { return }
+            updateFrames()
+        }
+    }
+
+    private var backingScale: CGFloat {
+        if let scale = backingScaleForCheck, scale > 0 { return scale }
+        if let scale = window?.backingScaleFactor, scale > 0 { return scale }
+        if let scale = NSScreen.main?.backingScaleFactor, scale > 0 { return scale }
+        return 1
+    }
+
+    private var isCompactSpacing: Bool { paneGap == 0 }
 
     /// `pane.dimAmount`: the veil alpha over an unfocused pane. Nil follows
     /// the installed token.
@@ -235,6 +260,14 @@ public final class SplitWorkspaceView: NSView {
             )
         }
         setFullScreen(forcedFullScreenForCheck || window.styleMask.contains(.fullScreen))
+        updateFrames()
+    }
+
+    /// A move between displays at another scale redraws the compact divider
+    /// as one device pixel and snaps its position again.
+    public override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        updateFrames()
     }
 
     @objc private func windowFullScreenChanged(_ note: Notification) {
@@ -656,12 +689,19 @@ public final class SplitWorkspaceView: NSView {
 
     /// Full screen changes only the window-button logic: the system owns the
     /// buttons again, while the cards keep the same gap on every edge.
+    /// Compact (zero gap) makes the cards flush and square, separated by one
+    /// device-pixel divider; the window's own corner clips their outer edges.
     private var effectiveCardStyle: WorkspacePaneCardStyle? {
         guard var style = cardStyle else { return nil }
         if let paneGap {
             style.outerInset = paneGap
             style.topInset = paneGap
-            style.gap = paneGap
+            if paneGap == 0 {
+                style.gap = Self.compactDividerPixels / backingScale
+                style.cornerRadius = 0
+            } else {
+                style.gap = paneGap
+            }
         }
         if let centre = measuredHeaderCentre {
             style.headerHeight = centre * 2
@@ -741,7 +781,7 @@ public final class SplitWorkspaceView: NSView {
         guard let view = splitViews[split] else { return }
         isSimulatingDividerDragForCheck = true
         defer { isSimulatingDividerDragForCheck = false }
-        view.setPosition(position, ofDividerAt: 0)
+        view.setPosition(view.snappedPosition(position), ofDividerAt: 0)
     }
 
     private func card(for pane: WorkspacePane) -> WorkspacePaneCardView {
@@ -842,7 +882,11 @@ public final class SplitWorkspaceView: NSView {
     private func updateSplitTree(style: WorkspacePaneCardStyle) {
         let signature = Self.splitSignature(of: splitLayout.root)
         guard !hasBuiltTree || signature != treeSignature else {
-            for split in splitViews.values { split.gap = style.gap }
+            for split in splitViews.values {
+                split.gap = style.gap
+                split.drawsDivider = isCompactSpacing
+                split.backingScale = backingScale
+            }
             for slot in slots.values { slot.style = style }
             return
         }
@@ -869,7 +913,12 @@ public final class SplitWorkspaceView: NSView {
     /// Creates a split view and its whole subtree. The model's order is the
     /// subview order: `first` is the leading or top pane.
     private func makeSplitView(_ split: WorkspaceSplit, style: WorkspacePaneCardStyle) -> WorkspaceSplitView {
-        let view = WorkspaceSplitView(split: split.id, gap: style.gap)
+        let view = WorkspaceSplitView(
+            split: split.id,
+            gap: style.gap,
+            drawsDivider: isCompactSpacing,
+            backingScale: backingScale
+        )
         view.workspace = self
         view.autosaveName = nil
         view.dividerStyle = .thin
@@ -1461,21 +1510,45 @@ public final class SplitWorkspaceView: NSView {
     }
 }
 
-/// A split in the model, drawn by AppKit. The divider is the gap between the
-/// two cards: the view reserves `gap` points and draws nothing.
+/// A split in the model, drawn by AppKit. Comfortable reserves `gap` points
+/// between the cards and draws nothing; compact reserves one device pixel and
+/// draws AppKit's thin divider in `separatorColor`, with the same effective
+/// hit area the system thin divider gives.
 @MainActor
 private final class WorkspaceSplitView: NSSplitView, NSSplitViewDelegate {
     let splitID: WorkspaceID
     weak var workspace: SplitWorkspaceView?
     var gap: CGFloat {
-        didSet { if gap != oldValue { needsLayout = true } }
+        didSet {
+            if gap != oldValue {
+                needsLayout = true
+                needsDisplay = true
+            }
+        }
+    }
+    /// Compact draws the divider line; comfortable leaves its gap empty.
+    var drawsDivider = false {
+        didSet {
+            if drawsDivider != oldValue { needsDisplay = true }
+        }
+    }
+    /// The backing scale the divider thickness and position snap to.
+    var backingScale: CGFloat {
+        didSet {
+            if backingScale != oldValue, backingScale > 0 {
+                needsLayout = true
+                needsDisplay = true
+            }
+        }
     }
     private var isApplyingPosition = false
     private var hasAdjusted = false
 
-    init(split: WorkspaceID, gap: CGFloat) {
+    init(split: WorkspaceID, gap: CGFloat, drawsDivider: Bool, backingScale: CGFloat) {
         self.splitID = split
         self.gap = gap
+        self.drawsDivider = drawsDivider
+        self.backingScale = max(backingScale, 1)
         super.init(frame: .zero)
     }
 
@@ -1486,17 +1559,37 @@ private final class WorkspaceSplitView: NSSplitView, NSSplitViewDelegate {
 
     override var dividerThickness: CGFloat { gap }
 
-    /// The gap is the divider; no line is drawn in either state.
-    override func drawDivider(in rect: NSRect) {}
+    /// The dynamic separator colour, resolved again in the drawing appearance.
+    override var dividerColor: NSColor { .separatorColor }
+
+    override func drawDivider(in rect: NSRect) {
+        guard drawsDivider else { return }
+        super.drawDivider(in: rect)
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        if drawsDivider { needsDisplay = true }
+    }
 
     var position: CGFloat {
         guard let first = subviews.first else { return 0 }
         return isVertical ? first.frame.maxX : first.frame.maxY
     }
 
-    func apply(position: CGFloat) {
+    /// Snaps a divider origin to the backing pixel grid and keeps the gap
+    /// inside the view.
+    func snappedPosition(_ position: CGFloat) -> CGFloat {
         let extent = isVertical ? bounds.width : bounds.height
-        let clamped = min(max(position, 0), max(0, extent - gap))
+        let scale = max(backingScale, 1)
+        let pixel = 1 / scale
+        let maximum = max(0, extent - gap)
+        let clamped = min(max(position, 0), maximum)
+        return min(max((clamped / pixel).rounded() * pixel, 0), maximum)
+    }
+
+    func apply(position: CGFloat) {
+        let snapped = snappedPosition(position)
         if !hasAdjusted {
             // A fresh split view has no child frames until it lays them out
             // once; a position set before that is ignored.
@@ -1505,9 +1598,9 @@ private final class WorkspaceSplitView: NSSplitView, NSSplitViewDelegate {
             isApplyingPosition = false
             hasAdjusted = true
         }
-        guard abs(clamped - self.position) > 0.5 else { return }
+        guard abs(snapped - self.position) > 0.001 else { return }
         isApplyingPosition = true
-        setPosition(clamped, ofDividerAt: 0)
+        setPosition(snapped, ofDividerAt: 0)
         isApplyingPosition = false
     }
 
@@ -1557,6 +1650,20 @@ private final class WorkspaceSplitView: NSSplitView, NSSplitViewDelegate {
         return min(proposedMaximumPosition, limits.upperBound)
     }
 
+    /// Every dragged step lands on a backing pixel, and both panes keep their
+    /// minimum.
+    func splitView(
+        _ splitView: NSSplitView,
+        constrainSplitPosition proposedPosition: CGFloat,
+        ofSubviewAt dividerIndex: Int
+    ) -> CGFloat {
+        var snapped = snappedPosition(proposedPosition)
+        if let limits = dividerBounds {
+            snapped = min(max(snapped, limits.lowerBound), limits.upperBound)
+        }
+        return snapped
+    }
+
     func splitViewDidResizeSubviews(_ notification: Notification) {
         guard !isApplyingPosition,
               let workspace,
@@ -1572,8 +1679,10 @@ private final class WorkspaceSplitView: NSSplitView, NSSplitViewDelegate {
         guard extent > 0 else { return }
         let modelPosition = CGFloat(model.ratio) * extent - gap / 2
         // Window resizing also lands here; only a real move past the model
-        // position counts as a drag.
-        guard abs(position - modelPosition) > 1 else { return }
+        // position counts as a drag. Compact measures that in device pixels
+        // so one step of its hairline divider still reports.
+        let tolerance = drawsDivider ? gap / 2 : 1
+        guard abs(position - modelPosition) > tolerance else { return }
         workspace.splitDividerMoved(splitID, to: Double((position + gap / 2) / extent))
     }
 }

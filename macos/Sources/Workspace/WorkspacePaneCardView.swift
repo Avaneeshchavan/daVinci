@@ -507,7 +507,17 @@ final class WorkspacePaneCardView: NSView {
     let pane: WorkspaceID
     let kind: WorkspacePaneKind
     var style: WorkspacePaneCardStyle {
-        didSet { applyStyle() }
+        didSet {
+            let cornerChanged = style.cornerRadius != oldValue.cornerRadius
+            if cornerChanged {
+                #if compiler(>=6.4)
+                if #available(macOS 27.0, *) {
+                    invalidateCornerConfiguration()
+                }
+                #endif
+            }
+            applyStyle(rebuildSurface: cornerChanged)
+        }
     }
     var onCommand: ((WorkspacePaneHeaderCommand) -> Void)?
     var onActivate: (() -> Void)?
@@ -1027,10 +1037,14 @@ final class WorkspacePaneCardView: NSView {
 
     #if compiler(>=6.4)
     /// Ask AppKit for a radius concentric with the container, never below the
-    /// pane token.
+    /// pane token. Compact panes are square so the window clips their outer
+    /// corners with its own corner and the divider runs edge to edge.
     @available(macOS 27.0, *)
     override var cornerConfiguration: NSViewCornerConfiguration? {
-        .uniformCorners(radius: .containerConcentric(style.cornerRadius))
+        guard style.cornerRadius > 0 else {
+            return .uniformCorners(radius: .fixed(0))
+        }
+        return .uniformCorners(radius: .containerConcentric(style.cornerRadius))
     }
 
     @available(macOS 27.0, *)
@@ -1041,6 +1055,12 @@ final class WorkspacePaneCardView: NSView {
     #endif
 
     private func applyCornerRadius() {
+        guard style.cornerRadius > 0 else {
+            layer?.cornerRadius = 0
+            layer?.cornerCurve = .continuous
+            layer?.masksToBounds = true
+            return
+        }
         #if compiler(>=6.4)
         if #available(macOS 27.0, *), let radii = effectiveCornerRadii {
             // Uniform corners resolve to one radius; take the largest so no
@@ -1059,10 +1079,10 @@ final class WorkspacePaneCardView: NSView {
         layer?.masksToBounds = true
     }
 
-    private func applyStyle() {
+    private func applyStyle(rebuildSurface: Bool = false) {
         applyCornerRadius()
         header.padding = style.padding
-        configureSurface()
+        configureSurface(force: rebuildSurface)
         updateEdge()
         updatePaperLayer()
         updateBodyPaper()
@@ -1070,9 +1090,14 @@ final class WorkspacePaneCardView: NSView {
         needsLayout = true
     }
 
-    /// No edge at rest. Increase Contrast asks for the one separator hairline.
+    /// No edge at rest. Increase Contrast asks for the one separator hairline,
+    /// except in compact: the cards are square and share the split view's one
+    /// compact divider, so a card edge would double it.
     private func updateEdge() {
-        WorkspaceChrome.current.applyEdge(self, WorkspaceMotion.increaseContrast)
+        WorkspaceChrome.current.applyEdge(
+            self,
+            WorkspaceMotion.increaseContrast && style.cornerRadius > 0
+        )
     }
 }
 

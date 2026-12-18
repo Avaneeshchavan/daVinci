@@ -225,8 +225,9 @@ public enum DesignTokens {
         /// The one gap between a pane card and the window edge, and between
         /// two cards. Every side of every card and the split divider use it.
         public static let paneGap: CGFloat = s
-        /// `pane.spacing = compact`: the same single gap at the smallest step.
-        public static let paneGapCompact: CGFloat = xxs
+        /// `pane.spacing = compact`: no backdrop gap. Cards meet the window
+        /// edge and each other, split by `Line.compactDivider`.
+        public static let paneGapCompact: CGFloat = 0
         /// Inset from the window edge to the first pane card. It is the same
         /// token as `paneGap`, so the four window edges and the dividers keep
         /// one rhythm.
@@ -352,6 +353,10 @@ public enum DesignTokens {
     public enum Line {
         /// Pane hairline in `separatorColor`, drawn only with Increase Contrast.
         public static let paneEdge: CGFloat = 0.5
+        /// The compact pane divider: one device pixel in `separatorColor`,
+        /// AppKit's thin split-view divider look. The split view draws it
+        /// between flush panes with no backdrop gap.
+        public static let compactDivider: CGFloat = 1
         /// The Settings sidebar separator, one device pixel at 2×. The native
         /// frame measures a single sampled separator-coloured line.
         public static let settingsSeparator: CGFloat = 0.5

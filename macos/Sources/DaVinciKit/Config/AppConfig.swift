@@ -59,13 +59,15 @@ public enum SSHAgentChoice: String, CaseIterable, Sendable {
     }
 }
 
-/// How wide the one gap around and between pane cards is. `comfortable` is the
-/// shipped token; `compact` keeps the same single-gap rule at a smaller step.
+/// How panes are separated. `comfortable` keeps the shipped single gap around
+/// rounded cards. `compact` is flush: the cards meet the window edge and each
+/// other, separated by the one device-pixel `Line.compactDivider` hairline.
 public enum PaneSpacing: String, CaseIterable, Sendable {
     case comfortable
     case compact
 
-    /// The one gap the card edges and dividers share.
+    /// The comfortable gap, or zero in compact where the cards are flush and
+    /// the split view draws its own compact divider.
     public var gap: CGFloat {
         switch self {
         case .comfortable: DesignTokens.Space.paneGap
