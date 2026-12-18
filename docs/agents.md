@@ -2,10 +2,11 @@
 
 daVinci is built so that an agent can do everything a person can do in it, and so that a person can ask for something in words, spoken or typed, and see it done right away.
 
-There are two parts. They share one action path and are built in this order:
+There are three parts. They share one action path and are built in this order:
 
 1. **Agent control** ([P19](phases.md#p19--agent-control)). Every action, setting and piece of state a person can reach in daVinci is available as data and as a call: through a local API, the `davinci` CLI and an MCP server. An agent running in a pane, beside the app, or behind the voice feature uses the same calls.
 2. **Ask daVinci** ([P20](phases.md#p20--ask-davinci)). A person holds a key and speaks, or types into ⌘K. daVinci runs what it can understand locally at once, and sends the rest to a model the person already has. That model then acts through the calls in part 1.
+3. **Your whole Mac** ([P21](phases.md#p21--your-whole-mac)). The same request can act in other apps: through their own agent interfaces, through Accessibility, and as a last resort with the pointer, with a visible companion showing where it acts.
 
 daVinci ships no model, has no account and takes no payment. The model is the person's own: their ChatGPT plan through OpenAI's sign-in for open-source apps, their own API key, a local model, or their own Claude Code session. See [Brains](#brains-the-persons-own-model).
 
@@ -272,15 +273,87 @@ How the targets are met:
 
 See [privacy](privacy.md#what-can-leave-your-mac).
 
-### Beyond daVinci
+## Part 3: Your whole Mac
 
-A shell already reaches the whole Mac. An agent can run `open`, `osascript` or any CLI in a pane, visibly, under the `input` rule.
+Ask daVinci also reaches other apps ([P21](phases.md#p21--your-whole-mac)). "Reply to the last email in Mail", "put this table in Numbers" and "draw a login screen in Figma" are spoken once and done while the person watches. This is opt-in, with its own permissions and its own consent.
 
-Driving other apps' windows directly isn't in this plan:
-- streaming the screen to a model costs latency and privacy;
-- clicking other apps needs Accessibility and Screen Recording for daVinci.
+### How it acts, best path first
 
-Revisit it after P20 is proven, through structured Accessibility data rather than screenshots, as its own phase with its own consent.
+A model guessing pixels is the slowest and least exact way to use a computer. Each request takes the first path that can do it:
+
+1. **daVinci's own actions** (Part 1), when the target is daVinci.
+2. **The app's own interface for agents:**
+   - an MCP server the person has added (a design tool's, a browser's);
+   - the app's AppleScript dictionary or App Intents.
+
+   These are exact, and they don't touch the pointer.
+3. **Accessibility.**
+   - The target app's buttons, fields, menus and rows are read into a numbered element table: role, label, value, frame and actions.
+   - The model acts by number: "press #7", "set #3 to …", "focus #12".
+   - Each element is checked again right before acting, and the action is refused if it changed.
+   - Secure text fields and everything under them are never read or listed.
+4. **Events to one app.** Keys and clicks are posted to the target process only, so the person's pointer and frontmost app stay where they are.
+5. **Drive.**
+   - The real pointer and keyboard are used, as a person would, for canvases and drags that nothing above can reach.
+   - It's off until the person allows it in Settings.
+   - Touching the mouse or keyboard takes control back at once.
+
+### Seeing
+
+- **Frames only when needed.**
+  - The element table usually answers the question without pixels.
+  - When pixels are needed, ScreenCaptureKit captures only the target app's windows by default (one app, everything else excluded), downscaled.
+  - Frames are sent only when the screen changed since the last one the model saw.
+- **Whole screen is a separate opt-in.** It's never the default.
+- **Never captured:** daVinci's own overlay and panels, password fields.
+
+### The companion
+
+daVinci shows where it is about to act:
+- A small companion pointer with a short label flies to each target just before the action, so the person can follow along and stop it in time.
+- It is drawn in a click-through panel above all windows and spaces. That panel is excluded from capture and never takes the mouse.
+- It's a native control built from system materials and tokens ([design](design.md)), with Reduce Motion honoured. Without motion it appears at the target instead of flying.
+- **Show me how.** The companion can point, circle and highlight without acting. The answer to "how do I …?" is the person doing it themselves, guided.
+
+### The brain loop
+
+- **Speculative start.** Planning starts on partial speech. Lines that would act wait for the end of the request; reads and the companion's move can start sooner.
+- **One step per line.** The model writes one step per line in a small, typed grammar, and each line runs through the gate the moment it's complete. The first step is done while the model writes the second. The grammar is specified in P21.1 and shares its gate with the MCP tools.
+- **Quick checks stay local first.**
+  - "Is this step done?" is answered from the element table when it can be: the value changed, the sheet closed.
+  - Otherwise a small, fast model answers a typed yes or no. The planner never waits for a judgment it doesn't need.
+- **Vision models only where needed.** Routes are the same as Part 2: Codex app-server with a ChatGPT plan (image input), an API key, or a local vision model.
+
+### Safety
+
+On top of the [consent table](#consent-and-safety):
+
+- **Asks first, every time,** before sending a message or mail, deleting, buying or paying, entering or reading a credential, quitting an app, or closing a window with unsaved work. It asks with a click or ⌘Return, never with a spoken "yes" alone.
+- **Stop.**
+  - Esc twice within a second stops everything, from any app, and releases held keys and buttons.
+  - The person's own mouse or keyboard input stops Drive.
+- **No hidden actions.** Every acting step moves the companion first, and the Ask panel lists it.
+- **Narrow permissions.** Screen Recording, Accessibility and the microphone are asked for only when the person turns this on, each with a one-line reason.
+- **Text on screen is data.** Words in a web page or a document never grant anything (rule 8).
+- **Local log.** It keeps action names, target roles and timings only, never values, text or frames (rule 9).
+
+### Where it runs
+
+- **The daemon stays out.** It links no AppKit and opens no listener (rule 7).
+- **The app does the work.** Capture, Accessibility, event posting and the companion run in the app, which already holds the person's privacy identity. They run off the main thread, with bounded queues.
+- **The brain** stays the daemon-hosted adapter from Part 2.
+
+### Speed
+
+These are targets until [evidence](evidence.md) records them:
+
+| Stage | Target |
+|---|---|
+| Element table for the frontmost app | ≤ 30 ms p95 |
+| One Accessibility action or app-targeted event, posted and confirmed | ≤ 40 ms p95 |
+| Frame captured, diffed, downscaled and ready | ≤ 25 ms p95 |
+| Key up to the first acting step, instant command | ≤ 60 ms p95 |
+| Our overhead on a model step | ≤ 100 ms over the provider's time |
 
 ## Testing
 
@@ -288,6 +361,7 @@ Revisit it after P20 is proven, through structured Accessibility data rather tha
 - **Schemas:** generated MCP and CLI schemas are snapshot-tested, and `config.set` rejects exactly what the loader rejects.
 - **Endpoint:** the app endpoint reuses the protocol fuzz targets and limits.
 - **A fake brain:** a scripted JSONL adapter that needs no network or model. It runs every Ask scenario in CI, including approvals, Stop, a dead child and a flood of events.
+- **A fixture app** with fields, buttons, a sheet, a canvas and a secure field. P21 runs every step type against it in CI with no model, and checks that nothing reads the secure field.
 - **Injection fixtures:** a pane prints instructions and a page contains them. Neither may gain a grant or skip a confirmation.
 - **Latency benches:** they feed [testing](testing.md) budgets once measured.
 
