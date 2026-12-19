@@ -1965,3 +1965,77 @@ unfocused paper in dark and 7–9 in light.
 **Reason.** daVinci is a small, new open-source project. Vouching and claim rules made the first contribution feel like paperwork and closed pull requests from people who just wanted to help. Requiring approval before fork CI runs keeps the runners and secrets safe without turning newcomers away.
 
 **Revisit** if review load or spam outgrows one maintainer.
+
+## D84 — Pane glass passes only a hint of light
+
+**Accepted.** The owner asked why the panes and the gap were see-through enough
+to read another window behind daVinci and asked for near-solid paper that
+passes only a minimal hint of light (issue #675). This refines D82 without
+changing the system glass surface, the tones or the focus model.
+
+- **Root cause (verified).** Three things from #657 added see-through: clear
+  glass in `GlassSurface.makePane`, `Glass.paneTintAlpha` at 0.49, and the
+  workspace window-base material at `Surface.windowBaseAlpha` 0.15. The live
+  check had set `window.backgroundColor = Surface.window` itself, which made
+  its window opaque and hid the real app path: `TerminalWindowSession`
+  `applyWindowBase()` set the window background to `.clear`, so the 0.15
+  material sat over the desktop and the gap showed 85 % of whatever was behind
+  the window. With the window clear, a neutral `Surface.window` backdrop and
+  the on-screen composite, #657's tones were still 34 unfocused, 32 focused
+  and 36 gap in dark and 252 / 255 / 244 in light, but over a black and white
+  backdrop the before build differed by 119–121 levels in the dark panes (88
+  in light), and 217 levels in the gap in both appearances.
+- **Window base.** The window itself is now the opaque `Surface.window` base
+  (`AppWindow.make` and `TerminalWindowSession.applyWindowBase()` set
+  `window.backgroundColor = DesignTokens.Surface.window`; the window keeps
+  `isOpaque = false` for its rounded chrome). The workspace's behind-window
+  material stays above it at `Surface.windowBaseAlpha` (0.15), adding its
+  1-level tone and no legible backdrop. Raising the material to 1.0 over a
+  clear window also closed the leak, but moved the gap to 40 dark / 246 light
+  and the panes to 36 / 33, outside the fixed tones.
+- **Pane glass by measurement.** `Glass.paneTintAlpha` is 0.90 in light and
+  the new `Glass.paneTintAlphaDark` is 0.49 in dark; `GlassSurface` keeps
+  `.clear` in both appearances (regular glass in light still makes the halo
+  and corner wedges D82 fixed). A dark sweep with system clear glass measured
+  unfocused / focused 34 / 32 at 0.49, 32 / 29 at 0.55, 28 / 26 at 0.60,
+  22 / 19 at 0.70, 15 / 12 at 0.80 and 9 / 5 at 0.90: AppKit's clear glass
+  darkens the dark pane as the tint alpha rises, so 0.49 is what keeps the
+  fixed 34 / 32 tones. Regular style in dark measured the same 34 / 32 at
+  0.49 and the same darkening at 0.90, and added corner difference, so it is
+  not used. Light holds 252 unfocused and 255 focused with 0.90 and keeps the
+  light halo gone with `.clear`. The focused step stays 0.03 above each
+  appearance's base alpha.
+- **Fallback and contrast.** `Surface.paneGlassTint` and the standalone
+  Workspace fallback `paneTintAlpha` rise from 0.80 to 0.90 (the fallback
+  `paneGlassTintAlpha` default matches the light value, with a 0.49 dark
+  default). Paper, Reduce Transparency and Increase Contrast stay opaque. The
+  fallback's default text keeps 13.12:1 and 10.06:1 over the black and white
+  backdrops in dark and 10.16:1 and 11.68:1 in light; the system glass tint
+  keeps 12.2:1 dark and 11.6:1 light against the token window base.
+- **Live-composite leak check.** `LiveGlassChecks` now puts a backdrop window
+  of `Surface.window` behind the workspace for the tone capture and then pure
+  black, pure white and a busy pattern for the leak passes, and captures the
+  on-screen composite of the window region (the single-window capture drew
+  the window against the wallpaper and missed other windows). Over the black
+  and white backdrop the pane points and both gap points must differ by at
+  most 6 levels in each appearance. After the fix the measured difference is
+  0 levels for both panes and gap in dark and light, with tones dark 34
+  unfocused, 32 focused, 36 gap and light 252 / 255 / 244, corners matching
+  the gap and control glyphs peaking at 154.9 dark / 255 light. Captures are
+  written as `live-composite-{dark,light}.png` and
+  `live-backdrop-{black,white,busy}-{dark,light}.png`.
+- **Unchanged.** Focus shading (`Focus.shadeDark`, `Focus.inactiveDim` and the
+  veil), header layout and controls, terminal text, fonts and cursor, window
+  corner radius and title-bar buttons, Glass/Paper choice, Settings, and
+  compact spacing and its one divider stay as they were.
+
+**Reason.** The see-through came from an opaque-looking live test over a
+transparent production window. Making the window carry the `Surface.window`
+base closes the gap leak completely, and measuring the system glass's tint
+response shows light can carry a high near-opaque alpha while dark must keep
+0.49 to preserve the fixed tones; both appearances now pass at most 0 levels
+of backdrop while keeping the #657 tones and better text contrast.
+
+**Revisit** if AppKit changes how `NSGlassEffectView` tints in dark, exposes a
+way to raise the dark tint without darkening the pane, or if the owner wants a
+deliberate faint level of backdrop instead of zero.
