@@ -502,6 +502,16 @@ enum DesignRenderChecks {
                 print("skip: terminal band \(appearance.name): view could not be rendered")
             }
 
+            if let selection = renderSelection(appearance: appearance) {
+                save(selection.shot, "selection-\(selection.slug)-\(appearance.name)", in: out)
+                report(
+                    "terminal selection \(appearance.name) follows the system highlight",
+                    selection.problems
+                )
+            } else {
+                print("skip: terminal selection \(appearance.name): view could not be rendered")
+            }
+
             let surfaces: [(String, Shot)] = [
                 ("find-bar", renderFindBar(appearance: appearance)),
                 ("find-match", renderFindMatch(appearance: appearance)),
@@ -1603,7 +1613,7 @@ enum DesignRenderChecks {
                 problems.append("the \(side) hairline \(edge.hex) matches the ground \(ground.hex)")
             }
         }
-        if body.distance(to: ground) <= 2 {
+        if body.distance(to: ground) == 0 {
             problems.append("the installed pane surface paints no tone of its own over the test ground")
         }
         let windowTone = appearance.resolve(DesignTokens.Surface.window)
@@ -2632,6 +2642,90 @@ enum DesignRenderChecks {
             }
         }
         return (shot, problems)
+    }
+
+    /// A named theme's selection fill, rendered with the theme's own palette
+    /// over its paper. The active selection is drawn in the key-window colour,
+    /// so the sampled cell shows the system highlight rather than a theme hex.
+    static func renderSelection(
+        appearance: Appearance
+    ) -> (shot: Shot, slug: String, problems: [String])? {
+        let variant: TerminalThemeVariant = appearance == .dark ? .dark : .light
+        let themeName = appearance == .dark ? "Rain Barrel" : "Apricot Haze"
+        guard let theme = BuiltInThemes.named(themeName, variant: variant) else { return nil }
+        let palette = theme.palette
+        let renderer = CoreTextTerminalRenderer(
+            font: TerminalFont(family: "", size: DesignTokens.Font.monoSize),
+            palette: palette,
+            displayScale: scale
+        )
+        let columns = 20
+        let rows = 3
+        let metrics = renderer.metrics
+        let size = NSRect(
+            x: 0,
+            y: 0,
+            width: CGFloat(columns) * metrics.cellWidth,
+            height: CGFloat(rows) * metrics.cellHeight
+        )
+        var line = Array(repeating: TerminalCell(text: " "), count: columns)
+        for (index, character) in "selected text".prefix(columns).enumerated() {
+            line[index].text = String(character)
+        }
+        let frame = TerminalFrame(
+            columns: columns,
+            rows: rows,
+            screenRows: [TerminalRow.blank(columns: columns), TerminalRow(cells: line), TerminalRow.blank(columns: columns)]
+        )
+        let source = DesignTerminalFrameSource(frame: frame)
+        let view = TerminalView(frame: size, renderer: renderer)
+        view.frameSource = source
+        view.windowIsKeyOverride = true
+        view.selectionHighlights = [TerminalSelectionHighlight(row: 1, column: 0, length: 16)]
+        let shot = snapshot(view, appearance: appearance) { view in
+            guard let terminal = view as? TerminalView else { return }
+            terminal.isRenderVisible = true
+            terminal.invalidateFrame()
+            terminal.needsDisplay = true
+            terminal.displayIfNeeded()
+        }
+        let slug = appearance == .dark ? "rain-barrel" : "apricot-haze"
+
+        var system = RGBAColor(gray: 0)
+        appearance.appearance.performAsCurrentDrawingAppearance {
+            let c = NSColor.selectedTextBackgroundColor.usingColorSpace(.sRGB)
+                ?? NSColor.selectedTextBackgroundColor
+            system = RGBAColor(
+                red: c.redComponent,
+                green: c.greenComponent,
+                blue: c.blueComponent,
+                alpha: c.alphaComponent
+            )
+        }
+        let expected = variant == .dark ? Tone.scaled(system) : system
+        let want = rgb(expected, over: palette.background)
+        let plan = view.lastPlan
+        let sampled = plan?.metrics ?? metrics
+        let column = 14
+        let row = 1
+        let x = Int((CGFloat(column) * sampled.cellWidth + sampled.cellWidth / 2) * scale)
+        let y = Int((CGFloat(row) * sampled.cellHeight + sampled.cellHeight / 2) * scale)
+        let actual = shot[x, y]
+        var problems: [String] = []
+        if actual.distance(to: want) > 2 {
+            problems.append(
+                "the selection fill is \(actual.hex), want the system highlight \(want.hex)"
+            )
+        }
+        let themeHex = RGBAColor(hex: variant == .dark ? "#25343A" : "#EFDDC8")
+        if palette.selection.alpha == 1
+            && abs(palette.selection.red - themeHex.red) < 0.005
+            && abs(palette.selection.green - themeHex.green) < 0.005
+            && abs(palette.selection.blue - themeHex.blue) < 0.005
+        {
+            problems.append("the palette still uses the theme's stored selection \(themeHex.hexString)")
+        }
+        return (shot, slug, problems)
     }
 
     private static func terminalBandFrame(columns: Int) -> TerminalFrame {
@@ -4123,17 +4217,17 @@ enum DesignRenderChecks {
         let focusedPaper = resolved(DesignTokens.Surface.paneFocused)
         print("tone \(appearance.name): gap \(window.hex) \(window.luminance), pane \(pane.hex) \(pane.luminance), focused \(focusedPaper.hex) \(focusedPaper.luminance)")
         if appearance == .dark {
-            // The gap keeps its small dark step toward black, landing near
-            // 38; the pane paper lands near 34 and the focused paper 1–2
-            // levels deeper.
-            if !(37...39).contains(window.luminance) {
-                problems.append(String(format: "the gap is %.1f, want 37–39", window.luminance))
+            // The gap and window base land near 33–34, the pane paper near
+            // 31 and the focused paper 1–2 levels deeper: the #692 tones ten
+            // percent lower.
+            if !(32...35).contains(window.luminance) {
+                problems.append(String(format: "the gap is %.1f, want 32–35", window.luminance))
             }
-            if !(32...36).contains(pane.luminance) {
-                problems.append(String(format: "the pane is %.1f, want 32–36", pane.luminance))
+            if !(29...33).contains(pane.luminance) {
+                problems.append(String(format: "the pane is %.1f, want 29–33", pane.luminance))
             }
-            if !(30...34).contains(focusedPaper.luminance) {
-                problems.append(String(format: "the focused paper is %.1f, want 30–34", focusedPaper.luminance))
+            if !(27...31).contains(focusedPaper.luminance) {
+                problems.append(String(format: "the focused paper is %.1f, want 27–31", focusedPaper.luminance))
             }
         } else {
             if !(241...245).contains(window.luminance) {

@@ -216,7 +216,7 @@ public struct WorkspaceChrome: @unchecked Sendable {
                 let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
                 if dark {
                     let base = NSColor.underPageBackgroundColor
-                    result = base.blended(withFraction: 0.06, of: .black) ?? base
+                    result = base.blended(withFraction: 0.17, of: .black) ?? base
                 } else if let selected = NSColor(cgColor: NSColor.unemphasizedSelectedContentBackgroundColor.cgColor)?
                     .usingColorSpace(.sRGB),
                     let paper = NSColor(cgColor: NSColor.textBackgroundColor.cgColor)?
@@ -255,7 +255,7 @@ public struct WorkspaceChrome: @unchecked Sendable {
                     return
                 }
                 let base = NSColor.underPageBackgroundColor
-                result = base.blended(withFraction: 0.15, of: .black) ?? base
+                result = base.blended(withFraction: 0.22, of: .black) ?? base
             }
             return result
         }
@@ -273,8 +273,8 @@ public struct WorkspaceChrome: @unchecked Sendable {
                     return
                 }
                 let base = NSColor.underPageBackgroundColor
-                    .blended(withFraction: 0.15, of: .black) ?? NSColor.underPageBackgroundColor
-                paper = base.blended(withFraction: 0.04, of: .black) ?? base
+                    .blended(withFraction: 0.22, of: .black) ?? NSColor.underPageBackgroundColor
+                paper = base.blended(withFraction: 0.05, of: .black) ?? base
             }
             return paper
         }

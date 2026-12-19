@@ -124,12 +124,20 @@ enum LiveGlassChecks {
         let savedIncreaseContrast = WorkspaceMotion.increaseContrastOverride
         let savedReduceMotion = WorkspaceMotion.reduceMotionOverride
         let savedReduceTransparency = WorkspaceMotion.reduceTransparencyOverride
+        let savedLightTheme = TerminalThemeSelection.lightName
+        let savedDarkTheme = TerminalThemeSelection.darkName
+        let savedCustomThemes = TerminalThemeSelection.customThemes
         defer {
             WorkspaceChrome.current = savedChrome
             GlassSurface.forcesFallback = savedFallback
             WorkspaceMotion.increaseContrastOverride = savedIncreaseContrast
             WorkspaceMotion.reduceMotionOverride = savedReduceMotion
             WorkspaceMotion.reduceTransparencyOverride = savedReduceTransparency
+            _ = TerminalThemeSelection.configure(
+                lightName: savedLightTheme,
+                darkName: savedDarkTheme,
+                customThemes: savedCustomThemes
+            )
         }
         WorkspaceChrome.installDesignTokens()
         var chrome = WorkspaceChrome.current
@@ -145,38 +153,60 @@ enum LiveGlassChecks {
         var failures = 0
         var lines: [String] = []
         var skipped = 0
-        for appearance in DesignRenderChecks.Appearance.allCases {
-            let window = DesignTokens.Surface.window
-            let pane = DesignTokens.Surface.pane
-            let focused = DesignTokens.Surface.paneFocused
-            lines.append(
-                "tokens \(appearance.name): window \(appearance.resolve(window).hex), pane \(appearance.resolve(pane).hex), focused \(appearance.resolve(focused).hex)"
+        var totalRuns = 0
+        let profiles: [Profile] = [
+            Profile(name: "default", owner: false, appearances: DesignRenderChecks.Appearance.allCases),
+            Profile(name: "owner", owner: true, appearances: [.dark]),
+        ]
+        for profile in profiles {
+            // The owner's profile names Rain Barrel and Apricot Haze. The
+            // pane card's paper and the window base come from the shared
+            // Tone tokens rather than the theme background, and the main
+            // window has no theme tint path; the theme still changes the
+            // terminal palette and selection, and dimAmount 0 removes the
+            // unfocused veil.
+            _ = TerminalThemeSelection.configure(
+                lightName: profile.owner ? "Apricot Haze" : BuiltInThemes.defaultLightName,
+                darkName: profile.owner ? "Rain Barrel" : BuiltInThemes.defaultDarkName,
+                customThemes: []
             )
-            let result = measure(appearance: appearance)
-            switch result {
-            case .skipped(let reason):
-                lines.append("skip: live composite \(appearance.name): \(reason)")
-                skipped += 1
-            case .measured(let measurements):
-                for line in measurements.key.summary {
-                    lines.append("live \(appearance.name) key: \(line)")
-                }
-                for line in measurements.nonKey.summary {
-                    lines.append("live \(appearance.name) non-key: \(line)")
-                }
-                save(measurements.key.shot, "live-composite-\(appearance.name)", in: out)
-                save(measurements.nonKey.shot, "live-nonkey-\(appearance.name)", in: out)
-                for backdrop in measurements.key.backdropShots {
-                    save(backdrop.shot, "live-backdrop-\(backdrop.name)-\(appearance.name)", in: out)
-                }
-                let problems = problems(measurements, appearance: appearance)
-                if problems.isEmpty {
-                    lines.append("ok: live composite \(appearance.name) separates panes, focus and corners in key and non-key windows")
-                } else {
-                    for problem in problems {
-                        lines.append("FAIL: live composite \(appearance.name): \(problem)")
+            for appearance in profile.appearances {
+                totalRuns += 1
+                let window = DesignTokens.Surface.window
+                let pane = DesignTokens.Surface.pane
+                let focused = DesignTokens.Surface.paneFocused
+                let tokenPrefix = profile.owner ? "tokens owner \(appearance.name)" : "tokens \(appearance.name)"
+                lines.append(
+                    "\(tokenPrefix): window \(appearance.resolve(window).hex), pane \(appearance.resolve(pane).hex), focused \(appearance.resolve(focused).hex)"
+                )
+                let result = measure(appearance: appearance, profile: profile)
+                let prefix = profile.owner ? "live owner \(appearance.name)" : "live \(appearance.name)"
+                let filePrefix = profile.owner ? "live-owner" : "live"
+                switch result {
+                case .skipped(let reason):
+                    lines.append("skip: live composite \(profile.name) \(appearance.name): \(reason)")
+                    skipped += 1
+                case .measured(let measurements):
+                    for line in measurements.key.summary {
+                        lines.append("\(prefix) key: \(line)")
                     }
-                    failures += 1
+                    for line in measurements.nonKey.summary {
+                        lines.append("\(prefix) non-key: \(line)")
+                    }
+                    save(measurements.key.shot, "\(filePrefix)-composite-\(appearance.name)", in: out)
+                    save(measurements.nonKey.shot, "\(filePrefix)-nonkey-\(appearance.name)", in: out)
+                    for backdrop in measurements.key.backdropShots {
+                        save(backdrop.shot, "\(filePrefix)-backdrop-\(backdrop.name)-\(appearance.name)", in: out)
+                    }
+                    let problems = problems(measurements, appearance: appearance, profile: profile)
+                    if problems.isEmpty {
+                        lines.append("ok: live composite \(profile.name) \(appearance.name) separates panes, focus and corners in key and non-key windows")
+                    } else {
+                        for problem in problems {
+                            lines.append("FAIL: live composite \(profile.name) \(appearance.name): \(problem)")
+                        }
+                        failures += 1
+                    }
                 }
             }
         }
@@ -186,7 +216,7 @@ enum LiveGlassChecks {
             window.close()
         }
         retainedWindows.removeAll()
-        if failures == 0, skipped == DesignRenderChecks.Appearance.allCases.count {
+        if failures == 0, skipped == totalRuns {
             lines.append("skip: live composite: no composited window could be captured")
         }
         let text = "failures=\(failures)\n" + lines.joined(separator: "\n") + "\n"
@@ -256,6 +286,16 @@ enum LiveGlassChecks {
         case skipped(String)
     }
 
+    /// One set of live-window settings. The default profile uses the shipped
+    /// Daylight/Midnight themes and the default dim amount; the owner profile
+    /// applies the owner's config values (Rain Barrel, Apricot Haze, dim
+    /// amount 0, Glass, comfortable spacing, controls on the focused pane).
+    private struct Profile {
+        let name: String
+        let owner: Bool
+        let appearances: [DesignRenderChecks.Appearance]
+    }
+
     private struct HorizontalEdge {
         let rim: Double
         let glowWidth: Int
@@ -295,7 +335,8 @@ enum LiveGlassChecks {
     }
 
     private static func measure(
-        appearance: DesignRenderChecks.Appearance
+        appearance: DesignRenderChecks.Appearance,
+        profile: Profile
     ) -> Outcome {
         let idA = WorkspaceID(high: 0, low: 1)
         let idB = WorkspaceID(high: 0, low: 2)
@@ -331,6 +372,10 @@ enum LiveGlassChecks {
         workspace.appearance = appearance.appearance
         workspace.cardStyle = .standard
         workspace.paneMaterial = .glass
+        workspace.dimsInactivePanes = true
+        workspace.dimAmount = profile.owner ? 0 : nil
+        workspace.headerControlsAlways = false
+        workspace.paneGap = DesignTokens.Space.paneGap
         workspace.paneBackgroundColor = DesignTokens.Surface.pane
         workspace.minimumPaneWidth = DesignTokens.Size.paneMinimumWidth
         workspace.minimumPaneHeight = DesignTokens.Height.paneMinimumHeight
@@ -763,11 +808,14 @@ enum LiveGlassChecks {
 
     private static func problems(
         _ m: Measurements,
-        appearance: DesignRenderChecks.Appearance
+        appearance: DesignRenderChecks.Appearance,
+        profile: Profile
     ) -> [String] {
         var problems: [String] = []
-        problems.append(contentsOf: stateProblems(m.key, appearance: appearance, label: "key"))
-        problems.append(contentsOf: stateProblems(m.nonKey, appearance: appearance, label: "non-key"))
+        let keyLabel = profile.owner ? "owner key" : "key"
+        let nonKeyLabel = profile.owner ? "owner non-key" : "non-key"
+        problems.append(contentsOf: stateProblems(m.key, appearance: appearance, label: keyLabel))
+        problems.append(contentsOf: stateProblems(m.nonKey, appearance: appearance, label: nonKeyLabel))
         let steady = [
             ("unfocused", m.key.unfocused, m.nonKey.unfocused),
             ("focused", m.key.focused, m.nonKey.focused),
@@ -811,16 +859,31 @@ enum LiveGlassChecks {
             )
         }
         if appearance == .dark {
-            if !(32.0...36.0).contains(unfocused) {
-                problems.append(String(format: "%@: unfocused paper is %.1f, want 34 ± 2", label, unfocused))
+            // The dark tones are ten percent lower than #692: the unfocused
+            // paper lands on raw 30–31 (reference-scale 40–41), the focused
+            // paper on 29 (38–39) and the gap and window edge on 33–34
+            // (44–45). See D86 for the reference-scale conversion.
+            if !(30.0...31.0).contains(unfocused) {
+                problems.append(String(format: "%@: unfocused paper is %.1f, want 30–31", label, unfocused))
+            }
+            if focused != 29.0 {
+                problems.append(String(format: "%@: focused paper is %.1f, want 29", label, focused))
             }
             if !(1.0...2.0).contains(step) {
                 problems.append(String(format: "%@: focus step is %.1f, want 1–2 levels darker", label, step))
+            }
+            if !(33.0...34.0).contains(gap) {
+                problems.append(String(format: "%@: gap is %.1f, want 33–34", label, gap))
             }
             let lift = gap - unfocused
             if !(3.0...5.0).contains(lift) {
                 problems.append(
                     String(format: "%@: gap is %.1f, want 3–5 levels above the unfocused paper %.1f", label, gap, unfocused)
+                )
+            }
+            if !(33.0...34.0).contains(m.windowEdge.rounded()) {
+                problems.append(
+                    String(format: "%@: window edge is %.1f, want 33–34", label, m.windowEdge.rounded())
                 )
             }
             let edgeLift = m.windowEdge.rounded() - unfocused

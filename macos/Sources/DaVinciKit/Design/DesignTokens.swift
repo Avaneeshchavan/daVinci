@@ -430,7 +430,7 @@ public enum DesignTokens {
         /// How far the focused paper moves toward black in dark. With the
         /// glass tint step the live composite lands 1–2 levels deeper than the
         /// unfocused paper.
-        public static let shadeDark: CGFloat = 0.04
+        public static let shadeDark: CGFloat = 0.05
         /// Light focus is carried by the veil over the unfocused panes; the
         /// focused pane stays the clean, bright paper, so it is never shaded.
         /// Kept as a zero token so the two appearances read side by side.
