@@ -2039,3 +2039,100 @@ of backdrop while keeping the #657 tones and better text contrast.
 **Revisit** if AppKit changes how `NSGlassEffectView` tints in dark, exposes a
 way to raise the dark tint without darkening the pane, or if the owner wants a
 deliberate faint level of backdrop instead of zero.
+
+## D85 — Pane tones hold when the window resigns key
+
+**Accepted.** The owner asked for pane tones and the gap to stay steady when
+daVinci is in the background, for the bright horizontal glass edge to go, and
+for the focus step to be just visible in dark and identifiable in light
+(issue #690). The pane paper now sits inside the system glass content view at
+the shared paper alpha, so the glass contributes only its edge and a faint
+light shift.
+
+- **Root cause (measured before the change).** The opaque window base and the
+  `.active` behind-window material keep the gap steady in both key states. The
+  card is `NSGlassEffectView` with clear glass and the dark paper tint at 0.49,
+  so about half of its rendered tone comes from the glass body itself, which
+  changes when the window resigns key and main status (the owner's live
+  composite at `d5f86bc`: key 44 / 41 / 45, non-key 33 / 30 / 45, 11 levels
+  darker; `refs/now-active-4.png` and `refs/now-inactive-4.png`). The same
+  body carries the clear glass's top-lit bevel, so the horizontal gap scanned
+  from 44 up over about 12 px to a 103–142 rim, while the non-key window had
+  no edge at all. The bundled test helper reproduced both effects on macOS
+  27.2:
+
+  | Dark, 2× | unfocused | focused | gap | horizontal scan |
+  |---|---|---|---|---|
+  | key | 34 | 32 | 36 | rim 120 / 123, glow 11 / 9 px, peak 84 |
+  | non-key | 26.9 | 24 | 36 | flat, no edge |
+
+  Light did not move between key states (252 / 255 / 244) but its 3-level
+  focus step was below the requested 4–6, and its unfocused paper sat too
+  close to the focused paper.
+- **Paper carries the tone.** On macOS 26 and later the card's existing
+  `paperHost` now sits inside `contentHost` (the glass's `contentView`) below
+  the header and body and paints `Surface.pane` / `Surface.paneFocused` at
+  `Surface.paneGlassTint` (0.90), clipped to the card's continuous corner.
+  This is the existing pane background view, not a new drawn layer. The glass's
+  `tintColor` stays at `Glass.paneTintAlpha` (0.90) in light and
+  `Glass.paneTintAlphaDark` (0.49) in dark with `Glass.paneFocusTintAlphaStep`
+  (0.03); clear glass stays in both appearances (D82). The paper covers 90 % of
+  the glass body, so the inactive shift is 1 level instead of 7–11 and the
+  bevel drops from a 120–142 rim to a 42 rim with no measured glow. Below
+  macOS 26 and in the fallback path the same 0.90 alpha is unchanged.
+- **Tokens.** `Tone.panePaper` in dark now steps the system
+  `underPageBackgroundColor` 15 % toward black (`Tone.darkSurfaceBlend`), so
+  the paper lands at 34 instead of 25 and matches the live tone the old glass
+  produced; `Tone.darkGapBlend` falls from 0.12 to 0.06 so the gap and window
+  edge land 3–5 levels above it (38 against 34). `Focus.shadeDark` rises from
+  0.02 to 0.04, keeping the dark focused paper 1–2 levels deeper (32) than the
+  unfocused one (34). `Focus.inactiveDim` rises from 0.30 to 0.45, putting the
+  light unfocused paper 4–6 levels below the white focused paper (250 against
+  255) while the light gap stays 244. `WorkspaceChrome.fallback` mirrors these
+  values for the standalone build, including the dark veil at
+  `Focus.veilDarkShare` (0.20) and the light window base lift (0.66).
+- **Measured after (live composite, macOS 27.2, 2×).**
+
+  | | unfocused | focused | gap / window edge | horizontal edge |
+  |---|---|---|---|---|
+  | dark key | 34 | 32 | 38 / 38 | rim 42, glow 0 px, peak 34 / 32 |
+  | dark non-key | 33 | 32 | 38 / 38 | flat 33 / 32 |
+  | light key | 250 | 255 | 244 / 244 | none (white on white) |
+  | light non-key | 250 | 255 | 244 / 244 | none |
+
+  Key-to-non-key differences are 1 level or less for every tone. Dark focus
+  steps are 2 (key) and 1 (non-key); light focus steps are 5 in both. The
+  black and white backdrop passes differ by 0 levels in both states, every
+  corner notch matches the gap, and header control glyphs peak at 155 / 154 in
+  dark. The offscreen fallback render measures dark fills 33 focused and 35
+  unfocused (2-level step), light fills 254 focused and 249 unfocused
+  (5-level step), dark gap/pane/focused 38 / 34 / 32, and light gap 243.
+  Default text stays above 7:1 in both appearances; dark fallback contrast is
+  12.3:1 over black and 9.2:1 over white.
+- **Checks.** `LiveGlassChecks` now captures every appearance in a key window
+  and again after the window resigns key and main status to a second window,
+  saves `live-nonkey-{dark,light}.png`, scans 20 pt into both cards across the
+  horizontal gap for the rim, glow width and glow peak, and checks the tone
+  bands, the focus steps and the 3–5 gap lift in both states, the window edge,
+  the steady ≤2 rule, corners and the leak pass. `DesignRenderChecks` retargets
+  the tone bands (37–39 dark gap, 32–36 dark pane, 30–34 dark focused paper),
+  the light 4–6 focus step, the 3-level minimum gap separation and the
+  paper-inside-glass check. `WorkspaceTestsMain` mirrors the new fallback
+  alphas, compares the dark focus papers below the old 0.01 colour tolerance,
+  and checks the veil tone and dark share.
+- **Unchanged.** Focus order (focused deepest in dark and brightest in light),
+  header layout and controls, terminal text, fonts and cursor, window corner
+  radius and title-bar buttons, Glass/Paper choice and Settings pages, compact
+  spacing and its one divider, Paper and Reduce Transparency, Increase
+  Contrast and the system glass style.
+
+**Reason.** The key-state jump and the bright bevel both came from the system
+glass body because the 0.49 dark tint left it half of the card. Moving the
+existing paper layer inside the glass content view at the shared 0.90 alpha
+lets the paper carry the tone while the system keeps drawing the glass edge
+and light, with no new layer or private API. Retuning the paper, gap shade and
+focus tokens brings the live composite back onto the documented targets in
+both window states and both appearances.
+
+**Revisit** if AppKit exposes a public control for the glass active state or
+its edge intensity, or if the owner wants a stronger rim than paper + 8.
