@@ -1067,8 +1067,9 @@ struct TerminalViewTestsMain {
         runToneTests(reporter: reporter)
     }
 
-    /// The pane paper is the system paper in both appearances; the dark
-    /// selection and ANSI entries keep the one tone scale, and they keep AA.
+    /// The pane paper is the system paper in light and the system paper
+    /// stepped toward black in dark; the dark selection and ANSI entries keep
+    /// the one tone scale, and they keep AA.
     @MainActor
     private static func runToneTests(reporter: Reporter) {
         func resolve(_ color: NSColor, _ name: NSAppearance.Name) -> RGBAColor {
@@ -1094,7 +1095,7 @@ struct TerminalViewTestsMain {
         let systemDark = resolve(.textBackgroundColor, .darkAqua)
         let midnight = TerminalTheme.midnight
         reporter.check(
-            "dark paper is the system paper stepped 5% toward black",
+            "dark paper is the system paper stepped toward black by the dark surface blend",
             midnight.background.red < systemDark.red
                 && midnight.background.red >= systemDark.red * (1 - 2 * Tone.darkSurfaceBlend),
             "\(midnight.background) vs \(systemDark)"
