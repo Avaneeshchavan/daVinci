@@ -1902,6 +1902,20 @@ enum DesignRenderChecks {
                 if !glassCard.paperCoversCard {
                     problems.append("the system glass card does not carry the paper inside the glass content view")
                 }
+                // An appearance change rebuilds the surface after the body is
+                // installed; the paper must stay under the body, not cover it.
+                let rebuilt = card(id: 96)
+                rebuilt.setBody(NSView())
+                rebuilt.appearance = NSAppearance(
+                    named: appearance.appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                        ? .aqua
+                        : .darkAqua
+                )
+                rebuilt.appearance = appearance.appearance
+                rebuilt.layoutSubtreeIfNeeded()
+                if !rebuilt.paperCoversCard {
+                    problems.append("after an appearance change the glass card's paper is not under the body")
+                }
                 let tint = resolvedTintAlpha(glass)
                 let focusedAlpha = min(
                     1,

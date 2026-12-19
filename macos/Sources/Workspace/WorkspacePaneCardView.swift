@@ -845,9 +845,11 @@ final class WorkspacePaneCardView: NSView {
                 // The system glass's light shifts with the window's key state.
                 // The card's own paper sits inside the glass content view at
                 // the paper alpha and carries nearly all of the tone, so the
-                // glass adds only its edge and a faint light shift.
+                // glass adds only its edge and a faint light shift. It goes to
+                // the bottom: a rebuild after the body is installed must not
+                // put the paper over the grid.
                 paperHost.removeFromSuperview()
-                contentHost.addSubview(paperHost, positioned: .below, relativeTo: header)
+                contentHost.addSubview(paperHost, positioned: .below, relativeTo: nil)
             } else {
                 // The fallback material cannot take the content through a
                 // `contentView`, so the paper tint and the content sit above
@@ -1060,6 +1062,7 @@ final class WorkspacePaneCardView: NSView {
         case .glass:
             return surface?.appliesTint == true
                 ? paperHost.superview === contentHost
+                    && contentHost.subviews.first === paperHost
                     && paperHost.frame == contentHost.bounds
                     && contentHost.frame == bounds
                 : paperHost.frame == bounds
