@@ -2136,3 +2136,87 @@ both window states and both appearances.
 
 **Revisit** if AppKit exposes a public control for the glass active state or
 its edge intensity, or if the owner wants a stronger rim than paper + 8.
+
+## D86 — A darker dark window; selection follows the system highlight
+
+**Accepted.** The owner asked for the dark window to be about ten percent
+darker everywhere (background, panes and focused panes) and for the terminal
+selection to stop showing a theme's fixed colour and follow the system
+highlight instead (issue #694). Light mode does not move.
+
+- **Root cause of the harness versus owner-profile gap.** The owner's live
+  capture at `f8ec70f` (with Rain Barrel, Apricot Haze, `pane.dimAmount = 0`,
+  Glass and comfortable spacing) measures unfocused 34, focused 32 and gap 37
+  raw in its Display P3 file; a colour-managed conversion of that file to
+  sRGB (LittleCMS) returns the same 34 / 32 / 37. The live composite check at
+  `f8ec70f` measured 34 / 32 / 37–38, so the harness already matched the
+  owner's screen. The 45 / 42 / 49–50 figures measured from the same capture
+  are its codes read through a gamma-1.8 (Generic RGB) curve and encoded to
+  sRGB, which lifts these dark levels by about 1.31× (34 → 45, 32 → 42,
+  37 → 49). None of the owner's listed settings moves the card or window
+  tones: `window.tintWithTheme` only tints the Settings chrome, the card paper
+  and window base come from `Tone`, not the theme's `background`, and
+  `pane.dimAmount = 0` removes only the ~0.3-level dark veil on unfocused
+  panes. `LiveGlassChecks` now runs a second owner-profile pass with those
+  settings and measures the same tones as the default profile. The target
+  bands in the owner's reference scale map to raw 30–31 unfocused, 29 focused
+  and 33–34 gap and window edge.
+- **Dark tone tokens.** `Tone.darkSurfaceBlend` rises from 0.15 to 0.22
+  (pane paper `#1F1F1F`, 31), `Tone.darkGapBlend` from 0.06 to 0.17 (window
+  base and gap `#212121`, 33) and `Focus.shadeDark` from 0.04 to 0.05
+  (focused paper `#1D1D1D`, 29). `WorkspaceChrome.fallback` mirrors the same
+  values for the standalone build. Light tokens are unchanged. The live
+  composite on macOS 27.2 at 2× measures in key / non-key windows:
+
+  | Dark | unfocused | focused | gap / window edge |
+  |---|---|---|---|
+  | before (`f8ec70f`) | 34 / 33 | 32 / 32 | 38 / 38 |
+  | after, default | 31 / 30 | 29 / 29 | 34 / 34 |
+  | after, owner profile | 31 / 30 | 29 / 29 | 34 / 34 |
+
+  In the reference scale that is 40–41 unfocused, 38–39 focused and 44–45
+  gap / window edge. The focus step stays 1–2 levels, the gap and window edge
+  stay 3–4 levels above the unfocused paper, key and non-key differ by at most
+  1 level, and the #683 leak rule still measures 0 levels over black and white.
+  Offscreen fallback fills are 29 focused / 31 unfocused, the dark glass tint
+  keeps default text at 12.0:1 against the token base and 12.7:1 / 9.6:1 over
+  the black and white backdrops.
+- **Selection follows the system highlight.** `TerminalTheme.systemSelection(for:)`
+  resolves `NSColor.selectedTextBackgroundColor` and
+  `NSColor.unemphasizedSelectedTextBackgroundColor` in the theme's appearance
+  and keeps `Tone.darkModeScale` in dark. `TerminalTheme.applyingSystemSelection`
+  replaces both fills in every palette: the default palette, the built-in
+  themes and imported themes (through `PaletteBuilder` and
+  `TerminalThemeSelection.definition`). A theme file's `selection` stays in
+  the format and parser for compatibility but is only a fallback when the
+  system cannot resolve a highlight. If a theme's foreground falls under 4.5:1
+  against the composited selection fill, `Tone.keepingTextContrast` lifts the
+  foreground and the system fill stays. `TerminalThemeSelection.observeSystemColors()`
+  observes `NSColor.systemColorsDidChangeNotification` and reposts the
+  existing theme-selection change, so AppDelegate's existing apply path
+  re-resolves and redraws every open pane when the highlight colour changes.
+  With this Mac's Graphite highlight the dark active fill becomes a neutral
+  white 25 % overlay at the tone scale instead of Rain Barrel's teal `#25343A`.
+- **Checks.** `TerminalViewTestsMain` checks the default, named and every
+  built-in theme's active and inactive selection in both appearances, the AA
+  floor for every theme, foreground lifting and the live notification repost;
+  `DesignRenderChecks` renders a Rain Barrel dark and Apricot Haze light
+  selection, asserts the rendered pixel matches the system highlight and
+  saves `selection-rain-barrel-dark.png` / `selection-apricot-haze-light.png`;
+  `LiveGlassChecks` checks the default and owner profiles' dark bands, the
+  focus step and gap lift, key/non-key steadiness and the leak rule.
+- **Unchanged.** Light mode tones, the glass edge (#692), the leak rule
+  (#683), header controls, fonts and cursor, compact spacing and its divider,
+  and Settings pages.
+
+**Reason.** The owner sees every dark surface about a tenth too bright; the
+same ratio on the shared `Tone` blends moves the paper, focused paper and gap
+together without fixed greys or per-theme values, and the 1–2 and 3–5
+relationships survive because the two blends and shade step move in step. A
+named theme's stored selection was overriding the system highlight; resolving
+the highlight in the palette layer fixes every theme and follows live changes.
+
+**Revisit** if the owner wants a separate Settings tone from the terminal
+palette, if AppKit exposes a public highlight-change API with a different
+notification, or if a system highlight colour needs a different text-contrast
+rule than the AA lift.

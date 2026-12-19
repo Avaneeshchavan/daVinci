@@ -4,7 +4,7 @@ The UI contract for the macOS app: surfaces, metrics, type, materials and
 motion. A UI change that does not follow it is not ready. The values live in
 [`DesignTokens.swift`](../macos/Sources/DaVinciKit/Design/DesignTokens.swift);
 [`scripts/design-lint`](../scripts/design-lint) enforces the banned patterns.
-The reasons are recorded in [decisions](decisions.md) D34–D38, D45, D47, D78–D82, D84, D85.
+The reasons are recorded in [decisions](decisions.md) D34–D38, D45, D47, D78–D82, D84–D86.
 
 ## 1. Rules
 
@@ -117,9 +117,9 @@ the accent and key-window state apply without a token per appearance.
 
 | Token | Colour | Use |
 |---|---|---|
-| `Surface.window` | dark: `NSColor.underPageBackgroundColor` stepped 6% toward black by `Tone.darkGapBlend`; light: the selected-content grey lifted 66% toward the system paper | the opaque window base and the gap between panes; it is the tone the behind-window material resolves to |
+| `Surface.window` | dark: `NSColor.underPageBackgroundColor` stepped 17% toward black by `Tone.darkGapBlend`; light: the selected-content grey lifted 66% toward the system paper | the opaque window base and the gap between panes; it is the tone the behind-window material resolves to |
 | `Surface.windowBaseAlpha` | 0.15 | the behind-window material's alpha over the opaque `Surface.window` window base; adds its faint tone while the gap keeps the token tone and passes no legible backdrop |
-| `Surface.pane` | light: `NSColor.textBackgroundColor`; dark: `NSColor.underPageBackgroundColor` stepped 15% toward black (`Tone.panePaper`) | a pane card's paper and the terminal paper |
+| `Surface.pane` | light: `NSColor.textBackgroundColor`; dark: `NSColor.underPageBackgroundColor` stepped 22% toward black (`Tone.panePaper`) | a pane card's paper and the terminal paper |
 | `Surface.paneFocused` | dark: `Surface.pane` shaded toward black by `Focus.shadeDark`; light: the clean `NSColor.textBackgroundColor` | the focused pane's paper; the other panes keep the plain paper and, in light, the unfocused veil |
 | `Surface.paneGlassTint` | 0.90 | the paper alpha of the card's paper layer inside the system glass `contentView` on macOS 26 and later, and over the behind-window pane material below macOS 26 and in the pre-26 fallback; glyphs stay opaque |
 | `Surface.overlay` | `NSColor.windowBackgroundColor`, `Tone.darkened` | popover/panel base |
@@ -140,7 +140,7 @@ the gap is the opaque `Surface.window` base, with the behind-window material at
 7:1 over the darkest and the brightest test backdrop (section 7), and the
 material's backdrop shift stays only as a faint tint. The light system glass
 tint at 0.90 keeps the default text at 11.6:1 against the token window base;
-the dark tint at 0.49 keeps it at 11.5:1. The
+the dark tint at 0.49 keeps it at 12.0:1. The
 terminal's own palette still supplies cell colours, but the paper follows the
 focus rules in the Panes recipe; the card sets it through
 `TerminalView.surfaceColor`.
@@ -148,9 +148,9 @@ focus rules in the Panes recipe; the card sets it through
 ### Tone
 
 The pane paper is the system text background in light, and the system
-under-page background stepped 15 % toward black in dark
+under-page background stepped 22 % toward black in dark
 (`Tone.darkSurfaceBlend`). The dark gap has its own smaller step,
-`Tone.darkGapBlend` (6 %), so it sits 3–5 levels above the unfocused paper
+`Tone.darkGapBlend` (17 %), so it sits 3–5 levels above the unfocused paper
 instead of reading greyish. In light the window base lifts 66 % of the way
 from the selected-content grey toward the system paper, so the gap sits
 clearly below the panes, while the paper, the accent and the system label
@@ -159,9 +159,9 @@ measured scale so terminal content stays legible on the paper.
 
 | Token | Value | Use |
 |---|---|---|
-| `Tone.panePaper` | light: `NSColor.textBackgroundColor`; dark: `NSColor.underPageBackgroundColor`, 15% toward black | the one paper the chrome and the terminal share |
-| `Tone.darkSurfaceBlend` | 0.15 | the dark appearance's step toward black for the pane paper and the terminal paper |
-| `Tone.darkGapBlend` | 0.06 | the dark appearance's smaller step toward black for the gap and window base, so the gap sits 3–5 levels above the unfocused paper |
+| `Tone.panePaper` | light: `NSColor.textBackgroundColor`; dark: `NSColor.underPageBackgroundColor`, 22% toward black | the one paper the chrome and the terminal share |
+| `Tone.darkSurfaceBlend` | 0.22 | the dark appearance's step toward black for the pane paper and the terminal paper |
+| `Tone.darkGapBlend` | 0.17 | the dark appearance's smaller step toward black for the gap and window base, so the gap sits 3–5 levels above the unfocused paper |
 | `Tone.darkModeScale` | 0.9 | the fraction the dark selection and ANSI palette keep after the step toward black |
 | `Tone.darkened` | dynamic | resolves a semantic colour at the scale in dark only, for overlays and the terminal hover preview |
 | `Tone.minimumTextContrast` | 4.5 | the AA floor the dark ANSI palette keeps against the paper |
@@ -172,10 +172,17 @@ measured scale so terminal content stays legible on the paper.
 chrome tokens and both sides use the same value.
 `DesignTokens.Surface.pane` is `Tone.panePaper`; `TerminalTheme.palette(for:)`
 uses the same property for its background, so a program's colour query and the
-card report one paper. The dark palette still scales its selection and ANSI
-entries and lifts only the entries that would fall under
-`minimumTextContrast`. Never paint a black veil over text to deepen it; the
-paper itself is the tone.
+card report one paper. The dark palette still scales ANSI entries and lifts
+only the entries that would fall under `minimumTextContrast`. Every theme's
+selection fills resolve from the system highlight (`NSColor.selectedTextBackgroundColor`
+and its unemphasised counterpart), scaled by `Tone.darkModeScale` in dark;
+a theme file's stored `selection` is only a fallback for when the system
+cannot resolve a colour. If a theme's foreground falls under
+`Tone.minimumTextContrast` against the composited selection fill, it is lifted
+with `Tone.keepingTextContrast` instead of changing the system fill. A system
+highlight change arrives through `NSColor.systemColorsDidChangeNotification`
+and reposts the theme-selection change so open panes re-resolve live (D86).
+Never paint a black veil over text to deepen it; the paper itself is the tone.
 
 ### Glass
 
@@ -209,12 +216,14 @@ above the appearance's base alpha, and the unfocused veil greys the unfocused
 panes in light. The window's opaque `Surface.window` base sits behind the
 material, so the black and white backdrop passes show 0-level difference in
 the panes and the gap (at most 6 allowed). The live composite on macOS 27
-measures in key and non-key windows: dark unfocused 34 / 33, focused 32 / 32,
-gap and window edge 38 / 38, horizontal rim 42 with no glow wider than 0 px,
-and header control glyphs peaking at 155 / 154; light unfocused 250 / 250,
+measures in key and non-key windows: dark unfocused 31 / 30, focused 29 / 29,
+gap and window edge 34 / 34, horizontal rim 39–40 with no glow wider than 0 px,
+and header control glyphs peaking at 153 / 153; light unfocused 250 / 250,
 focused 255 / 255, gap and window edge 244 / 244, with every corner notch
-matching the gap. The 0.90 light tint keeps text at 11.6:1 and the 0.49 dark
-tint at 11.5:1 against the token base.
+matching the gap. The owner's profile (Rain Barrel, Apricot Haze, dim amount
+0, Glass, comfortable spacing, controls on the focused pane) measures the
+same dark tones in key and non-key windows. The 0.90 light tint keeps text at
+11.6:1 and the 0.49 dark tint at 12.0:1 against the token base.
 
 Below macOS 26, and in Paper, Reduce Transparency and Increase Contrast, the
 card uses the behind-window material (or opaque paper) and draws one plain
@@ -226,22 +235,22 @@ drawn. Compact cards draw no edge at all: the split view's one divider is
 their separation.
 
 Measured in the offscreen render (`davinci-app-test --design`) with three panes
-in the fallback path: in dark the window base is `#262626` (38 levels), the
-unfocused paper `#222222` (34) and the focused paper `#202020` (32); the
-rendered Glass fills are 33 focused and 35 unfocused, a 2-level step. In light
+in the fallback path: in dark the window base is `#212121` (33 levels), the
+unfocused paper `#1F1F1F` (31) and the focused paper `#1D1D1D` (29); the
+rendered Glass fills are 29 focused and 31 unfocused, a 2-level step. In light
 the window base is `#F3F3F3` (243), the pane paper and focused paper
 `#FFFFFF` (255); the rendered Glass fills are 254 focused and 249 unfocused, a
-5-level step. The rendered card-to-gap step is 5–6 levels in dark and 11–12 in
+5-level step. The rendered card-to-gap step is 4 levels in dark and 11 in
 light. The plain hairline measures `#363636` (54) in dark at rest against
-`#202020` (32) paper and `#262626` (38) backdrop (22 and 16 levels), and
+`#202020` (32) paper and `#212121` (33) backdrop (22 and 21 levels), and
 `#E5E5E5` (229) in light against `#FEFEFE` (254) and `#F3F3F3` (243) (25 and
 14 levels); in light plain `separatorColor` sits within a few levels of the
 window base, so the hairline reads against the paper. With Increase Contrast
-the hairline is 1 pt (2 px at 2×) in `#606060` / `#B6B6B6`: 63 and 58 levels
+the hairline is 1 pt (2 px at 2×) in `#5E5E5E` / `#B6B6B6`: 64 and 61 levels
 from paper and backdrop in dark, 72 and 61 in light.
 
 The paper tint over a black and a white test backdrop in the fallback path is
-`#1D1D1D` and `#363636` in dark, with the default text at 12.3:1 and 9.2:1;
+`#1A1A1A` and `#333333` in dark, with the default text at 12.7:1 and 9.6:1;
 in light it is `#E6E6E6` and `#FFFFFF`, at 10.2:1 and 11.7:1. Both backdrops
 keep 7:1 with the 0.90 tint. The first text line's glyph top is 3 pt into its
 cell, so it sits about 45 pt below the pane top with the 40 pt header in the
@@ -470,7 +479,7 @@ grouped look from the light palette background with `lightContentBlacken`
 `lightSearchBlacken` (0.060), `lightFieldBlacken` (0.030) and
 `lightControlBlacken` (0.080). In dark this lands the content at `#0c0c0c`,
 the sidebar at `#111111` and the card at `#141414`, one level below the
-sampled native tones after the 15% dark step.
+sampled native tones after the 22% dark step.
 The card's native grouped fill composites over the derived base; the sampled
 result stays within three levels of the card tone.
 
@@ -715,7 +724,7 @@ render.
 |---|---|---|
 | `Focus.inactiveDim` | 0.45 | veil alpha over an unfocused pane; the default `pane.dimAmount`, landing the unfocused paper 4–6 levels below the focused paper in light |
 | `Focus.veilDarkShare` | 0.20 | the share of the veil alpha dark keeps, so the unfocused paper stays just above the focused shade |
-| `Focus.shadeDark` | 0.04 | how far the focused paper moves toward black in dark; with the paper layer and the glass tint step the live focused pane is 1–2 levels deeper than the unfocused one |
+| `Focus.shadeDark` | 0.05 | how far the focused paper moves toward black in dark; with the paper layer and the glass tint step the live focused pane is 1–2 levels deeper than the unfocused one |
 | `Focus.shadeLight` | 0 | the light focused paper is the clean system paper; the unfocused veil makes the 4–6 level step instead |
 | `Focus.veil` | `Surface.window` (dark: at `Focus.veilDarkShare` alpha; light: opaque) | the dimming layer over unfocused content and header; the window base tone, matching the gap |
 
@@ -1278,8 +1287,14 @@ settles in about 0.4 s; the token is the pace people perceive.
 - 12 pt horizontal padding, 2 pt below the header, no card inset.
 - Selection is drawn **behind** the glyphs, with
   `selectedTextBackgroundColor` when the window is key and
-  `unemphasizedSelectedTextBackgroundColor` when it isn't. Find highlights
-  are drawn above the text; see Find bar for the dimming and match shapes.
+  `unemphasizedSelectedTextBackgroundColor` when it isn't, in every theme and
+  both appearances. A theme file's `selection` stays for compatibility but is
+  only the fallback when the system highlight cannot resolve; the dark
+  selection keeps `Tone.darkModeScale`, and selected text keeps 4.5:1 against
+  the composited selection fill through `Tone.keepingTextContrast`. A system
+  highlight change reposts the theme-selection change so panes update live
+  (D86). Find highlights are drawn above the text; see Find bar for the
+  dimming and match shapes.
 - Cursor: a block in the text colour with the glyph under it in the
   background colour. `terminal.cursor.style` chooses block (default), bar or
   underline; `terminal.cursor.force-style` keeps that shape even when a
@@ -1676,7 +1691,9 @@ or the empty pane paper while the first frame arrives.
     (`window.restoreFrames`). The Appearance card ends with Tint with theme;
     there is no theme import row. `theme.light` and `theme.dark` still choose
     the terminal palettes; they are edited in the file, not in Settings.
-    Appearance is not duplicated in the View menu or anywhere else.
+    A theme's stored `selection` is kept for compatibility and is not used
+    while the system highlight resolves. Appearance is not duplicated in the
+    View menu or anywhere else.
   - Terminal: a Typography card with the native Terminal font menu picker; one
     row of four pop-up columns (Font style, Font size, Weight, Line height)
     with labels above and one 23 pt box height,
@@ -1980,15 +1997,20 @@ Every UI change is checked in:
     or gap tone differs by more than 2 levels between key and non-key, a
     corner pixel between cards differs from the gap by more than 2 levels, or
     the dark horizontal gap scan has a rim above 90, a glow wider than 8 px or
-    a glow above paper + 15. The dark unfocused paper stays 34 ± 2 and the gap
-    and window edge sit 3–5 levels above it; the dark focus step is 1–2 levels,
-    and the light focus step is 4–6 levels with the gap at 241–245. Over the
-    black and white backdrop the pane and gap pixels must differ by at most 6
-    levels in both appearances; the measured build differs by 0. On macOS 27
-    it measures in key / non-key windows: dark unfocused 34 / 33, focused
-    32 / 32, gap and window edge 38 / 38, horizontal rim 42 with a 0 px glow
-    and 140–160 control glyphs; light focused 255 / 255, unfocused 250 / 250,
-    gap 244 / 244, with every corner matching the gap. Where no window server
+    a glow above paper + 15. The dark unfocused paper is 30–31, the focused
+    paper 29 and the gap and window edge 33–34, with the gap 3–5 levels above
+    the unfocused paper; the dark focus step is 1–2 levels, and the light focus
+    step is 4–6 levels with the gap at 241–245. It runs the default profile and
+    the owner's profile (Rain Barrel, Apricot Haze, dim amount 0, Glass,
+    comfortable spacing, controls on the focused pane); the owner-profile dark
+    capture is written as `live-owner-composite-dark.png` and
+    `live-owner-nonkey-dark.png`. Over the black and white backdrop the pane
+    and gap pixels must differ by at most 6 levels in both appearances; the
+    measured build differs by 0. On macOS 27 it measures in key / non-key
+    windows: dark unfocused 31 / 30, focused 29 / 29, gap and window edge
+    34 / 34, horizontal rim 39–40 with a 0 px glow and 140–160 control glyphs;
+    light focused 255 / 255, unfocused 250 / 250, gap 244 / 244, with every
+    corner matching the gap. Where no window server
     or active GUI session exists it prints a skip with the reason.
 - `scripts/design-ax` — launches the dev bundle and checks the live window
   through the Accessibility tree: the standard window and its buttons, their
