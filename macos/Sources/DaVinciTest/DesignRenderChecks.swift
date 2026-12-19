@@ -127,10 +127,11 @@ enum DesignRenderChecks {
                     continue
                 }
                 var problems = highEdge.problems
-                let stronger = highEdge.isPlainBorder && highEdge.minimumPaperStep > rest.minimumPaperStep
+                let stronger = highEdge.maximumWidth > rest.maximumWidth
+                    || highEdge.minimumPaperStep > rest.minimumPaperStep
                 if !stronger {
                     problems.append(
-                        "Increase Contrast edge is not a stronger plain edge (paper step \(highEdge.minimumPaperStep) vs rest \(rest.minimumPaperStep))"
+                        "Increase Contrast edge is not stronger than rest (width \(highEdge.maximumWidth) vs \(rest.maximumWidth), paper step \(highEdge.minimumPaperStep) vs \(rest.minimumPaperStep))"
                     )
                 }
                 report(
@@ -465,16 +466,19 @@ enum DesignRenderChecks {
             print(glass.summary)
 
             let edge = paneEdgeChecks(appearance: appearance)
-            report("pane card \(appearance.name) draws the quiet glass rim", edge.problems)
+            report("pane card \(appearance.name) draws one plain separator hairline", edge.problems)
             print(edge.summary)
             report(
                 "pane card \(appearance.name) compact spacing draws no card edge",
                 compactCardEdgeProblems(appearance: appearance)
             )
 
-            let steady = paneToneSteadyChecks(appearance: appearance)
-            report("pane tone \(appearance.name) stays steady in a non-key window", steady.problems)
-            print(steady.summary)
+            let surface = paneSurfaceChecks(appearance: appearance)
+            report(
+                "pane surface \(appearance.name) uses system glass on macOS 26 and one plain hairline in fallback",
+                surface.problems
+            )
+            print(surface.summary)
 
             if let band = renderTerminalBand(appearance: appearance) {
                 save(band.shot, "terminal-band-\(appearance.name)", in: out)
@@ -1108,44 +1112,44 @@ enum DesignRenderChecks {
         func isBackdrop(_ color: RGB) -> Bool {
             color.distance(to: windowBase) <= 2
         }
-        // The card's hairline edge is the first device pixel inside its frame,
-        // so the gap is the backdrop run from the window edge or between two
-        // card edges, not from the first paper pixel.
+        // The plain separatorColor hairline in light sits within a few levels
+        // of the window base, so a colour-only boundary cannot tell it from
+        // the gap. The frame boundary names the first gap pixel; every pixel
+        // up to the next boundary must be the window base, and the run is
+        // measured in device pixels.
         func edgeGap(_ frame: NSRect, _ edge: GapEdge) -> CGFloat {
             switch edge {
             case .left:
                 let y = pixelY(frame.midY)
+                let limit = pixelX(frame.minX)
                 var x = 0
-                while x < shot.width, isBackdrop(shot[x, y]) { x += 1 }
+                while x < limit, isBackdrop(shot[x, y]) { x += 1 }
                 return CGFloat(x) / scale
             case .right:
                 let y = pixelY(frame.midY)
+                let limit = pixelX(frame.maxX)
                 var x = shot.width - 1
-                while x >= 0, isBackdrop(shot[x, y]) { x -= 1 }
+                while x >= limit, isBackdrop(shot[x, y]) { x -= 1 }
                 return CGFloat(shot.width - 1 - x) / scale
             case .top:
                 let x = pixelX(frame.midX)
+                let limit = pixelY(frame.minY)
                 var y = 0
-                while y < shot.height, isBackdrop(shot[x, y]) { y += 1 }
+                while y < limit, isBackdrop(shot[x, y]) { y += 1 }
                 return CGFloat(y) / scale
             case .bottom:
                 let x = pixelX(frame.midX)
+                let limit = pixelY(frame.maxY)
                 var y = shot.height - 1
-                while y >= 0, isBackdrop(shot[x, y]) { y -= 1 }
+                while y >= limit, isBackdrop(shot[x, y]) { y -= 1 }
                 return CGFloat(shot.height - 1 - y) / scale
             }
         }
-        func backdropRun(from start: Int, count: Int, step: Int, sample: (Int) -> RGB) -> Int {
+        func backdropRun(from start: Int, to limit: Int, step: Int, sample: (Int) -> RGB) -> Int {
             var index = start
-            var visited = 0
-            while visited < count, index >= 0, index < count, !isBackdrop(sample(index)) {
-                index += step
-                visited += 1
-            }
             var length = 0
-            while visited < count, index >= 0, index < count, isBackdrop(sample(index)) {
+            while index != limit, index >= 0, index < shot.width, isBackdrop(sample(index)) {
                 index += step
-                visited += 1
                 length += 1
             }
             return length
@@ -1156,32 +1160,36 @@ enum DesignRenderChecks {
                 let bottom = min(first.maxY, second.maxY)
                 guard bottom - top > 8 else { return nil }
                 let y = pixelY((top + bottom) / 2)
-                // Sample just inside each card's shared edge, so header text
-                // in the middle of a card can never be mistaken for the gap.
-                let firstStart = max(pixelX(first.maxX) - 2, 0)
-                let secondStart = min(pixelX(second.minX) + 2, shot.width - 1)
-                guard !isBackdrop(shot[firstStart, y]),
-                      !isBackdrop(shot[secondStart, y]) else {
+                // Confirm the sample sits between two cards' papers, two
+                // points inside each frame, so header text cannot be sampled.
+                let firstInside = max(pixelX(first.maxX) - Int(2 * scale), 0)
+                let secondInside = min(pixelX(second.minX) + Int(2 * scale), shot.width - 1)
+                guard !isBackdrop(shot[firstInside, y]),
+                      !isBackdrop(shot[secondInside, y]) else {
                     return nil
                 }
-                let pixels = backdropRun(from: firstStart, count: shot.width, step: 1) {
-                    shot[$0, y]
-                }
+                let pixels = backdropRun(
+                    from: pixelX(first.maxX),
+                    to: pixelX(second.minX),
+                    step: 1
+                ) { shot[$0, y] }
                 return pixels > 0 ? CGFloat(pixels) / scale : nil
             }
             let left = max(first.minX, second.minX)
             let right = min(first.maxX, second.maxX)
             guard right - left > 8 else { return nil }
             let x = pixelX((left + right) / 2)
-            let firstStart = max(pixelY(first.maxY) - 2, 0)
-            let secondStart = min(pixelY(second.minY) + 2, shot.height - 1)
-            guard !isBackdrop(shot[x, firstStart]),
-                  !isBackdrop(shot[x, secondStart]) else {
+            let firstInside = max(pixelY(first.maxY) - Int(2 * scale), 0)
+            let secondInside = min(pixelY(second.minY) + Int(2 * scale), shot.height - 1)
+            guard !isBackdrop(shot[x, firstInside]),
+                  !isBackdrop(shot[x, secondInside]) else {
                 return nil
             }
-            let pixels = backdropRun(from: firstStart, count: shot.height, step: 1) {
-                shot[x, $0]
-            }
+            let pixels = backdropRun(
+                from: pixelY(first.maxY),
+                to: pixelY(second.minY),
+                step: 1
+            ) { shot[x, $0] }
             return pixels > 0 ? CGFloat(pixels) / scale : nil
         }
 
@@ -1504,162 +1512,11 @@ enum DesignRenderChecks {
         return (problems, summary, shots)
     }
 
-    struct PaneEdgeSample {
-        let outer: RGB
-        let rim: RGB
-        let glow: RGB
-        let paper: RGB
-        let backdrop: RGB
-    }
-
-    struct PaneEdgeBands {
-        let top: PaneEdgeSample
-        let bottom: PaneEdgeSample
-        let left: PaneEdgeSample
-        let right: PaneEdgeSample
-    }
-
-    /// Samples the quiet rim's bands at the midpoint of a card's four
-    /// straight edges: the outer line, the rim highlight, the outer edge of
-    /// the inner glow and the paper further in. Offsets are whole device
-    /// pixels so 1× and 2× sample the same bands.
-    static func edgeBands(
-        shot: Shot,
-        frame: NSRect,
-        scale currentScale: CGFloat,
-        backdrop: RGB
-    ) -> PaneEdgeBands? {
-        let outerPx = max(1, Int((DesignTokens.Glass.paneOuterLineWidth * currentScale).rounded()))
-        let rimPx = max(1, Int((DesignTokens.Glass.paneRimWidth * currentScale).rounded()))
-        let rimOffset = outerPx + rimPx / 2
-        let glowOffset = outerPx + rimPx
-        let paperOffset = Int((
-            DesignTokens.Glass.paneOuterLineWidth
-                + DesignTokens.Glass.paneRimWidth
-                + DesignTokens.Glass.paneGlowDepth
-                + 3
-        ) * currentScale)
-        let leftX = Int((frame.minX * currentScale).rounded(.down))
-        let rightX = Int((frame.maxX * currentScale).rounded(.up)) - 1
-        let topY = Int((frame.minY * currentScale).rounded(.down))
-        let bottomY = Int((frame.maxY * currentScale).rounded(.up)) - 1
-        let midX = Int((frame.midX * currentScale).rounded(.down))
-        let midY = Int((frame.midY * currentScale).rounded(.down))
-        guard rightX > leftX, bottomY > topY else { return nil }
-        func at(_ x: Int, _ y: Int) -> RGB {
-            shot[
-                min(max(x, 0), shot.width - 1),
-                min(max(y, 0), shot.height - 1)
-            ]
-        }
-        return PaneEdgeBands(
-            top: PaneEdgeSample(
-                outer: at(midX, topY),
-                rim: at(midX, topY + rimOffset),
-                glow: at(midX, topY + glowOffset),
-                paper: at(midX, topY + paperOffset),
-                backdrop: backdrop
-            ),
-            bottom: PaneEdgeSample(
-                outer: at(midX, bottomY),
-                rim: at(midX, bottomY - rimOffset),
-                glow: at(midX, bottomY - glowOffset),
-                paper: at(midX, bottomY - paperOffset),
-                backdrop: backdrop
-            ),
-            left: PaneEdgeSample(
-                outer: at(leftX, midY),
-                rim: at(leftX + rimOffset, midY),
-                glow: at(leftX + glowOffset, midY),
-                paper: at(leftX + paperOffset, midY),
-                backdrop: backdrop
-            ),
-            right: PaneEdgeSample(
-                outer: at(rightX, midY),
-                rim: at(rightX - rimOffset, midY),
-                glow: at(rightX - glowOffset, midY),
-                paper: at(rightX - paperOffset, midY),
-                backdrop: backdrop
-            )
-        )
-    }
-
-    /// The quiet rim's assertions: the rim exists and stays under the token
-    /// maximum step above the paper, the top and bottom highlights are
-    /// stronger than the sides, and the outer line is one tone darker than
-    /// the backdrop. Compact cards never call this: they draw no rim.
-    static func restBandProblems(
-        _ bands: PaneEdgeBands,
-        appearance: Appearance,
-        label: String,
-        backdropRequired: Bool
-    ) -> [String] {
-        var problems: [String] = []
-        let minStep = appearance == .dark
-            ? DesignTokens.Glass.paneRimMinimumStepDark
-            : DesignTokens.Glass.paneRimMinimumStepLight
-        let maxStep = appearance == .dark
-            ? DesignTokens.Glass.paneRimMaximumStepDark
-            : DesignTokens.Glass.paneRimMaximumStepLight
-        let sideRim = max(bands.left.rim.luminance, bands.right.rim.luminance)
-        for (side, sample) in [("top", bands.top), ("bottom", bands.bottom)] {
-            let distance = sample.rim.distance(to: sample.paper)
-            if distance < minStep {
-                problems.append(
-                    "\(label) \(side) rim \(sample.rim.hex) has vanished into paper \(sample.paper.hex) (step \(distance), min \(minStep))"
-                )
-            }
-            let step = Int(sample.rim.luminance.rounded()) - Int(sample.paper.luminance.rounded())
-            if step > maxStep {
-                problems.append(
-                    "\(label) \(side) rim \(sample.rim.hex) is \(step) levels above paper \(sample.paper.hex), max \(maxStep)"
-                )
-            }
-            if sample.rim.luminance <= sideRim {
-                problems.append(
-                    "\(label) \(side) rim \(sample.rim.hex) is not stronger than the side rim \(Int(sideRim.rounded()))"
-                )
-            }
-        }
-        let outerRef = bands.top.outer
-        for (side, sample) in [("left", bands.left), ("right", bands.right),
-                               ("top", bands.top), ("bottom", bands.bottom)] {
-            if sample.outer.distance(to: sample.paper) <= 2 {
-                problems.append(
-                    "\(label) \(side) outer line \(sample.outer.hex) matches paper \(sample.paper.hex)"
-                )
-            }
-            if backdropRequired, sample.outer.luminance >= sample.backdrop.luminance {
-                problems.append(
-                    "\(label) \(side) outer line \(sample.outer.hex) is not darker than backdrop \(sample.backdrop.hex)"
-                )
-            }
-            if sample.outer.distance(to: outerRef) > 2 {
-                problems.append(
-                    "\(label) \(side) outer line \(sample.outer.hex) differs from top \(outerRef.hex)"
-                )
-            }
-        }
-        return problems
-    }
-
-    static func describeBands(_ bands: PaneEdgeBands, appearance: Appearance) -> String {
-        let top = bands.top
-        return String(
-            format: "%@ paper %@ glow %@/%@/%@ rim top %@ bottom %@ side %@/%@ outer %@ backdrop %@",
-            appearance.name,
-            top.paper.hex,
-            bands.top.glow.hex, bands.bottom.glow.hex, bands.left.glow.hex,
-            bands.top.rim.hex, bands.bottom.rim.hex, bands.left.rim.hex, bands.right.rim.hex,
-            top.outer.hex, top.backdrop.hex
-        )
-    }
-
-    /// The installed pane surface over a plain test ground: the card draws
-    /// the quiet glass rim (inner glow, top-lit highlight and darker outer
-    /// line) that follows the continuous corner, and its body keeps one tone
-    /// of its own. This renders the same `GlassSurface.makePane` factory the
-    /// app installs.
+    /// The installed fallback pane surface over a plain test ground: the card
+    /// paints its paper at the token alpha and draws one plain separator
+    /// hairline, the same tone on all four sides, with no gradient layer. This
+    /// renders the same `GlassSurface.makePane` factory the app installs on
+    /// releases below macOS 26.
     static func paneEdgeChecks(
         appearance: Appearance
     ) -> (problems: [String], summary: String) {
@@ -1705,23 +1562,30 @@ enum DesignRenderChecks {
         let frame = card.frame
         let ground = tone(4, 4)
         let body = tone(frame.midX, frame.midY)
+        let paper = tone(frame.midX, frame.maxY - 8)
         var problems: [String] = []
-        guard let bands = edgeBands(shot: shot, frame: frame, scale: scale, backdrop: ground) else {
-            return (["no edge bands sampled"], "edge \(appearance.name): no bands")
+        let inside = 0.5 / scale
+        let samples = [
+            ("left", tone(frame.minX + inside, frame.midY)),
+            ("right", tone(frame.maxX - inside, frame.midY)),
+            ("top", tone(frame.midX, frame.minY + inside)),
+            ("bottom", tone(frame.midX, frame.maxY - inside)),
+        ]
+        if let first = samples.first,
+           let bad = samples.first(where: { $0.1.distance(to: first.1) > 2 }) {
+            problems.append("the \(bad.0) edge is \(bad.1.hex), not the \(first.0)'s \(first.1.hex)")
         }
-        problems += restBandProblems(bands, appearance: appearance, label: "card", backdropRequired: true)
-        if bands.top.glow.luminance <= bands.top.paper.luminance {
-            problems.append(
-                "the inner glow \(bands.top.glow.hex) does not rise above paper \(bands.top.paper.hex)"
-            )
+        for (side, edge) in samples {
+            if edge.distance(to: paper) < 6 {
+                problems.append("the \(side) hairline \(edge.hex) matches paper \(paper.hex)")
+            }
+            if appearance == .dark, edge.distance(to: ground) < 6 {
+                problems.append("the \(side) hairline \(edge.hex) matches the ground \(ground.hex)")
+            }
         }
         if body.distance(to: ground) <= 2 {
             problems.append("the installed pane surface paints no tone of its own over the test ground")
         }
-        // The rendered surface must belong to the appearance: the card is
-        // darker than the window base in dark and lighter in light, the same
-        // relation the tokens and the live material keep. An uncontrolled
-        // system glass renders one near-white tone in both and fails here.
         let windowTone = appearance.resolve(DesignTokens.Surface.window)
         if appearance == .dark, body.luminance >= windowTone.luminance {
             problems.append(
@@ -1736,22 +1600,20 @@ enum DesignRenderChecks {
             problems.append("the card installs no pane surface")
         }
         if let layer = card.layer {
-            if abs(layer.borderWidth - DesignTokens.Glass.paneOuterLineWidth) > 0.01 {
-                problems.append("the outer line is \(layer.borderWidth) pt, want \(DesignTokens.Glass.paneOuterLineWidth)")
+            if abs(layer.borderWidth - DesignTokens.Line.paneEdge) > 0.01 {
+                problems.append("the edge is \(layer.borderWidth) pt, want \(DesignTokens.Line.paneEdge)")
             }
             if layer.cornerCurve != .continuous {
-                problems.append("the rim corner is not continuous")
+                problems.append("the edge corner is not continuous")
+            }
+            if drawsGradientLayer(layer) {
+                problems.append("the card has a gradient layer")
             }
         } else {
             problems.append("the card has no layer")
         }
-        let hostVisible = card.layer?.sublayers?.first(where: {
-            $0.name == WorkspacePaneRimRenderer.hostLayerName
-        })?.isHidden == false
-        if !hostVisible {
-            problems.append("the card has no visible rim layers")
-        }
-        let summary = "edge \(describeBands(bands, appearance: appearance)); body \(body.hex) on ground \(ground.hex)"
+        let sides = samples.map { "\($0.0) \($0.1.hex)" }.joined(separator: ", ")
+        let summary = "edge \(appearance.name): \(sides); paper \(paper.hex), body \(body.hex), ground \(ground.hex)"
         return (problems, summary)
     }
 
@@ -1760,17 +1622,16 @@ enum DesignRenderChecks {
         var summary: String = ""
         var minimumPaperStep = Int.max
         var minimumBackdropStep = Int.max
-        var isPlainBorder = false
-        var bands: PaneEdgeBands? = nil
+        var maximumWidth = 0
     }
 
-    /// Every comfortable pane card draws the quiet glass rim at rest, and
-    /// Increase Contrast replaces it with one stronger plain separator edge.
-    /// Each card's four straight edges are sampled across the bands; the rim
-    /// must exist, stay under the token maximum step above the paper, and
-    /// read stronger on the top and bottom than on the sides, while the outer
-    /// line stays darker than the window backdrop. The bands live on the
-    /// clipped continuous-corner card layer.
+    /// Every comfortable pane card below macOS 26 and in Paper draws one
+    /// plain `separatorColor` hairline at rest, and Increase Contrast widens
+    /// and strengthens it. Each card's four straight edges are sampled at the
+    /// first device pixel inside the frame and must differ from both the
+    /// card's own paper and the window backdrop in the gap. The border lives
+    /// on the clipped continuous-corner card layer, so it traces the rounded
+    /// edge without a second shape.
     static func measurePaneEdges(
         appearance: Appearance,
         workspace: SplitWorkspaceView,
@@ -1793,10 +1654,18 @@ enum DesignRenderChecks {
         let backdrop = shot[1, 1]
         let expectedBorder = increaseContrast
             ? DesignTokens.Line.paneEdgeIncreaseContrast
-            : DesignTokens.Glass.paneOuterLineWidth
+            : DesignTokens.Line.paneEdge
         let currentScale = scale
+        func firstPixel(_ value: CGFloat, limit: Int) -> Int {
+            min(max(Int((value * currentScale).rounded(.down)), 0), limit - 1)
+        }
+        func lastPixel(_ value: CGFloat, limit: Int) -> Int {
+            min(max(Int((value * currentScale).rounded(.up)) - 1, 0), limit - 1)
+        }
+        var edgeHex = ""
+        var paperHex = ""
         for (pane, card, frame) in cards {
-            let label = "\(materialName) \(pane.shortPrefix)"
+            let label = pane.shortPrefix
             if let layer = card.layer {
                 if abs(layer.borderWidth - expectedBorder) > 0.01 {
                     result.problems.append(
@@ -1806,76 +1675,76 @@ enum DesignRenderChecks {
                 if layer.cornerCurve != .continuous {
                     result.problems.append("card \(label) edge corner is not continuous")
                 }
+                if drawsGradientLayer(layer) {
+                    result.problems.append("card \(label) has a gradient layer")
+                }
             } else {
                 result.problems.append("card \(label) has no layer")
             }
-            guard let bands = edgeBands(
-                shot: shot,
-                frame: frame,
-                scale: currentScale,
-                backdrop: backdrop
-            ) else {
-                result.problems.append("card \(label) could not be sampled")
-                continue
-            }
-            if result.bands == nil { result.bands = bands }
-            if increaseContrast {
-                result.isPlainBorder = true
-                let outer = [bands.top.outer, bands.bottom.outer, bands.left.outer, bands.right.outer]
-                let first = outer[0]
-                if let bad = outer.first(where: { $0.distance(to: first) > 2 }) {
+            let midX = firstPixel(frame.midX, limit: shot.width)
+            let midY = firstPixel(frame.midY, limit: shot.height)
+            let left = firstPixel(frame.minX, limit: shot.width)
+            let right = lastPixel(frame.maxX, limit: shot.width)
+            let top = firstPixel(frame.minY, limit: shot.height)
+            let bottom = lastPixel(frame.maxY, limit: shot.height)
+            // The bottom padding is paper in every state; the header text and
+            // control glyphs stay out of the sample.
+            let paper = shot[midX, firstPixel(max(frame.minY, frame.maxY - 8), limit: shot.height)]
+            let samples: [(String, Int, Int, Int, Int)] = [
+                ("left", left, midY, 1, 0),
+                ("right", right, midY, -1, 0),
+                ("top", midX, top, 0, 1),
+                ("bottom", midX, bottom, 0, -1),
+            ]
+            for (side, x, y, dx, dy) in samples {
+                let edge = shot[x, y]
+                if edgeHex.isEmpty {
+                    edgeHex = edge.hex
+                    paperHex = paper.hex
+                }
+                let paperStep = edge.distance(to: paper)
+                let backdropStep = edge.distance(to: backdrop)
+                result.minimumPaperStep = min(result.minimumPaperStep, paperStep)
+                result.minimumBackdropStep = min(result.minimumBackdropStep, backdropStep)
+                if paperStep < minimumStep {
                     result.problems.append(
-                        "card \(label) Increase Contrast edge is \(bad.hex), not the plain tone \(first.hex)"
+                        "card \(label) \(side) edge \(edge.hex) is \(paperStep) from paper \(paper.hex)"
                     )
                 }
-                for (side, sample) in [("top", bands.top), ("bottom", bands.bottom),
-                                       ("left", bands.left), ("right", bands.right)] {
-                    let paperStep = sample.outer.distance(to: sample.paper)
-                    let backdropStep = sample.outer.distance(to: backdrop)
-                    result.minimumPaperStep = min(result.minimumPaperStep, paperStep)
-                    result.minimumBackdropStep = min(result.minimumBackdropStep, backdropStep)
-                    if paperStep < minimumStep {
-                        result.problems.append(
-                            "card \(label) \(side) Increase Contrast edge \(sample.outer.hex) is \(paperStep) from paper \(sample.paper.hex)"
-                        )
-                    }
+                // Plain separatorColor sits within two levels of the light
+                // window base; in light the hairline is read against the
+                // paper, while dark and Increase Contrast must clear both.
+                if increaseContrast || appearance == .dark {
                     if backdropStep < minimumStep {
                         result.problems.append(
-                            "card \(label) \(side) Increase Contrast edge \(sample.outer.hex) is \(backdropStep) from backdrop \(backdrop.hex)"
+                            "card \(label) \(side) edge \(edge.hex) is \(backdropStep) from backdrop \(backdrop.hex)"
                         )
                     }
                 }
-            } else {
-                result.problems += restBandProblems(
-                    bands,
-                    appearance: appearance,
-                    label: "card \(label)",
-                    backdropRequired: true
-                )
-                for sample in [bands.top, bands.bottom, bands.left, bands.right] {
-                    let paperStep = sample.outer.distance(to: sample.paper)
-                    let backdropStep = sample.outer.distance(to: backdrop)
-                    result.minimumPaperStep = min(result.minimumPaperStep, paperStep)
-                    result.minimumBackdropStep = min(result.minimumBackdropStep, backdropStep)
+                var width = 0
+                var sx = x
+                var sy = y
+                while sx >= 0, sy >= 0, sx < shot.width, sy < shot.height, width < 8,
+                      shot[sx, sy].distance(to: paper) > 2 {
+                    width += 1
+                    sx += dx
+                    sy += dy
                 }
+                result.maximumWidth = max(result.maximumWidth, width)
             }
         }
-        if increaseContrast {
-            result.summary = String(
-                format: "edges %@ %@ %dx increase contrast: %@ cards, plain edge paper step %d backdrop step %d",
-                materialName, appearance.name, Int(currentScale), "\(cards.count)",
-                result.minimumPaperStep, result.minimumBackdropStep
-            )
-        } else if let bands = result.bands {
-            result.summary = "edges \(materialName) \(appearance.name) \(Int(currentScale))x: \(cards.count) cards, "
-                + describeBands(bands, appearance: appearance)
-        }
+        result.summary = String(
+            format: "edges %@ %@ %dx: %@ cards, edge %@ paper %@ backdrop %@, steps paper %d backdrop %d, width %d px",
+            materialName, appearance.name, Int(currentScale), "\(cards.count)",
+            edgeHex, paperHex, backdrop.hex,
+            result.minimumPaperStep, result.minimumBackdropStep, result.maximumWidth
+        )
         return result
     }
 
     /// Compact spacing leaves the one divider between flush panes to the
-    /// split view, so a compact card draws no edge and no rim layers at rest
-    /// or with Increase Contrast.
+    /// split view, so a compact card draws no edge and no gradient layer at
+    /// rest or with Increase Contrast.
     static func compactCardEdgeProblems(appearance: Appearance) -> [String] {
         var style = WorkspacePaneCardStyle.standard
         style.gap = DesignTokens.Line.compactDivider / 2
@@ -1892,19 +1761,17 @@ enum DesignRenderChecks {
             guard let layer = card.layer else { return -1 }
             return layer.borderWidth
         }
-        func rimHidden() -> Bool {
-            let host = card.layer?.sublayers?.first(where: {
-                $0.name == WorkspacePaneRimRenderer.hostLayerName
-            })
-            return host == nil || host?.isHidden == true
+        func hasGradient() -> Bool {
+            guard let layer = card.layer else { return true }
+            return drawsGradientLayer(layer)
         }
         WorkspaceMotion.increaseContrastOverride = false
         card.refreshForAccessibilityDisplay()
         if edgeWidth() != 0 {
             problems.append("compact card draws a \(edgeWidth()) pt edge at rest")
         }
-        if !rimHidden() {
-            problems.append("compact card shows rim layers at rest")
+        if hasGradient() {
+            problems.append("compact card shows a gradient layer at rest")
         }
         WorkspaceMotion.increaseContrastOverride = true
         card.refreshForAccessibilityDisplay()
@@ -1913,109 +1780,278 @@ enum DesignRenderChecks {
                 "compact card draws a \(edgeWidth()) pt edge with Increase Contrast"
             )
         }
-        if !rimHidden() {
-            problems.append("compact card shows rim layers with Increase Contrast")
+        if hasGradient() {
+            problems.append("compact card shows a gradient layer with Increase Contrast")
         }
         WorkspaceMotion.increaseContrastOverride = nil
         return problems
     }
 
-    /// The installed pane surface in a non-key window. The material is pinned
-    /// active, so two non-key renders keep one tone and the state never follows
-    /// the window. The offscreen window cannot become key, so the check proves
-    /// the material is the behind-window material in the `.active` state and
-    /// that two non-key renders of the card agree; the live tone follows from
-    /// the active state. The follows-window tone is printed as evidence.
-    static func paneToneSteadyChecks(
+    /// A comfortable card's surface by release and material. On macOS 26 and
+    /// later Glass is AppKit's `NSGlassEffectView` with the content in
+    /// `contentView`, the card radius, clear glass and the paper tint at
+    /// `Glass.paneTintAlpha`; the card draws no edge or gradient of its own.
+    /// Below macOS 26, in the forced fallback and in Paper the card keeps the
+    /// active behind-window material with one plain `separatorColor` hairline;
+    /// Increase Contrast forces Paper and widens the hairline. Compact cards
+    /// stay on the fallback material with no edge.
+    static func paneSurfaceChecks(
         appearance: Appearance
     ) -> (problems: [String], summary: String) {
-        let saved = WorkspaceChrome.current
-        var chrome = saved
+        let savedChrome = WorkspaceChrome.current
+        let savedFallback = GlassSurface.forcesFallback
+        var problems: [String] = []
+        var notes: [String] = []
+        defer {
+            WorkspaceChrome.current = savedChrome
+            GlassSurface.forcesFallback = savedFallback
+            WorkspaceMotion.increaseContrastOverride = nil
+            WorkspaceMotion.reduceTransparencyOverride = nil
+        }
+        var chrome = savedChrome
         chrome.makePaneSurface = { content, radius, tint in
             GlassSurface.makePane(content: content, cornerRadius: radius, tint: tint)
         }
         WorkspaceChrome.current = chrome
-        defer { WorkspaceChrome.current = saved }
+        WorkspaceMotion.increaseContrastOverride = false
+        WorkspaceMotion.reduceTransparencyOverride = false
 
-        let size = NSSize(width: 160, height: 160)
-        let surface = WorkspaceChrome.current.makePaneSurface(
-            NSView(),
-            DesignTokens.Radius.pane,
-            DesignTokens.Surface.pane.withAlphaComponent(DesignTokens.Surface.paneGlassTint)
-        ).view
-        surface.frame = NSRect(origin: .zero, size: size)
-
-        guard let effect = surface as? NSVisualEffectView else {
-            let shot = snapshot(surface, appearance: appearance)
-            let tone = shot[shot.width / 2, shot.height / 2]
-            return (
-                ["the installed pane surface is system glass, which renders \(tone.hex) in a non-key window and cannot be pinned active"],
-                "tone \(appearance.name): system glass \(tone.hex) in a non-key window"
+        let size = NSRect(x: 0, y: 0, width: 400, height: 300)
+        func card(id: Int, material: Workspace.PaneMaterial = .glass) -> WorkspacePaneCardView {
+            let view = WorkspacePaneCardView(
+                pane: WorkspaceID(high: 0, low: UInt64(id)),
+                style: WorkspacePaneCardStyle.standard
             )
+            view.appearance = appearance.appearance
+            view.frame = size
+            view.paneMaterial = material
+            view.setFocus(true, showsFocus: true, animated: false)
+            view.refreshForAccessibilityDisplay()
+            view.layoutSubtreeIfNeeded()
+            return view
+        }
+        #if compiler(>=6.2)
+        @available(macOS 26.0, *)
+        func resolvedTintAlpha(_ view: NSView) -> (alpha: CGFloat, color: NSColor?) {
+            var alpha: CGFloat = -1
+            var color: NSColor?
+            view.effectiveAppearance.performAsCurrentDrawingAppearance {
+                if let tint = (view as? NSGlassEffectView)?.tintColor,
+                   let resolved = tint.usingColorSpace(.sRGB) {
+                    alpha = resolved.alphaComponent
+                    color = resolved
+                }
+            }
+            return (alpha, color)
+        }
+        #endif
+        func edgeWidth(_ view: NSView) -> CGFloat {
+            let backing = view.layer
+            return backing?.borderWidth ?? -1
+        }
+        func paperMatch(_ color: NSColor?, _ want: NSColor) -> Bool {
+            guard let color else { return false }
+            let opaque = color.withAlphaComponent(1)
+            return colorsMatch(opaque, want, in: appearance.appearance)
         }
 
-        var problems: [String] = []
-        if effect.state != .active {
-            problems.append("the pane material state is \(effect.state.rawValue), not active")
-        }
-        if effect.blendingMode != .behindWindow {
-            problems.append("the pane material does not sample behind the window")
-        }
-        if effect.material != DesignTokens.Glass.paneFallbackMaterial {
-            problems.append("the pane material is \(effect.material.rawValue), not the pane token")
-        }
+        GlassSurface.forcesFallback = false
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *) {
+            let glassCard = card(id: 95)
+            if let glass = glassCard.paneSurfaceViewForChecks as? NSGlassEffectView {
+                let wantStyle: NSGlassEffectView.Style = appearance == .dark ? .clear : .regular
+                if glass.style != wantStyle {
+                    problems.append("the system glass style is not \(appearance == .dark ? "clear" : "regular")")
+                }
+                if abs(glass.cornerRadius - DesignTokens.Radius.pane) > 0.5 {
+                    problems.append("the glass radius is \(glass.cornerRadius), want \(DesignTokens.Radius.pane)")
+                }
+                if glass.contentView == nil || glass.contentView?.superview !== glass {
+                    problems.append("the pane content is not the glass contentView")
+                }
+                let tint = resolvedTintAlpha(glass)
+                let focusedAlpha = min(
+                    1,
+                    max(0, DesignTokens.Glass.paneTintAlpha + DesignTokens.Glass.paneFocusTintAlphaStep)
+                )
+                if abs(tint.alpha - focusedAlpha) > 0.01 {
+                    problems.append("the focused glass tint alpha is \(tint.alpha), want \(focusedAlpha)")
+                }
+                if !paperMatch(tint.color, DesignTokens.Surface.paneFocused) {
+                    problems.append("the focused glass tint is not the focused paper")
+                }
+                if (edgeWidth(glassCard) ?? -1) != 0 {
+                    problems.append("the system glass card draws a layer edge")
+                }
+                if let layer = glassCard.layer, drawsGradientLayer(layer) {
+                    problems.append("the system glass card has a gradient layer")
+                }
+                notes.append("system glass \(appearance == .dark ? "clear" : "regular"), focused alpha \(String(format: "%.2f", tint.alpha))")
+            } else {
+                problems.append("a comfortable glass card on macOS 26+ is not NSGlassEffectView")
+            }
+            glassCard.setFocus(false, showsFocus: true, animated: false)
+            glassCard.refreshForAccessibilityDisplay()
+            if let glass = glassCard.paneSurfaceViewForChecks as? NSGlassEffectView {
+                let tint = resolvedTintAlpha(glass)
+                if abs(tint.alpha - DesignTokens.Glass.paneTintAlpha) > 0.01 {
+                    problems.append("the unfocused glass tint alpha is \(tint.alpha), want \(DesignTokens.Glass.paneTintAlpha)")
+                }
+                if !paperMatch(tint.color, DesignTokens.Surface.pane) {
+                    problems.append("the unfocused glass tint is not the pane paper")
+                }
+            }
+            if glassCard.usesSystemGlassForChecks == false {
+                problems.append("the comfortable glass card does not report system glass")
+            }
 
-        // The tones are evidence, not a pass condition: macOS 26 and 27
-        // differ in how much of the key state a layer render shows. The state
-        // assertion above is the guarantee: `.active` never follows the window.
-        let activeShot = snapshot(effect, appearance: appearance)
-        let active = activeShot[activeShot.width / 2, activeShot.height / 2]
-        effect.state = .followsWindowActiveState
-        let followingShot = snapshot(effect, appearance: appearance)
-        let following = followingShot[followingShot.width / 2, followingShot.height / 2]
-        effect.state = .active
-
-        let container = NSView(frame: NSRect(origin: .zero, size: size))
-        container.appearance = appearance.appearance
-        container.wantsLayer = true
-        let card = WorkspacePaneCardView(
-            pane: WorkspaceID(high: 0, low: 92),
-            style: WorkspacePaneCardStyle.standard
-        )
-        card.frame = container.bounds
-        card.paneMaterial = .glass
-        container.addSubview(card)
-        card.apply(header: WorkspacePaneHeader(title: "zsh", subtitle: "~"), zoomed: false)
-        card.setFocus(true, showsFocus: true, animated: false)
-        card.refreshForAccessibilityDisplay()
-        card.layoutSubtreeIfNeeded()
-        let first = snapshot(container, appearance: appearance)
-        let second = snapshot(container, appearance: appearance)
-        let firstTone = first[first.width / 2, first.height / 2]
-        let secondTone = second[second.width / 2, second.height / 2]
-        if firstTone.distance(to: secondTone) > 2 {
-            problems.append(
-                "two non-key renders differ: \(firstTone.hex) and \(secondTone.hex)"
+            var compactStyle = WorkspacePaneCardStyle.standard
+            compactStyle.gap = DesignTokens.Line.compactDivider / 2
+            compactStyle.outerInset = DesignTokens.Space.paneGapCompact
+            compactStyle.topInset = DesignTokens.Space.paneGapCompact
+            compactStyle.cornerRadius = 0
+            let compact = WorkspacePaneCardView(
+                pane: WorkspaceID(high: 0, low: 96),
+                style: compactStyle
             )
-        }
-        // The shipped card keeps its active tone in the non-key render. Meas-
-        // ure the follows-window tone as evidence and restore the shipped
-        // state; the material-state assertion is the pass condition.
-        var followsCardTone = firstTone
-        if let cardMaterial = card.paneSurfaceViewForChecks as? NSVisualEffectView {
-            cardMaterial.state = .followsWindowActiveState
-            let followsCard = snapshot(container, appearance: appearance)
-            followsCardTone = followsCard[followsCard.width / 2, followsCard.height / 2]
-            cardMaterial.state = .active
+            compact.appearance = appearance.appearance
+            compact.frame = size
+            compact.paneMaterial = .glass
+            compact.layoutSubtreeIfNeeded()
+            if compact.paneSurfaceViewForChecks is NSGlassEffectView {
+                problems.append("a compact card uses system glass and would draw an edge beside the divider")
+            }
+            if (edgeWidth(compact) ?? -1) != 0 {
+                problems.append("a compact card draws an edge")
+            }
         } else {
-            problems.append("the card installs no pane material")
+            let fallbackCard = card(id: 95)
+            if fallbackCard.usesSystemGlassForChecks {
+                problems.append("system glass is reported below macOS 26")
+            }
+            if (edgeWidth(fallbackCard) ?? -1) != DesignTokens.Line.paneEdge {
+                problems.append("the below-26 glass card edge is not one plain hairline")
+            }
         }
+        #else
+        let fallbackCard = card(id: 95)
+        if fallbackCard.usesSystemGlassForChecks {
+            problems.append("system glass is reported without the macOS 26 SDK")
+        }
+        if (edgeWidth(fallbackCard) ?? -1) != DesignTokens.Line.paneEdge {
+            problems.append("the below-26 glass card edge is not one plain hairline")
+        }
+        #endif
 
-        let summary = String(
-            format: "tone %@: active material %@, follows-window %@; card %@ / %@ non-key, follows-window %@",
-            appearance.name, active.hex, following.hex, firstTone.hex, secondTone.hex, followsCardTone.hex
+        // Forced fallback: the behind-window material pinned active and one
+        // plain separator hairline on the card.
+        GlassSurface.forcesFallback = true
+        let fallback = card(id: 97)
+        if let effect = fallback.paneSurfaceViewForChecks as? NSVisualEffectView {
+            if effect.material != DesignTokens.Glass.paneFallbackMaterial {
+                problems.append("the fallback material is \(effect.material.rawValue), not the pane token")
+            }
+            if effect.blendingMode != .behindWindow {
+                problems.append("the fallback material does not sample behind the window")
+            }
+            if effect.state != .active {
+                problems.append("the fallback material state is \(effect.state.rawValue), not active")
+            }
+        } else {
+            problems.append("the fallback glass card is not NSVisualEffectView")
+        }
+        if abs((edgeWidth(fallback) ?? -1) - DesignTokens.Line.paneEdge) > 0.01 {
+            problems.append("the fallback card edge is \((edgeWidth(fallback) ?? -1)) pt, want \(DesignTokens.Line.paneEdge)")
+        }
+        if let layer = fallback.layer, let border = layer.borderColor {
+            let colour = NSColor(cgColor: border)
+            if !colorsMatch(colour ?? .clear, .separatorColor, in: appearance.appearance) {
+                problems.append("the fallback hairline is not separatorColor")
+            }
+        } else {
+            problems.append("the fallback card has no hairline colour")
+        }
+        notes.append("fallback material active with one separator hairline")
+
+        // Paper: opaque paper with the same plain hairline; Increase Contrast
+        // forces Paper and widens the hairline.
+        GlassSurface.forcesFallback = false
+        let paper = card(id: 98, material: .paper)
+        if paper.paneSurfaceViewForChecks != nil {
+            problems.append("a Paper card installs a material")
+        }
+        if abs((edgeWidth(paper) ?? -1) - DesignTokens.Line.paneEdge) > 0.01 {
+            problems.append("the Paper card edge is \((edgeWidth(paper) ?? -1)) pt, want \(DesignTokens.Line.paneEdge)")
+        }
+        if abs(paper.paperAlpha - 1) > 0.01 || paper.effectivePaneMaterial != .paper {
+            problems.append("a Paper card is not opaque")
+        }
+        WorkspaceMotion.increaseContrastOverride = true
+        paper.refreshForAccessibilityDisplay()
+        if paper.effectivePaneMaterial != .paper {
+            problems.append("Increase Contrast did not force Paper")
+        }
+        if abs((edgeWidth(paper) ?? -1) - DesignTokens.Line.paneEdgeIncreaseContrast) > 0.01 {
+            problems.append("the Increase Contrast hairline is \((edgeWidth(paper) ?? -1)) pt, want \(DesignTokens.Line.paneEdgeIncreaseContrast)")
+        }
+        if let layer = paper.layer, let border = layer.borderColor {
+            let colour = NSColor(cgColor: border)
+            if !colorsMatch(colour ?? .clear, DesignTokens.Line.paneEdgeIncreaseContrastColor, in: appearance.appearance) {
+                problems.append("the Increase Contrast hairline is not the token blend")
+            }
+        } else {
+            problems.append("the Increase Contrast card has no hairline colour")
+        }
+        WorkspaceMotion.increaseContrastOverride = false
+
+        // Reduce Transparency forces Paper even when the material is Glass.
+        WorkspaceMotion.reduceTransparencyOverride = true
+        let reduced = card(id: 99, material: .glass)
+        if reduced.effectivePaneMaterial != .paper || reduced.paneSurfaceViewForChecks != nil {
+            problems.append("Reduce Transparency did not force an opaque Paper card")
+        }
+        if abs((edgeWidth(reduced) ?? -1) - DesignTokens.Line.paneEdge) > 0.01 {
+            problems.append("the Reduce Transparency card edge is not one plain hairline")
+        }
+        WorkspaceMotion.reduceTransparencyOverride = false
+
+        // The tint alpha keeps terminal text at 7:1 against the token window
+        // base in both appearances.
+        let paperToken = appearance.resolve(DesignTokens.Surface.pane)
+        let windowToken = appearance.resolve(DesignTokens.Surface.window)
+        let tintAlpha = DesignTokens.Glass.paneTintAlpha
+        let composited = RGB(
+            Int((Double(paperToken.r) * tintAlpha + Double(windowToken.r) * (1 - tintAlpha)).rounded()),
+            Int((Double(paperToken.g) * tintAlpha + Double(windowToken.g) * (1 - tintAlpha)).rounded()),
+            Int((Double(paperToken.b) * tintAlpha + Double(windowToken.b) * (1 - tintAlpha)).rounded())
         )
-        return (problems, summary)
+        let palette = TerminalTheme.palette(for: appearance == .dark ? .dark : .light)
+        let fg = palette.foreground
+        let under = RGBAColor(
+            red: CGFloat(composited.r) / 255,
+            green: CGFloat(composited.g) / 255,
+            blue: CGFloat(composited.b) / 255
+        )
+        let text = RGBAColor(
+            red: fg.red * fg.alpha + under.red * (1 - fg.alpha),
+            green: fg.green * fg.alpha + under.green * (1 - fg.alpha),
+            blue: fg.blue * fg.alpha + under.blue * (1 - fg.alpha)
+        )
+        let contrast = ThemeContrast.ratio(text, under)
+        if contrast < 7 {
+            problems.append(String(format: "the glass tint text contrast is %.2f:1, want 7:1", contrast))
+        }
+        notes.append(String(format: "glass tint %.2f keeps text at %.1f:1", tintAlpha, contrast))
+        return (problems, "surface \(appearance.name): " + notes.joined(separator: "; "))
+    }
+
+    static func drawsGradientLayer(_ layer: CALayer) -> Bool {
+        if layer is CAGradientLayer { return true }
+        for sublayer in layer.sublayers ?? [] where drawsGradientLayer(sublayer) {
+            return true
+        }
+        return false
     }
 
     static func renderPalette(appearance: Appearance) -> Shot? {
@@ -2175,8 +2211,9 @@ enum DesignRenderChecks {
     static func renderConnectionToast(appearance: Appearance) -> Shot {
         // The offscreen window has no backdrop for NSGlassEffectView, so the
         // evidence uses the semantic fallback material with the same content.
+        let savedFallback = GlassSurface.forcesFallback
         GlassSurface.forcesFallback = true
-        defer { GlassSurface.forcesFallback = false }
+        defer { GlassSurface.forcesFallback = savedFallback }
         let size = NSSize(width: 720, height: 420)
         let container = NSView(frame: NSRect(origin: .zero, size: size))
         container.appearance = appearance.appearance
@@ -3707,8 +3744,8 @@ enum DesignRenderChecks {
             && abs(left.alphaComponent - right.alphaComponent) < 0.01
     }
 
-    /// The card's quiet rim at rest, and the plain stronger Increase Contrast
-    /// edge, sampled from a single-card render.
+    /// One uniform plain hairline edge on all four sides: the `separatorColor`
+    /// hairline at rest and the wider stronger one with Increase Contrast.
     static func edgeProblems(
         _ shot: Shot,
         card: WorkspacePaneCardView,
@@ -3716,57 +3753,44 @@ enum DesignRenderChecks {
         increaseContrast: Bool = false
     ) -> [String] {
         guard expectsEdge else { return [] }
-        let frame = CGRect(
-            origin: .zero,
-            size: CGSize(width: CGFloat(shot.width) / scale, height: CGFloat(shot.height) / scale)
-        )
-        guard let bands = edgeBands(shot: shot, frame: frame, scale: scale, backdrop: RGB(0, 0, 0)) else {
-            return ["no edge bands sampled"]
-        }
         var problems: [String] = []
-        let expected = increaseContrast
+        let expectedWidth = increaseContrast
             ? DesignTokens.Line.paneEdgeIncreaseContrast
-            : DesignTokens.Glass.paneOuterLineWidth
+            : DesignTokens.Line.paneEdge
         if let layer = card.layer {
-            if abs(layer.borderWidth - expected) > 0.01 {
-                problems.append("pane edge is \(layer.borderWidth) pt, want \(expected)")
+            if abs(layer.borderWidth - expectedWidth) > 0.01 {
+                problems.append("pane edge is \(layer.borderWidth) pt, want \(expectedWidth)")
             }
             if layer.cornerCurve != .continuous {
                 problems.append("pane edge corner is not continuous")
             }
-        }
-        let hostVisible = card.layer?.sublayers?.first(where: {
-            $0.name == WorkspacePaneRimRenderer.hostLayerName
-        })?.isHidden == false
-        if increaseContrast {
-            if hostVisible {
-                problems.append("Increase Contrast still shows the rim layers")
-            }
-            let outer = [bands.top.outer, bands.bottom.outer, bands.left.outer, bands.right.outer]
-            let first = outer[0]
-            if let bad = outer.first(where: { $0.distance(to: first) > 2 }) {
-                problems.append(
-                    "Increase Contrast edge is \(bad.hex), not one plain tone \(first.hex)"
-                )
-            }
-            for (side, sample) in [("top", bands.top), ("bottom", bands.bottom),
-                                   ("left", bands.left), ("right", bands.right)] {
-                if sample.outer.distance(to: sample.paper) <= 2 {
-                    problems.append(
-                        "Increase Contrast \(side) edge \(sample.outer.hex) matches paper \(sample.paper.hex)"
-                    )
-                }
+            if drawsGradientLayer(layer) {
+                problems.append("the pane card has a gradient layer")
             }
         } else {
-            if !hostVisible {
-                problems.append("the pane card shows no rim layers")
-            }
-            problems += restBandProblems(
-                bands,
-                appearance: shot.appearance,
-                label: "pane",
-                backdropRequired: false
-            )
+            problems.append("the pane card has no layer")
+        }
+        // Straight runs of the outer device pixel on all four sides.
+        let corner = Int((DesignTokens.Radius.pane + 2) * scale)
+        var edge: [(Int, Int)] = []
+        for y in corner..<(shot.height - corner) {
+            edge.append((0, y))
+            edge.append((shot.width - 1, y))
+        }
+        for x in corner..<(shot.width - corner) {
+            edge.append((x, 0))
+            edge.append((x, shot.height - 1))
+        }
+        guard let first = edge.first else { return problems + ["no edge pixels sampled"] }
+        let want = shot[first.0, first.1]
+        if let (x, y) = edge.first(where: { shot[$0.0, $0.1].distance(to: want) > 2 }) {
+            problems.append("edge px (\(x), \(y)) is \(shot[x, y].hex), not the same as \(want.hex)")
+        }
+        // Sample the paper in the bottom padding, clear of the header text
+        // and of the terminal body in a Glass card.
+        let fill = shot[shot.width / 2, shot.height - Int(4 * scale)]
+        if want.distance(to: fill) <= 2 {
+            problems.append("no hairline: edge \(want.hex) matches the fill \(fill.hex)")
         }
         return problems
     }
