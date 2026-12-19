@@ -471,7 +471,7 @@ enum DesignRenderChecks {
             )
             let glass = glassBackdropChecks(appearance: appearance)
             report(
-                "pane glass \(appearance.name) is translucent and legible over black and white",
+                "pane glass \(appearance.name) passes only a hint of the backdrop and stays legible",
                 glass.problems
             )
             if glass.shots.count == 2 {
@@ -1515,6 +1515,11 @@ enum DesignRenderChecks {
                 String(format: "the pane fill barely shifts between the backdrops (%.1f levels)", shift)
             )
         }
+        if shift > 30 {
+            problems.append(
+                String(format: "the pane fill passes too much of the backdrops (%.1f levels)", shift)
+            )
+        }
         if blackRatio < 7 || whiteRatio < 7 {
             problems.append(
                 String(format: "text contrast %.2f:1 over black, %.2f:1 over white", blackRatio, whiteRatio)
@@ -1805,7 +1810,7 @@ enum DesignRenderChecks {
     /// A comfortable card's surface by release and material. On macOS 26 and
     /// later Glass is AppKit's `NSGlassEffectView` with the content in
     /// `contentView`, the card radius, clear glass and the paper tint at
-    /// `Glass.paneTintAlpha`; the card draws no edge or gradient of its own.
+    /// the appearance's pane tint alpha; the card draws no edge or gradient of its own.
     /// Below macOS 26, in the forced fallback and in Paper the card keeps the
     /// active behind-window material with one plain `separatorColor` hairline;
     /// Increase Contrast forces Paper and widens the hairline. Compact cards
@@ -1832,6 +1837,9 @@ enum DesignRenderChecks {
         WorkspaceChrome.current = chrome
         WorkspaceMotion.increaseContrastOverride = false
         WorkspaceMotion.reduceTransparencyOverride = false
+        let baseTintAlpha = appearance == .dark
+            ? DesignTokens.Glass.paneTintAlphaDark
+            : DesignTokens.Glass.paneTintAlpha
 
         let size = NSRect(x: 0, y: 0, width: 400, height: 300)
         func card(id: Int, material: Workspace.PaneMaterial = .glass) -> WorkspacePaneCardView {
@@ -1889,7 +1897,7 @@ enum DesignRenderChecks {
                 let tint = resolvedTintAlpha(glass)
                 let focusedAlpha = min(
                     1,
-                    max(0, DesignTokens.Glass.paneTintAlpha + DesignTokens.Glass.paneFocusTintAlphaStep)
+                    max(0, baseTintAlpha + DesignTokens.Glass.paneFocusTintAlphaStep)
                 )
                 if abs(tint.alpha - focusedAlpha) > 0.01 {
                     problems.append("the focused glass tint alpha is \(tint.alpha), want \(focusedAlpha)")
@@ -1903,7 +1911,12 @@ enum DesignRenderChecks {
                 if let layer = glassCard.layer, drawsGradientLayer(layer) {
                     problems.append("the system glass card has a gradient layer")
                 }
-                notes.append("system glass clear, focused alpha \(String(format: "%.2f", tint.alpha))")
+                if appearance == .light, baseTintAlpha < 0.85 {
+            problems.append(
+                String(format: "the light glass tint alpha is %.2f, want at least 0.85", baseTintAlpha)
+            )
+        }
+        notes.append("system glass clear, focused alpha \(String(format: "%.2f", tint.alpha))")
             } else {
                 problems.append("a comfortable glass card on macOS 26+ is not NSGlassEffectView")
             }
@@ -1911,8 +1924,8 @@ enum DesignRenderChecks {
             glassCard.refreshForAccessibilityDisplay()
             if let glass = glassCard.paneSurfaceViewForChecks as? NSGlassEffectView {
                 let tint = resolvedTintAlpha(glass)
-                if abs(tint.alpha - DesignTokens.Glass.paneTintAlpha) > 0.01 {
-                    problems.append("the unfocused glass tint alpha is \(tint.alpha), want \(DesignTokens.Glass.paneTintAlpha)")
+                if abs(tint.alpha - baseTintAlpha) > 0.01 {
+                    problems.append("the unfocused glass tint alpha is \(tint.alpha), want \(baseTintAlpha)")
                 }
                 if !paperMatch(tint.color, DesignTokens.Surface.pane) {
                     problems.append("the unfocused glass tint is not the pane paper")
@@ -2036,7 +2049,7 @@ enum DesignRenderChecks {
         // base in both appearances.
         let paperToken = appearance.resolve(DesignTokens.Surface.pane)
         let windowToken = appearance.resolve(DesignTokens.Surface.window)
-        let tintAlpha = DesignTokens.Glass.paneTintAlpha
+        let tintAlpha = baseTintAlpha
         let composited = RGB(
             Int((Double(paperToken.r) * tintAlpha + Double(windowToken.r) * (1 - tintAlpha)).rounded()),
             Int((Double(paperToken.g) * tintAlpha + Double(windowToken.g) * (1 - tintAlpha)).rounded()),
@@ -4035,9 +4048,10 @@ enum DesignRenderChecks {
             SplitWorkspaceView(frame: .zero, splitLayout: SplitLayout(pane: pane)).paneMaterial == .glass
         )
         check(
-            "translucency: the card paper is translucent",
+            "translucency: the card paper passes only a hint of the backdrop",
             card.paperAlpha == DesignTokens.Surface.paneGlassTint
-                && card.paperLayerAlpha > 0.5
+                && card.paperAlpha >= 0.85
+                && card.paperLayerAlpha >= 0.85
                 && card.paperLayerAlpha < 0.99
         )
         let terminalAlpha = terminal.layer?.backgroundColor?.alpha ?? 1

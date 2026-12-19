@@ -1617,6 +1617,12 @@ struct WorkspaceTestsMain {
             "chrome: glass draws the paper at the token alpha",
             focused.paperAlpha == WorkspaceChrome.current.paneTintAlpha
         )
+        reporter.check(
+            "chrome: the fallback glass tint is near opaque",
+            WorkspaceChrome.current.paneTintAlpha >= 0.85
+                && WorkspaceChrome.fallback.paneTintAlpha >= 0.85
+                && WorkspaceChrome.fallback.paneGlassTintAlpha >= 0.85
+        )
         WorkspaceMotion.reduceTransparencyOverride = true
         focused.refreshForAccessibilityDisplay()
         reporter.check(

@@ -150,6 +150,9 @@ enum LiveGlassChecks {
                 if let shot = measurements.shot {
                     save(shot, "live-composite-\(appearance.name)", in: out)
                 }
+                for backdrop in measurements.backdropShots {
+                    save(backdrop.shot, "live-backdrop-\(backdrop.name)-\(appearance.name)", in: out)
+                }
                 let problems = problems(measurements, appearance: appearance)
                 if problems.isEmpty {
                     lines.append("ok: live composite \(appearance.name) separates panes, focus and corners")
@@ -228,6 +231,7 @@ enum LiveGlassChecks {
 
     private struct Measurements {
         let shot: Shot?
+        let backdropShots: [(name: String, shot: Shot)]
         let unfocused: Double
         let focused: Double
         let gap: Double
@@ -235,7 +239,19 @@ enum LiveGlassChecks {
         let cornerWorst: RGB?
         let gapPixels: [RGB]
         let controlsPeak: Double
+        let leakPane: Int
+        let leakGap: Int
+        let leakSummary: String
         let summary: [String]
+    }
+
+    private static let leakLimit = 6
+
+    private enum BackdropKind: String {
+        case neutral
+        case black
+        case white
+        case busy
     }
 
     private static func measure(
@@ -267,7 +283,6 @@ enum LiveGlassChecks {
         let size = DesignTokens.Size.windowDefault
         let window = AppWindow.make(version: "dev")
         window.appearance = appearance.appearance
-        window.backgroundColor = DesignTokens.Surface.window
         let workspace = SplitWorkspaceView(
             frame: NSRect(origin: .zero, size: size),
             splitLayout: layout
@@ -309,6 +324,20 @@ enum LiveGlassChecks {
         if NSPointInRect(NSEvent.mouseLocation, window.frame) {
             place(window, avoiding: NSEvent.mouseLocation)
         }
+        let backdrop = makeBackdropWindow(covering: window.frame)
+        let backdropScale = backdrop.window.backingScaleFactor
+        let neutral = appearance.resolve(DesignTokens.Surface.window)
+        func showBackdrop(_ kind: BackdropKind) {
+            backdrop.imageView.image = backdropImage(
+                kind,
+                neutral: neutral,
+                size: backdrop.window.frame.size,
+                scale: backdropScale
+            )
+            backdrop.window.orderBack(nil)
+            backdrop.window.order(.below, relativeTo: window.windowNumber)
+        }
+        showBackdrop(.neutral)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         window.displayIfNeeded()
@@ -316,11 +345,14 @@ enum LiveGlassChecks {
         if !window.isKeyWindow {
             NSApp.activate()
             window.makeKeyAndOrderFront(nil)
+            showBackdrop(.neutral)
             RunLoop.main.run(until: Date().addingTimeInterval(0.4))
         }
         window.displayIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(0.2))
         defer {
+            backdrop.window.orderOut(nil)
+            backdrop.window.close()
             window.orderOut(nil)
             window.contentView = nil
             window.close()
@@ -343,14 +375,14 @@ enum LiveGlassChecks {
             return .skipped("the app could not become the frontmost active key window")
         }
 
-        guard let image = captureOwnWindow(CGWindowID(window.windowNumber)) else {
+        guard let image = captureCompositedWindow(window) else {
             return .skipped("the window server did not return the window image")
         }
         let shot = shot(from: image, appearance: appearance)
         let scale = CGFloat(shot.width) / max(1, window.frame.width)
         let windowHeight = window.frame.height
 
-        func sample(_ point: NSPoint) -> RGB {
+        func sample(_ shot: Shot, _ point: NSPoint) -> RGB {
             let inWindow = workspace.convert(point, to: nil)
             let x = Int((inWindow.x * scale).rounded())
             let y = Int(((windowHeight - inWindow.y) * scale).rounded())
@@ -368,9 +400,9 @@ enum LiveGlassChecks {
         func bodyPoint(_ frame: NSRect) -> NSPoint {
             NSPoint(x: frame.midX, y: frame.minY + frame.height * 0.62)
         }
-        let unfocusedA = sample(bodyPoint(frameA))
-        let unfocusedB = sample(bodyPoint(frameB))
-        let focused = sample(bodyPoint(frameC))
+        let unfocusedA = sample(shot, bodyPoint(frameA))
+        let unfocusedB = sample(shot, bodyPoint(frameB))
+        let focused = sample(shot, bodyPoint(frameC))
         let unfocusedLum = (unfocusedA.luminance + unfocusedB.luminance) / 2
         let focusedLum = focused.luminance
 
@@ -385,8 +417,8 @@ enum LiveGlassChecks {
             x: frameB.midX,
             y: frameB.maxY + gap / 2
         )
-        let gapA = sample(verticalGapPoint)
-        let gapB = sample(horizontalGapPoint)
+        let gapA = sample(shot, verticalGapPoint)
+        let gapB = sample(shot, horizontalGapPoint)
         let gapLum = (gapA.luminance + gapB.luminance) / 2
 
         // The notch inside each interior rounded corner, 2 pt in from the
@@ -399,7 +431,7 @@ enum LiveGlassChecks {
             NSPoint(x: frameA.maxX - inset, y: frameA.minY + inset),
             NSPoint(x: frameA.maxX - inset, y: frameA.maxY - inset),
         ]
-        let cornerPixels = cornerPoints.map(sample)
+        let cornerPixels = cornerPoints.map { sample(shot, $0) }
         let gapPixels = [gapA, gapB]
         var cornerDistances: [Int] = []
         var worst: RGB?
@@ -434,6 +466,54 @@ enum LiveGlassChecks {
             }
         }
 
+        // Capture the same points over pure black, pure white and a busy
+        // pattern behind this window. The panes and the gap may pass only a
+        // hint of what is behind.
+        let panePoints: [(String, NSPoint)] = [
+            ("one", bodyPoint(frameA)),
+            ("two", bodyPoint(frameB)),
+            ("three", bodyPoint(frameC)),
+        ]
+        let gapPoints: [(String, NSPoint)] = [
+            ("vertical", verticalGapPoint),
+            ("horizontal", horizontalGapPoint),
+        ]
+        var backdropShots: [(name: String, shot: Shot)] = []
+        var blackShot: Shot?
+        var whiteShot: Shot?
+        for kind in [BackdropKind.black, .white, .busy] {
+            showBackdrop(kind)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+            window.displayIfNeeded()
+            guard let captured = captureCompositedWindow(window) else { continue }
+            let backdropShot = LiveGlassChecks.shot(from: captured, appearance: appearance)
+            backdropShots.append((kind.rawValue, backdropShot))
+            if kind == .black { blackShot = backdropShot }
+            if kind == .white { whiteShot = backdropShot }
+        }
+        guard let blackShot, let whiteShot else {
+            return .skipped("the window server did not capture the backdrop passes")
+        }
+        var leakPane = 0
+        var paneLeakText: [String] = []
+        for (name, point) in panePoints {
+            let black = sample(blackShot, point)
+            let white = sample(whiteShot, point)
+            let distance = black.distance(to: white)
+            leakPane = max(leakPane, distance)
+            paneLeakText.append("\(name) \(black.hex)/\(white.hex) \(distance)")
+        }
+        var leakGap = 0
+        var gapLeakText: [String] = []
+        for (name, point) in gapPoints {
+            let black = sample(blackShot, point)
+            let white = sample(whiteShot, point)
+            let distance = black.distance(to: white)
+            leakGap = max(leakGap, distance)
+            gapLeakText.append("\(name) \(black.hex)/\(white.hex) \(distance)")
+        }
+        let leakSummary = "backdrop leak pane max \(leakPane) [\(paneLeakText.joined(separator: ", "))], gap max \(leakGap) [\(gapLeakText.joined(separator: ", "))]"
+
         let summary = [
             String(
                 format: "unfocused %@ %.1f / %@ %.1f, focused %@ %.1f, gap %@ %.1f / %@ %.1f",
@@ -444,10 +524,12 @@ enum LiveGlassChecks {
                 gapB.hex, gapB.luminance
             ),
             "corner distances \(cornerDistances) worst \(worst?.hex ?? "-") controls peak \(String(format: "%.1f", controlsPeak))",
+            leakSummary,
             "session OS \(ProcessInfo.processInfo.operatingSystemVersionString) scale \(String(format: "%.1f", scale)) front \(frontmost?.localizedName ?? "-") onScreen \(onScreen)",
         ]
         return .measured(Measurements(
             shot: shot,
+            backdropShots: backdropShots,
             unfocused: unfocusedLum,
             focused: focusedLum,
             gap: gapLum,
@@ -455,6 +537,9 @@ enum LiveGlassChecks {
             cornerWorst: worst,
             gapPixels: gapPixels,
             controlsPeak: controlsPeak,
+            leakPane: leakPane,
+            leakGap: leakGap,
+            leakSummary: leakSummary,
             summary: summary
         ))
     }
@@ -477,6 +562,16 @@ enum LiveGlassChecks {
         if let worst = m.cornerWorst, m.cornerDistances.max() ?? 0 > 2 {
             problems.append(
                 "a corner pixel \(worst.hex) differs from the gap by \(m.cornerDistances.max() ?? 0) levels"
+            )
+        }
+        if m.leakPane > leakLimit {
+            problems.append(
+                "pane pixels differ by \(m.leakPane) levels over the black and white backdrops, want at most \(leakLimit)"
+            )
+        }
+        if m.leakGap > leakLimit {
+            problems.append(
+                "gap pixels differ by \(m.leakGap) levels over the black and white backdrops, want at most \(leakLimit)"
             )
         }
         if appearance == .dark {
@@ -524,15 +619,140 @@ enum LiveGlassChecks {
         window.setFrameOrigin(origin)
     }
 
-    private static func captureOwnWindow(_ id: CGWindowID) -> CGImage? {
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage") else {
-            return nil
+    private static func makeBackdropWindow(
+        covering frame: NSRect
+    ) -> (window: NSWindow, imageView: NSImageView) {
+        let margin: CGFloat = 240
+        let rect = frame.insetBy(dx: -margin, dy: -margin)
+        let window = NSWindow(
+            contentRect: rect,
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        window.isReleasedWhenClosed = false
+        window.isOpaque = true
+        window.hasShadow = false
+        window.ignoresMouseEvents = true
+        window.isMovable = false
+        window.backgroundColor = .black
+        let imageView = NSImageView(frame: NSRect(origin: .zero, size: rect.size))
+        imageView.imageScaling = .scaleAxesIndependently
+        imageView.autoresizingMask = [.width, .height]
+        window.contentView = imageView
+        return (window, imageView)
+    }
+
+    private static func backdropImage(
+        _ kind: BackdropKind,
+        neutral: RGB,
+        size: CGSize,
+        scale: CGFloat
+    ) -> NSImage? {
+        let width = max(1, Int((size.width * scale).rounded()))
+        let height = max(1, Int((size.height * scale).rounded()))
+        var pixels = [UInt8](repeating: 255, count: width * height * 4)
+        func fill(_ x0: Int, _ y0: Int, _ x1: Int, _ y1: Int, _ value: UInt8) {
+            let minX = max(0, min(width, x0))
+            let maxX = max(0, min(width, x1))
+            let minY = max(0, min(height, y0))
+            let maxY = max(0, min(height, y1))
+            guard minX < maxX, minY < maxY else { return }
+            for y in minY..<maxY {
+                for x in minX..<maxX {
+                    let index = (y * width + x) * 4
+                    pixels[index] = value
+                    pixels[index + 1] = value
+                    pixels[index + 2] = value
+                    pixels[index + 3] = 255
+                }
+            }
         }
+        func fillNeutral() {
+            for index in stride(from: 0, to: pixels.count, by: 4) {
+                pixels[index] = UInt8(max(0, min(255, neutral.r)))
+                pixels[index + 1] = UInt8(max(0, min(255, neutral.g)))
+                pixels[index + 2] = UInt8(max(0, min(255, neutral.b)))
+                pixels[index + 3] = 255
+            }
+        }
+        switch kind {
+        case .neutral:
+            fillNeutral()
+        case .black:
+            fill(0, 0, width, height, 0)
+        case .white:
+            fill(0, 0, width, height, 255)
+        case .busy:
+            // A high-contrast pattern of text-like bars, checker blocks and
+            // shapes that would be obvious if it showed through the panes.
+            fill(0, 0, width, Int(Double(height) * 0.30), 0)
+            for row in 0..<5 {
+                let y = Int(Double(height) * (0.03 + 0.05 * Double(row)))
+                let barHeight = max(2, Int(Double(height) * 0.022))
+                var x = Int(Double(width) * 0.08)
+                for column in 0..<6 {
+                    let barWidth = Int(Double(width) * (0.08 + 0.015 * Double((row * 3 + column) % 5)))
+                    fill(x, y, x + barWidth, y + barHeight, 255)
+                    x += barWidth + Int(Double(width) * 0.018)
+                    if x > width - Int(Double(width) * 0.10) { break }
+                }
+            }
+            let middleTop = Int(Double(height) * 0.30)
+            let middleBottom = Int(Double(height) * 0.64)
+            let cell = max(8, Int(48 * scale))
+            for row in 0...(middleBottom - middleTop) / cell {
+                for column in 0...width / cell {
+                    guard (row + column) % 2 == 0 else { continue }
+                    let x = column * cell
+                    let y = middleTop + row * cell
+                    fill(x, y, x + cell, min(y + cell, middleBottom), 0)
+                }
+            }
+            let bottom = Int(Double(height) * 0.64)
+            fill(0, bottom, width, bottom + max(2, Int(Double(height) * 0.008)), 0)
+            for column in 0..<8 {
+                let x = Int(Double(width) * (0.04 + 0.12 * Double(column)))
+                let blockWidth = Int(Double(width) * 0.06)
+                let top = bottom + Int(Double(height - bottom) * (0.12 + 0.12 * Double(column % 3)))
+                fill(x, top, x + blockWidth, top + Int(Double(height) * 0.12), 0)
+            }
+        }
+        let data = Data(pixels) as CFData
+        guard let provider = CGDataProvider(data: data),
+              let image = CGImage(
+                  width: width,
+                  height: height,
+                  bitsPerComponent: 8,
+                  bitsPerPixel: 32,
+                  bytesPerRow: width * 4,
+                  space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                  bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
+                  provider: provider,
+                  decode: nil,
+                  shouldInterpolate: false,
+                  intent: .defaultIntent
+              )
+        else { return nil }
+        return NSImage(cgImage: image, size: size)
+    }
+
+    private static func captureCompositedWindow(_ window: NSWindow) -> CGImage? {
+        guard let main = NSScreen.screens.first,
+              let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "CGWindowListCreateImage")
+        else { return nil }
+        let frame = window.frame
+        let rect = CGRect(
+            x: frame.minX,
+            y: main.frame.height - frame.maxY,
+            width: frame.width,
+            height: frame.height
+        )
         let function = unsafeBitCast(symbol, to: CaptureFunction.self)
         return function(
-            .null,
-            .optionIncludingWindow,
-            id,
+            rect,
+            .optionOnScreenOnly,
+            CGWindowID(0),
             [.boundsIgnoreFraming, .bestResolution]
         )?.takeRetainedValue()
     }
