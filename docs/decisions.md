@@ -1808,3 +1808,70 @@ alpha now sets the card-to-backdrop relation without a drawn layer.
 
 **Revisit** if AppKit exposes a public way to pin system glass active while
 keeping its edge, or if the system glass look changes in a future release.
+
+## D81 — Deeper dark, lighter light, a 3 % focus step
+
+**Accepted.** The owner said the focused and unfocused panes look almost the
+same, and asked for dark mode about 10 % deeper, light about 10 % lighter, and
+a focus step of about 3 % in both appearances, mirrored (issue #651). This
+overrides the 1 % step from #635 while keeping the system Liquid Glass cards
+from D80.
+
+- **Darker dark.** `Tone.darkSurfaceBlend` moves from 0.05 to 0.15, so
+  `Tone.panePaper` and `Surface.window` both step 15 % from their semantic
+  system tone toward black. `Surface.pane` follows `Tone.panePaper`, and the
+  glass and Paper cards take the darker paper through their existing tokens
+  with no drawn layer.
+- **Lighter light.** `Surface.window`'s light branch keeps its
+  selected-content grey base and lifts `windowLightLift` from 0.22 to 0.32, so
+  the gap moves 10 % of the way from that grey toward the system paper. The
+  pane paper, the accent and the label colours stay put.
+- **Focus step, dark.** `Focus.shadeDark` moves from 0.01 to 0.13, so the
+  focused paper renders 3 sRGB levels deeper than the unfocused paper (22
+  against 25 in the fallback Glass render; 21 against 25 in Paper). The
+  unfocused veil keeps only `Focus.veilDarkShare` (0.20) of its alpha in dark,
+  so it still moves with `pane.dimAmount` without lifting the unfocused paper
+  back toward the old tone.
+- **Focus step, light — mirrored.** The light model is flipped from #635:
+  `Focus.shadeLight` is 0 and `Surface.paneFocused` is the clean system paper,
+  while the unfocused panes carry `Focus.veil` (the window base tone) at
+  `Focus.inactiveDim` (0.35). The focused paper is the brightest and the
+  unfocused panes are 7 levels greyer in the Glass render (8 in Paper), so
+  light reads as "focused = brightest", the mirror of dark's "focused =
+  deepest".
+- **Measured in the offscreen render (`davinci-app-test --design`, three
+  panes, fallback path).** Dark: before base 38, unfocused 30, focused 29;
+  after base 34, unfocused 25, focused 22 (step 3). Light: before base 228,
+  unfocused 252, focused 250; after base 231, unfocused 246, focused 253
+  (step 7; Paper 247 against 255, step 8). The token gap/pane/focused values
+  are dark 34/25/21 (before 38/28/28) and light 231/255/255 (before
+  228/255/253). The rendered Glass tint over black and white keeps the
+  default text at 13.4:1 and 10.5:1 in dark and 10.2:1 and 11.7:1 in light;
+  the 0.58 system glass tint keeps it at 12.3:1 dark and 11.1:1 light over
+  the token base.
+- **Checks.** `focusShadeProblems` is retargeted to the mirrored model: the
+  dark focused paper is strictly darker, the light focused paper is never
+  darker, and both keep their tokens. `focusToneProblems` requires a 2–3
+  level deeper focused fill in dark and a 6–8 level brighter focused fill in
+  light, with the dark title ink at least 10 levels brighter and the light
+  unfocused title at less contrast. A new Increase Contrast check confirms
+  the focus step stays at least as strong when Paper is forced, and the
+  tone-range checks follow the measured 34/25 dark and 231 light values. The
+  contrast check is unchanged and still passes; ANSI entries keep AA on the
+  deeper dark paper.
+- **Unchanged.** `Glass.paneTintAlpha` (0.58), `Glass.paneFocusTintAlphaStep`
+  (0.03), the system glass style, compact spacing, the compact divider,
+  headers, controls, fonts, cursor, window corner, title-bar buttons and the
+  Settings pages.
+
+**Reason.** The owner wants a visibly deeper dark surface, a lighter light
+gap and a focus step that reads at a glance without losing the quiet Apple
+style. Dark keeps the focused pane deepest by shading its own paper; light
+mirrors it by keeping the focused paper clean and greying the unfocused panes
+through the window-base veil. Keeping the dark veil at a share of the dim
+amount leaves the dim setting live while letting the darker paper render about
+10 % deeper and the paper shade own the dark focus step.
+
+**Revisit** if the owner finds the 3-level dark step too strong or too weak,
+or if the light veil should become a separate unfocused-paper token instead of
+the dim amount default.
