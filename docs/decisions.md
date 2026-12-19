@@ -1875,3 +1875,15 @@ amount leaves the dim setting live while letting the darker paper render about
 **Revisit** if the owner finds the 3-level dark step too strong or too weak,
 or if the light veil should become a separate unfocused-paper token instead of
 the dim amount default.
+
+## D83 — Open contributions: no vouching, no required claims
+
+**Accepted. Supersedes D65's vouching.**
+- **No vouch gate.** Anyone may open a pull request. The vouch bot, `.github/VOUCHED.td`, its messages and the Vouch request template are removed. Nothing closes a pull request automatically.
+- **No required claims.** Contributors don't need an assigned or claimed issue. They check for an open pull request on the same work and start.
+- **The owner gates CI and merges.** The maintainer approves CI for every fork pull request, reviews it, and merges it. That replaces vouching as the guard against low-effort or unsafe changes.
+- **Kept from D65:** issues stay actionable, and ideas go to Discussions.
+
+**Reason.** daVinci is a small, new open-source project. Vouching and claim rules made the first contribution feel like paperwork and closed pull requests from people who just wanted to help. Requiring approval before fork CI runs keeps the runners and secrets safe without turning newcomers away.
+
+**Revisit** if review load or spam outgrows one maintainer.

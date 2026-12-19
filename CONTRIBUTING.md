@@ -13,28 +13,19 @@ Most of daVinci is written with coding agents, and that is welcome. The person w
 
 ## First-time contributors
 
-daVinci only accepts pull requests from vouched contributors.
+Everyone is welcome. You don't need permission, an invitation or an assigned issue to start.
 
-1. Open a [Vouch request](https://github.com/aaravbangsmetal/daVinci/issues/new?template=vouch_request.yml).
-2. Say what you want to change and why, in your own words. Keep it brief.
-3. A maintainer adds your handle to [`.github/VOUCHED.td`](.github/VOUCHED.td) when they agree.
-4. From then on your pull requests stay open.
+1. Pick something: an open issue, a bug you hit, or a small improvement.
+2. Fork, branch from `main`, and open a pull request. A draft is fine.
+3. A maintainer approves CI for your pull request, reviews it, and merges it when it's ready.
 
-A pull request from an account that isn't vouched is closed automatically within about 15 minutes, with a comment explaining why. Your branch is untouched. Open the pull request again once you are vouched.
-
-Generated code made plausible-looking but low-effort pull requests cheap to produce, so trust is now earned first rather than assumed.
-
-If you contributed before this system started, you aren't on the list automatically. Ask the same way. Pull requests opened before the start stay open.
-
-## Denounced accounts
-
-Accounts that repeatedly ignore this guide or keep sending low-effort work are denounced: they are listed in [`.github/VOUCHED.td`](.github/VOUCHED.td) with a leading `-`. The bot closes their new issues and pull requests. The list is public, so other projects can reuse it.
+Pull requests stay open while they're being worked on; nothing closes them automatically. If one goes quiet for a long time, a maintainer may ask whether you're still on it before closing it.
 
 ## Quick guide
 
 ### I want to help
 
-Pick an open issue. Every issue in the tracker is ready to work on. Start with a [`good first issue`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [`help wanted`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) filter if you like. Get vouched, then claim the issue as described under [find and claim work](#find-and-claim-work).
+Pick an open issue. Every issue in the tracker is ready to work on. Start with a [`good first issue`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [`help wanted`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) filter if you like. You don't need to be assigned: say on the issue that you're on it if you want, and open a pull request.
 
 ### I found a bug
 
@@ -50,7 +41,7 @@ Start a discussion in [Q&A](https://github.com/aaravbangsmetal/daVinci/discussio
 
 ### I already wrote a change
 
-If an issue exists and you are vouched, open the pull request. If no issue exists, start a discussion that links your branch first. A pull request with no agreed issue may sit or be closed.
+Open the pull request. Link the issue if there is one. For a small fix with no issue, explain the problem in the pull request itself. For a larger feature, a short discussion first saves you from building something that doesn't fit.
 
 ### I found a security problem
 
@@ -64,15 +55,13 @@ The tracker holds only work that is understood and ready to start. A bug with a 
 
 ### A pull request implements an issue
 
-Every pull request links an accepted issue with `Fixes #123`. Pull requests aren't the place to design a feature. Use a discussion and link your branch.
+Link the issue with `Fixes #123` when there is one. Small fixes can stand on their own. Larger features are easier to agree on in a discussion first.
 
-## Find and claim work
+## Find work
 
-1. Look for [`good first issue`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [`help wanted`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22). For a phase task, check its dependencies and make sure nobody has an open PR for its task ID.
-2. Use the existing issue and comment that you are taking it. If someone has already claimed it, pick another issue. If approved work has no issue, open one using the Task template. Feature ideas go to [Discussions](#i-have-an-idea) first. Agree on scope with a maintainer before starting a new feature.
-3. Start a fresh branch from `main`. If you lack write access, push the branch to your fork and open the PR against daVinci's `main`. Open a draft PR early to record the claim.
-
-A claim with no draft PR, commit or comment for 7 days lapses, and anyone can take the issue after saying so on it. Keep at most three open PRs at a time unless a maintainer asks for more.
+1. Look for [`good first issue`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) or [`help wanted`](https://github.com/aaravbangsmetal/daVinci/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22), or any open issue. For a phase task, check its dependencies.
+2. Check whether someone already has an open pull request for it. If they do, pick something else or offer to help on theirs. Saying "I'm on this" on the issue is welcome but not required.
+3. Start a fresh branch from `main`. If you lack write access, push the branch to your fork and open the PR against daVinci's `main`. Opening a draft early lets others see what you're working on.
 
 Use the [issue chooser](https://github.com/aaravbangsmetal/daVinci/issues/new/choose) for bug reports and implementation tasks. Search for duplicates first. Report vulnerabilities privately through [SECURITY.md](SECURITY.md).
 
@@ -80,9 +69,9 @@ Use the [issue chooser](https://github.com/aaravbangsmetal/daVinci/issues/new/ch
 
 - Follow the [PR template](.github/pull_request_template.md). State what changed, why, and how you verified it. Include the phase task ID, base commit, owned paths and interface changes when applicable.
 - Use `Fixes #123` or `Closes #123` in the PR description when merging to `main` should close the issue. Use `Refs #123` for partial work or a related issue that should stay open.
-- Keep blockers and handoff notes on the linked issue or PR. If you stop working on it, say so there so someone else can claim it. Open follow-up issues for work left outside the PR and link them in the PR.
+- Keep blockers and handoff notes on the linked issue or PR. If you stop working on it, say so there so someone else can pick it up. Open follow-up issues for work left outside the PR and link them in the PR.
 - Use [phases](docs/phases.md) to track completed phase tasks and open PRs to track work in progress. Follow [coordination](docs/coordination.md) for ownership and shared contracts.
-- A maintainer approves CI for a first-time contributor's PR. Later PRs run CI on their own.
+- A maintainer approves CI for pull requests from forks, then reviews and merges them.
 
 ## Working with coding agents
 
