@@ -1079,7 +1079,7 @@ enum DesignRenderChecks {
         ]
         let delta = abs(gap.luminance - pane.luminance)
         var problems: [String] = []
-        if delta < 6 {
+        if delta < 3 {
             problems.append(
                 String(format: "gap %@ %.1f, pane %@ %.1f, delta %.1f", gap.hex, gap.luminance, pane.hex, pane.luminance, delta)
             )
@@ -1893,6 +1893,14 @@ enum DesignRenderChecks {
                 }
                 if glass.contentView == nil || glass.contentView?.superview !== glass {
                     problems.append("the pane content is not the glass contentView")
+                }
+                if abs(glassCard.paperLayerAlpha - DesignTokens.Surface.paneGlassTint) > 0.01 {
+                    problems.append(
+                        "the system glass card paper alpha is \(glassCard.paperLayerAlpha), want \(DesignTokens.Surface.paneGlassTint)"
+                    )
+                }
+                if !glassCard.paperCoversCard {
+                    problems.append("the system glass card does not carry the paper inside the glass content view")
                 }
                 let tint = resolvedTintAlpha(glass)
                 let focusedAlpha = min(
@@ -3836,7 +3844,7 @@ enum DesignRenderChecks {
 
     /// Focus tone is a small step in both appearances, mirrored: in dark the
     /// focused fill is 1–2 levels deeper than the unfocused one, and in light
-    /// it is 3–4 levels brighter (the unfocused pane is greyer). In dark the
+    /// it is 4–6 levels brighter (the unfocused pane is greyer). In dark the
     /// focused title ink is also at least 10 levels brighter. The unfocused
     /// veil uses the window base, never black.
     static func focusToneProblems(
@@ -3861,9 +3869,9 @@ enum DesignRenderChecks {
                     String(format: "title ink focused %.1f, unfocused %.1f", focusedInk, unfocusedInk)
                 )
             }
-        } else if !(-4 ... -3).contains(lift) {
+        } else if !(-6 ... -4).contains(lift) {
             problems.append(
-                String(format: "fill focused %.1f, unfocused %.1f, step %.1f (want 3–4 brighter focused)", focusedFill, unfocusedFill, -lift)
+                String(format: "fill focused %.1f, unfocused %.1f, step %.1f (want 4–6 brighter focused)", focusedFill, unfocusedFill, -lift)
             )
         }
         return problems
@@ -4077,10 +4085,11 @@ enum DesignRenderChecks {
         )
     }
 
-    /// The pane paper is the system paper in light and the same paper stepped
-    /// 15 % toward black in dark. The window base keeps the measured gap tone
-    /// with the same dark step and is lifted toward the paper in light, and
-    /// focus moves the paper deeper in dark and brighter in light.
+    /// The pane paper is the system under-page background stepped 15 % toward
+    /// black in dark and the system paper in light. The window base keeps the
+    /// measured gap tone with its smaller dark step and is lifted toward the
+    /// paper in light, and focus moves the paper deeper in dark and brighter
+    /// in light.
     static func toneProblems(_ appearance: Appearance) -> [String] {
         var problems: [String] = []
         func resolved(_ color: NSColor) -> RGB {
@@ -4100,14 +4109,17 @@ enum DesignRenderChecks {
         let focusedPaper = resolved(DesignTokens.Surface.paneFocused)
         print("tone \(appearance.name): gap \(window.hex) \(window.luminance), pane \(pane.hex) \(pane.luminance), focused \(focusedPaper.hex) \(focusedPaper.luminance)")
         if appearance == .dark {
-            // The gap steps 12 % toward black from the system base, landing
-            // near 35–36; the pane keeps its 15 % step near 25.
-            if !(34...36).contains(window.luminance) {
-                problems.append(String(format: "the gap is %.1f, want 34–36", window.luminance))
+            // The gap keeps its small dark step toward black, landing near
+            // 38; the pane paper lands near 34 and the focused paper 1–2
+            // levels deeper.
+            if !(37...39).contains(window.luminance) {
+                problems.append(String(format: "the gap is %.1f, want 37–39", window.luminance))
             }
-            // The pane is the system text background stepped 15 % toward black.
-            if !(23...27).contains(pane.luminance) {
-                problems.append(String(format: "the pane is %.1f, want 23–27", pane.luminance))
+            if !(32...36).contains(pane.luminance) {
+                problems.append(String(format: "the pane is %.1f, want 32–36", pane.luminance))
+            }
+            if !(30...34).contains(focusedPaper.luminance) {
+                problems.append(String(format: "the focused paper is %.1f, want 30–34", focusedPaper.luminance))
             }
         } else {
             if !(241...245).contains(window.luminance) {

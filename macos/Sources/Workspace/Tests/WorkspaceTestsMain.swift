@@ -1530,14 +1530,18 @@ struct WorkspaceTestsMain {
     }
 
     @MainActor
-    private static func sameColor(_ lhs: NSColor?, _ rhs: NSColor?) -> Bool {
+    private static func sameColor(
+        _ lhs: NSColor?,
+        _ rhs: NSColor?,
+        tolerance: CGFloat = 0.01
+    ) -> Bool {
         guard let left = lhs?.usingColorSpace(.sRGB),
               let right = rhs?.usingColorSpace(.sRGB)
         else { return lhs == nil && rhs == nil }
-        return abs(left.redComponent - right.redComponent) < 0.01
-            && abs(left.greenComponent - right.greenComponent) < 0.01
-            && abs(left.blueComponent - right.blueComponent) < 0.01
-            && abs(left.alphaComponent - right.alphaComponent) < 0.01
+        return abs(left.redComponent - right.redComponent) < tolerance
+            && abs(left.greenComponent - right.greenComponent) < tolerance
+            && abs(left.blueComponent - right.blueComponent) < tolerance
+            && abs(left.alphaComponent - right.alphaComponent) < tolerance
     }
 
     @MainActor
@@ -1694,13 +1698,13 @@ struct WorkspaceTestsMain {
             "chrome: focus shades one paper instead of lifting it",
             focused.paperColor == WorkspaceChrome.current.focusedPaper
                 && other.paperColor == WorkspaceChrome.current.panePaper
-                && !sameColor(focused.paperColor, other.paperColor)
+                && !sameColor(focused.paperColor, other.paperColor, tolerance: 0.003)
                 && focusedHeader.luminance < unfocusedHeader.luminance
         )
         let lift = unfocusedHeader.luminance - focusedHeader.luminance
         reporter.check(
             "chrome: the unfocused pane is only slightly lighter",
-            lift >= 4 && lift <= 6.01,
+            lift >= 1 && lift <= 3.01,
             "focused \(focusedHeader.text) unfocused \(unfocusedHeader.text) lift \(lift)"
         )
 
@@ -2118,7 +2122,7 @@ struct WorkspaceTestsMain {
             view.layoutSubtreeIfNeeded()
             defer { window.close() }
 
-            let baseColor = WorkspaceChrome.current.focusVeil
+            let baseColor = WorkspaceChrome.fallbackWindowTone
             view.setWindowBaseForCheck(baseColor, appearance: dark)
             window.displayIfNeeded()
             CATransaction.flush()
@@ -2522,13 +2526,26 @@ struct WorkspaceTestsMain {
         )
         reporter.check(
             "focus: the focused pane is shaded darker than the others",
-            !sameColor(focused.paperColor, unfocused.paperColor)
+            !sameColor(focused.paperColor, unfocused.paperColor, tolerance: 0.003)
                 && focused.paperColor == WorkspaceChrome.current.focusedPaper,
             "\(focused.paperColor) vs \(unfocused.paperColor)"
         )
+        var veilAndBase: (NSColor?, NSColor?) = (nil, nil)
+        NSAppearance(named: .darkAqua)?.performAsCurrentDrawingAppearance {
+            veilAndBase = (
+                WorkspaceChrome.current.focusVeil.usingColorSpace(.sRGB),
+                WorkspaceChrome.fallbackWindowTone.usingColorSpace(.sRGB)
+            )
+        }
+        let veilTone = veilAndBase.0
+        let baseTone = veilAndBase.1
         reporter.check(
-            "focus: the veil is the window base tone",
-            sameColor(WorkspaceChrome.current.focusVeil, WorkspaceChrome.fallbackWindowTone)
+            "focus: the veil is the window base tone at the dark share",
+            veilTone != nil && baseTone != nil
+                && abs((veilTone?.redComponent ?? 1) - (baseTone?.redComponent ?? 0)) < 0.01
+                && abs((veilTone?.greenComponent ?? 1) - (baseTone?.greenComponent ?? 0)) < 0.01
+                && abs((veilTone?.blueComponent ?? 1) - (baseTone?.blueComponent ?? 0)) < 0.01
+                && abs((veilTone?.alphaComponent ?? 0) - 0.20) < 0.01
         )
         reporter.check(
             "focus: the top inset matches the side inset",
