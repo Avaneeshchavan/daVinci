@@ -4,7 +4,7 @@ The UI contract for the macOS app: surfaces, metrics, type, materials and
 motion. A UI change that does not follow it is not ready. The values live in
 [`DesignTokens.swift`](../macos/Sources/DaVinciKit/Design/DesignTokens.swift);
 [`scripts/design-lint`](../scripts/design-lint) enforces the banned patterns.
-The reasons are recorded in [decisions](decisions.md) D34–D38, D45, D47, D78 and D79.
+The reasons are recorded in [decisions](decisions.md) D34–D38, D45, D47, D78–D80.
 
 ## 1. Rules
 
@@ -19,21 +19,24 @@ The reasons are recorded in [decisions](decisions.md) D34–D38, D45, D47, D78 a
 3. **No magic numbers.** Font size, spacing, radius, height, alpha and colour
    come from `DesignTokens.swift`. If a value is missing, add a token and a
    line here in the same PR.
-4. **Panes are tinted glass over a behind-window material.** The window base
-   is a system material behind the content, so it takes the wallpaper tint and
-   keeps one tone when the window is inactive, and the gap around the cards
-   matches it. The default pane material is **Glass**: the card is an
-   `NSVisualEffectView` with `Glass.paneFallbackMaterial`, blending
-   `.behindWindow`, pinned `.active`, and the paper tint at
-   `Surface.paneGlassTint`, so the header and body show the backdrop through
-   one tint and text stays opaque. The system `NSGlassEffectView` is not used
-   for panes: it has no pinned-active state, so its paper dims for a non-key
-   window. **Paper** is the opaque alternative. Reduce Transparency and
-   Increase Contrast fall back to paper. A comfortable card draws the quiet
-   glass rim recipe (D79): a `Glass.paneGlowDepth` inner glow, a top-lit
-   `Glass.paneRimWidth` highlight and a `Glass.paneOuterLineWidth` darker outer
-   line inside the clipped card, on the clipped card layer; compact cards draw
-   no rim. No other hand-drawn glass, gradient, rim, highlight or shadow.
+4. **Comfortable pane cards are system Liquid Glass on macOS 26 and later.**
+   The window base is a system material behind the content, so it takes the
+   wallpaper tint, and the gap around the cards matches it. On macOS 26 and
+   later each comfortable card's surface is the system `NSGlassEffectView`
+   through `GlassSurface`: the header and body go in `contentView`, the card's
+   corner radius in `cornerRadius`, the paper tint at `Glass.paneTintAlpha` in
+   `tintColor`, and clear glass in dark (regular in light) so the card reads
+   slightly darker than the window base. AppKit draws the glass, its edge, its
+   highlight and the light; the card adds no layer, gradient, rim, highlight,
+   shadow or border on top. The owner accepts the system's own non-key window appearance (D80).
+   **Paper** is the opaque alternative. On releases below macOS 26, and in
+   Paper, Reduce Transparency and Increase Contrast, the card uses paper over
+   the behind-window `NSVisualEffectView` with `Glass.paneFallbackMaterial`,
+   blending `.behindWindow`, pinned `.active`, and at most one plain
+   `separatorColor` hairline (`Line.paneEdge`), wider and stronger under
+   Increase Contrast. Compact cards are square, share the split view's one
+   `Line.compactDivider` hairline and draw no edge or glass of their own. No
+   hand-drawn glass, gradient, rim, highlight, shadow or second line.
 5. **Concentric corners.** On macOS 27 and later a pane card asks AppKit for a
    container-concentric radius with `Radius.pane` as the minimum. Earlier
    systems use `Radius.pane`.
@@ -49,14 +52,15 @@ The reasons are recorded in [decisions](decisions.md) D34–D38, D45, D47, D78 a
    `NSColor` outside `effectiveAppearance.performAsCurrentDrawingAppearance`.
 8. **Liquid Glass is the functional layer.** Floating controls and overlays use
    `NSGlassEffectView` with its `contentView` set, through `GlassSurface`.
-   Glass is never a sibling behind content and never sits under terminal text,
-   with one exception: the pane cards use a behind-window material with their
-   tint and the quiet rim layers, not `NSGlassEffectView` (rule 4), because
-   the system glass has no pinned-active state and dims the paper for a
-   non-key window, which breaks the steady-tone rule. Their paper tint keeps
-   text at 7:1, measured in section 2. Floating overlays below macOS 26 use
-   `NSVisualEffectView` with a semantic material. The pane header controls are
-   plain buttons on the pane paper, not glass and not a capsule.
+   Glass is never a sibling behind content. Comfortable pane cards are the one
+   content-layer glass: on macOS 26 and later they use the same system
+   `NSGlassEffectView` with their header and body as `contentView` and the
+   paper tint in `tintColor` (rule 4, D80), so AppKit draws the edge, the
+   highlight and the light, and the measured tint keeps text at 7:1 (section
+   2). Never add layers on top of the glass. Floating overlays and the pane
+   fallback below macOS 26 use `NSVisualEffectView` with a semantic material.
+   The pane header controls are plain buttons on the pane paper, not glass and
+   not a capsule.
 9. **No decorative colour.** Colour comes from the accent, the Settings
    category tiles, connection status dots, program icons and terminal content.
    Chrome is otherwise monochrome.
@@ -105,17 +109,22 @@ the accent and key-window state apply without a token per appearance.
 | `Surface.window` | dark: `NSColor.underPageBackgroundColor` stepped 5% toward black; light: the selected-content grey lifted 22% toward the system paper | the window base and the gap between panes; it is the tone the behind-window material resolves to |
 | `Surface.pane` | light: `NSColor.textBackgroundColor`; dark: `Tone.panePaper` with its 5% step toward black | a pane card's paper and the terminal paper |
 | `Surface.paneFocused` | `Surface.pane` shaded toward black by `Focus.shade` | the focused pane's paper; the other panes keep the plain paper |
-| `Surface.paneGlassTint` | 0.90 | Glass paper alpha inside the behind-window pane material; glyphs stay opaque |
+| `Surface.paneGlassTint` | 0.90 | Glass paper alpha over the behind-window pane material below macOS 26 and in the pre-26 fallback; glyphs stay opaque |
 | `Surface.overlay` | `NSColor.windowBackgroundColor`, `Tone.darkened` | popover/panel base |
 
-In Glass, the card's header and body sit above one paper layer at
-`Surface.paneGlassTint`, and the layer above it is the behind-window material.
-In Paper, the paper is opaque. Reduce Transparency and Increase Contrast use
-Paper. 0.90 is measured: the default text keeps 7:1 over the darkest and the
-brightest test backdrop (section 7), and the material's backdrop shift stays
-visible without a system rim or edge light. The terminal's own palette still
-supplies cell colours, but the paper follows the focus rules in the Panes
-recipe; the card sets it through `TerminalView.surfaceColor`.
+On macOS 26 and later, a comfortable Glass card's header and body sit inside
+the system `NSGlassEffectView`, which applies the paper tint at
+`Glass.paneTintAlpha` (0.58); the system draws the glass and its edge. Below
+macOS 26 and in the pre-26 fallback, the card's header and body sit above one
+paper layer at `Surface.paneGlassTint` (0.90), and the layer below it is the
+behind-window material. In Paper, the paper is opaque. Reduce Transparency and
+Increase Contrast use Paper. 0.90 is measured: the default text keeps 7:1 over
+the darkest and the brightest test backdrop (section 7), and the material's
+backdrop shift stays visible. The system glass tint at 0.58 keeps the default
+text at 12.0:1 dark and 11.0:1 light against the token window base. The
+terminal's own palette still supplies cell colours, but the paper follows the
+focus rules in the Panes recipe; the card sets it through
+`TerminalView.surfaceColor`.
 
 ### Tone
 
@@ -147,70 +156,65 @@ paper itself is the tone.
 
 ### Glass
 
-Glass is the functional layer, so it has a fallback material and the pane
-rim tokens rather than a colour of its own.
+Glass is the functional layer. On macOS 26 and later a comfortable pane card is
+the system `NSGlassEffectView`; below macOS 26 the same surfaces use a semantic
+material. Neither path uses a hand-drawn rim, glow, gradient or second line.
 
 | Token | Value | Use |
 |---|---|---|
 | `Glass.fallbackMaterial` | `NSVisualEffectView.Material.popover` | the pre-26 material behind floating overlays |
-| `Glass.paneFallbackMaterial` | `NSVisualEffectView.Material.underWindowBackground` | the pane material on every release; it samples behind the window like the window base, pinned `.active` so the card keeps one tone when the window is not key |
+| `Glass.paneFallbackMaterial` | `NSVisualEffectView.Material.underWindowBackground` | the comfortable card's behind-window material below macOS 26 and in the pre-26 fallback; it samples behind the window like the window base, pinned `.active` |
 | `Glass.sidebarMaterial` | `NSVisualEffectView.Material.sidebar` | every sidebar column, blending `.behindWindow` so the desktop shows through in light and dark |
+| `Glass.paneTintAlpha` | 0.58 | the paper tint alpha in the system glass card's `tintColor` on macOS 26 and later |
+| `Glass.paneFocusTintAlphaStep` | 0.03 | how much the focused card's glass tint alpha rises, so the focused card renders 1–2 levels darker |
 
-The comfortable pane card's quiet glass rim (D79) is composed from layers
-inside the card's clipped layer: an inner glow that fades inward, a top-lit
-rim highlight and a darker outer line. Compact cards draw no rim.
+The system glass style follows the appearance: `.clear` in dark, `.regular` in
+light. In the measured live key-window capture on macOS 27, `.regular` in dark
+adds a bright frost that renders the card lighter than the base, while
+`.clear` lets the dark paper tint read darker; in light, `.clear` with the
+near-white paper saturates the card to white, while `.regular` keeps the card
+slightly darker than the base. With `Glass.paneTintAlpha` 0.58 and the 0.03
+focused step: dark key window backdrop 40, unfocused card 29 and focused 27
+(72.5% and 67.5%, inside the target's 66–76% of 33–38 against 50); dark
+non-key backdrop 40, cards 22 and 21; light non-key backdrop 246, cards 221
+and 220; light key backdrop 232, both cards 255 because the system glass
+saturates, with focus still marked by the focused title ink. Left-edge scans
+show the system outer line (13 against the 40 dark base and 171 against the
+246 light non-key base); the top edge in dark key is top-lit 116, 78, 45 over
+the first 1.5 pt and fades into the card. The tint keeps the default text at
+12.0:1 dark and 11.0:1 light against the token base.
 
-| Token | Value | Use |
-|---|---|---|
-| `Glass.paneGlowDepth` | 5 | inner glow depth from the rim's inner edge |
-| `Glass.paneRimWidth` | 1 | the rim highlight band, top, bottom and sides |
-| `Glass.paneOuterLineWidth` | 1 | the dark outer line |
-| `Glass.paneGlowTopDark` / `Light` | 0.115 / 0.60 | glow overlay alpha at the top edge |
-| `Glass.paneGlowBottomDark` / `Light` | 0.095 / 0.45 | glow overlay alpha at the bottom edge |
-| `Glass.paneGlowSideDark` / `Light` | 0.085 / 0.35 | glow overlay alpha at the sides |
-| `Glass.paneRimTopDark` / `paneRimBottomDark` / `paneRimSideDark` | 0.25 / 0.23 / 0.11 | white rim highlight alpha in dark; stronger on the top and bottom than the sides |
-| `Glass.paneRimLightTopShade` / `paneRimLightSideShade` | 0.004 / 0.02 | light rim's near-white shades below the paper white, 254 top/bottom and 251 sides |
-| `Glass.paneOuterLineShadeDark` / `Light` | 0.35 / 0.05 | how far the outer line darkens `Surface.window` |
-| `Glass.paneGlowTop` / `Bottom` / `Side` | dynamic | the glow colours resolved from the rows above |
-| `Glass.paneRimTop` / `Bottom` / `Side` | dynamic | the rim colours resolved from the rows above |
-| `Glass.paneOuterLine` | dynamic: `#181818` dark, `#DBDBDB` light | the outer line, darker than the window base |
-| `Glass.paneRimMinimumStepDark` / `Light` | 20 / 1 | render-check floor for the rim's step from the paper |
-| `Glass.paneRimMaximumStepDark` / `Light` | 58 / 8 | render-check ceiling above the paper; keeps the rim below the measured highlight ceiling |
+Below macOS 26, and in Paper, Reduce Transparency and Increase Contrast, the
+card uses the behind-window material (or opaque paper) and draws one plain
+`Line.paneEdge` (0.5 pt) `separatorColor` hairline on its clipped
+continuous-corner layer; Increase Contrast widens it to
+`Line.paneEdgeIncreaseContrast` (1 pt) in
+`Line.paneEdgeIncreaseContrastColor`. No gradient, glow or second line is
+drawn. Compact cards draw no edge at all: the split view's one divider is
+their separation.
 
-Measured in the offscreen render (`davinci-app-test --design`) with three panes:
-the window base is `#262626` (38 levels) in dark and `#E4E4E4` (228) in light.
-The Glass paper is `#1D1D1D` focused and `#1E1E1E` unfocused in dark (29 and 30),
-and `#FAFAFA` focused and `#FCFCFC` unfocused in light (250 and 252); the Paper
-card is `#1C1C1C` in both focus states in dark (28), and `#FDFDFD` focused and
-`#FFFFFF` unfocused in light (253 and 255). The card-to-base step is 8–10 levels
-in dark and 22–27 in light, above the two-level floor.
-The system behind-window material measures `#282828` in dark; the window base
-takes the 5% dark step to `#262626`. The raw light window background moves 15
-levels between macOS 26 and 27, so the gap takes the system selected-content
-grey and lifts it 22% toward the system paper; the result stays in the measured
-228–236 band on both releases.
-The paper tint over a black and a white test backdrop is `#1E1E1E` and
-`#373737` in dark, with the default text at 12.2:1 and 9.1:1; in light it is
-`#E7E7E7` and `#FDFDFD`, at 10.2:1 and 11.6:1. Both backdrops keep 7:1 with the
-0.90 tint. Dark focus: the rendered fill is 34 focused against 35 unfocused,
-a 1-level step; light is 251 against 252, a 2-level step. The first text line's
-glyph top is 3 pt into its cell, so it sits about 45 pt below the pane top with
-the 40 pt header in the live window and the offscreen fixture.
+Measured in the offscreen render (`davinci-app-test --design`) with three panes
+in the fallback path: the window base is `#262626` (38 levels) in dark and
+`#E4E4E4` (228) in light. The Glass paper is `#1D1D1D` focused and `#1E1E1E`
+unfocused in dark (29 and 30), and `#FAFAFA` focused and `#FCFCFC` unfocused in
+light (250 and 252); the Paper card is `#1C1C1C` in both focus states in dark
+(28), and `#FDFDFD` focused and `#FFFFFF` unfocused in light (253 and 255). The
+card-to-base step is 8–10 levels in dark and 22–27 in light. The plain
+hairline measures `#333333` (51) in dark at rest against `#1D1D1D` paper and
+`#262626` backdrop (22 and 13 levels), and `#E1E1E1` (225) in light against
+`#FAFAFA` (250) and `#E4E4E4` (228) (25 and 3 levels); in light plain
+`separatorColor` sits within a few levels of the window base, so the hairline
+reads against the paper. With Increase Contrast the hairline is 1 pt (2 px at
+2×) in `#5D5D5D` / `#B5B5B5`: 65 and 55 levels from paper and backdrop in dark,
+72 and 46 in light.
 
-The rim is measured in the same 3-pane render at 2× (1× agrees within 2 levels).
-In dark Glass the paper is `#1D1D1D` (29); the inner glow rises to `#363636` (54)
-at the top, `#313131` (49) at the bottom and `#303030` (48) at the sides; the rim
-highlight is `#565656` (86) top, `#505050` (80) bottom and `#363636` (54) sides;
-the outer line is `#181818` (24) and the backdrop `#262626` (38). In dark Paper
-the paper is `#1C1C1C` (28), glow 53/48/47, rim 85/80/53, with the same outer
-line and backdrop. In light Glass the paper is `#FAFAFA` (250), the glow
-`#FDFDFD` (253) top and `#FCFCFC` (252) bottom and sides, the rim `#FEFEFE`
-(254) top and bottom and `#FBFBFB` (251) sides, the outer line `#DBDBDB` (219)
-and the backdrop `#E4E4E4` (228). In light Paper the focused paper is `#FDFDFD`
-(253), the glow and top/bottom rim are `#FEFEFE` (254), the rim sides
-`#FBFBFB` (251), with the same outer line and backdrop. The rim is visible but
-quiet in both appearances: within a few levels of the paper in light and never
-a flat uniform line.
+The paper tint over a black and a white test backdrop in the fallback path is
+`#191919` and `#323232` in dark, with the default text at 12.8:1 and 9.7:1; in
+light it is `#E4E4E4` and `#FDFDFD`, at 10.0:1 and 11.6:1. Both backdrops keep
+7:1 with the 0.90 tint. Dark focus: the rendered fill is 29 focused against 30
+unfocused, a 1-level step; light is 250 against 252, a 2-level step. The first
+text line's glyph top is 3 pt into its cell, so it sits about 45 pt below the
+pane top with the 40 pt header in the live window and the offscreen fixture.
 
 ### Fills
 
@@ -657,20 +661,22 @@ row.
 
 | Token | Value | Use |
 |---|---|---|
-| `Line.paneEdge` | 0.5 | the Settings mini-window preview and tile hairline; pane cards use the `Glass` rim |
+| `Line.paneEdge` | 0.5 | the plain `separatorColor` hairline of a comfortable pane card below macOS 26 and in Paper; also the Settings mini-window preview and tile hairline |
 | `Line.compactDivider` | 1 | the one device-pixel `separatorColor` divider between compact panes |
-| `Line.paneEdgeIncreaseContrast` | 1 | Increase Contrast's plain separator pane border |
+| `Line.paneEdgeIncreaseContrast` | 1 | Increase Contrast's wider plain separator pane edge |
 | `Line.paneEdgeIncreaseContrastLabelBlend` | 0.25 | how far Increase Contrast blends the edge from `separatorColor` toward `labelColor` |
 | `Line.paneEdgeIncreaseContrastColor` | dynamic: `separatorColor` blended by `paneEdgeIncreaseContrastLabelBlend` toward `labelColor` | the Increase Contrast pane edge |
 
-There is no separate focus-edge token. Focus comes from the focused paper;
-both focus states share the one quiet glass rim and never use the accent.
+There is no separate focus-edge token. Focus comes from the focused card's
+shaded paper and the glass tint alpha step; the edge never uses the accent.
 
-The comfortable at-rest rim and its measured bands are in the Glass section
-above. Increase Contrast replaces it with `Line.paneEdgeIncreaseContrast`
-(1 pt, 2 pixels at 2×) in `#5D5D5D` in dark (65 levels from the paper and 55
-from the backdrop) and in `#B5B5B5` in light (72 and 46), measured in the same
-3-pane render.
+On macOS 26 and later comfortable cards draw no edge of their own: AppKit's
+system glass draws the edge, highlight and light. Below macOS 26 and in Paper
+the card draws one `Line.paneEdge` `separatorColor` hairline; Increase Contrast
+forces Paper and widens it to `Line.paneEdgeIncreaseContrast` (1 pt, 2 pixels
+at 2×) in `#5D5D5D` in dark (65 levels from the paper and 55 from the
+backdrop) and `#B5B5B5` in light (72 and 46), measured in the same 3-pane
+render.
 
 ### Focus
 
@@ -959,45 +965,46 @@ settles in about 0.4 s; the token is the pace people perceive.
 
 ### Panes
 
-- Every card is a tinted behind-window surface. The header and body sit above
-  one paper layer at `Surface.pane` × `Surface.paneGlassTint`, and below it is
-  an `NSVisualEffectView` with `Glass.paneFallbackMaterial`
-  (`.underWindowBackground`), blending `.behindWindow` and state `.active`.
-  The material samples the desktop behind the window and supplies the backdrop
-  shift, and pinning it active keeps the card tone steady when the window is
-  not key. `NSGlassEffectView` is not used for panes because it has no
-  pinned-active state and dims the paper for a non-key window. No second paper
-  layer is painted in Glass. In Paper the card paints `Surface.pane` opaque.
-  A comfortable card composes its quiet glass rim from layers over the paper
-  (the rim recipe below); no other gradient, rim, highlight or shadow is
-  hand-drawn.
+- A comfortable card is one tinted surface. On macOS 26 and later, in Glass,
+  the surface is the system `NSGlassEffectView` through `GlassSurface`: the
+  header and body are its `contentView`, its `cornerRadius` is `Radius.pane`,
+  its `style` is `.clear` in dark and `.regular` in light, and its `tintColor`
+  is the card's paper at `Glass.paneTintAlpha` (0.58), so AppKit draws the
+  glass, the edge, the highlight and the light. The card adds no layer, gradient, rim, highlight,
+  shadow or border on top. The system's own non-key window appearance is
+  accepted by owner decision (D80). On releases below macOS 26, and in Paper,
+  Reduce Transparency and Increase Contrast, the header and body sit above one
+  paper layer at `Surface.pane` × `Surface.paneGlassTint` over an
+  `NSVisualEffectView` with `Glass.paneFallbackMaterial`
+  (`.underWindowBackground`), blending `.behindWindow` and state `.active`;
+  the card draws at most one plain `separatorColor` hairline. In Paper the
+  card paints `Surface.pane` opaque. Compact cards keep the behind-window
+  material with no edge of their own, so the split view's one divider is never
+  doubled. No hand-drawn glass, gradient, rim, highlight, shadow or second
+  line exists.
 - The focused card paints `Surface.paneFocused`, the pane paper shaded toward
-  black by `Focus.shade`; the unfocused cards paint `Surface.pane` and carry
-  `Focus.veil` (the window base tone) at `Focus.inactiveDim` when two or more
-  panes are visible and Dim inactive panes is on. The rendered body is 1–2
-  levels darker in dark and 1–3 in light. The veil makes the other panes
-  slightly lighter in dark and greyer in light; the focused pane reads as the
-  slightly darker, crisper one, and its text a little brighter. A single pane
-  and the focused pane never dim.
+  black by `Focus.shade`, and its system glass tint alpha rises by
+  `Glass.paneFocusTintAlphaStep`; the unfocused cards paint `Surface.pane` and
+  carry `Focus.veil` (the window base tone) at `Focus.inactiveDim` when two or
+  more panes are visible and Dim inactive panes is on. The rendered body is 1–2 levels darker in dark and 1–3
+  in light. The focused pane reads as the slightly darker, crisper one, and
+  its text a little brighter. A single pane and the focused pane never dim.
 - Comfortable outer gap `Space.paneGap` (6) on all four sides; the gap
   between cards is the same value. Compact (`pane.spacing = compact`) sets
   `Space.paneGapCompact` (0): there is no outer inset or backdrop gap, and
   adjacent cards meet the split view's one `Line.compactDivider`
   device-pixel `separatorColor` hairline. Full screen keeps the same spacing.
-- Every comfortable card draws the quiet glass rim at rest (D79) inside its
-  clipped continuous-corner layer, in Glass and Paper, dark and light at 1× and
-  2×. Going inward from the card edge: a `Glass.paneOuterLineWidth` (1 pt)
-  outer line in `Glass.paneOuterLine` that is darker than `Surface.window`; a
-  `Glass.paneRimWidth` (1 pt) rim highlight in `Glass.paneRimTop` /
-  `paneRimBottom` / `paneRimSide`, top-lit stronger on the top and bottom than
-  on the sides; and a `Glass.paneGlowDepth` (5 pt) `CAGradientLayer` inner glow
-  in `Glass.paneGlowTop` / `paneGlowBottom` / `paneGlowSide` that fades inward
-  from the paper. The rim is visible but never a bright outline. With Increase
-  Contrast the rim is replaced by `Line.paneEdgeIncreaseContrast` (1 pt) in the
-  stronger `Line.paneEdgeIncreaseContrastColor`, and the material still falls
-  back to opaque Paper. Compact cards draw no rim and no edge of their own,
-  including with Increase Contrast, so the split view's one divider line is
-  never doubled. There is no accent focus edge.
+- On macOS 26 and later in Glass a comfortable card draws no edge of its own,
+  dark or light at 1× and 2×: AppKit's `NSGlassEffectView` draws the edge, the
+  highlight and the light, and the card's layer border stays 0. Below macOS 26
+  and in Paper, in both focus states, dark and light at 1× and 2×, the
+  comfortable card draws one `Line.paneEdge` (0.5 pt) `separatorColor` hairline
+  on its clipped continuous-corner layer. With Increase Contrast the card
+  falls back to opaque Paper and the hairline is `Line.paneEdgeIncreaseContrast`
+  (1 pt) in the stronger `Line.paneEdgeIncreaseContrastColor`. Compact cards
+  draw no edge of their own, including with Increase Contrast, so the split
+  view's one divider line is never doubled. There is no accent focus edge and
+  no gradient layer on any card.
 - Corners follow rule 5, with continuous curve. Compact cards are square
   (radius 0) so the inner corners meet the line edge to edge, and the
   window's own corner clips the square outer corners concentrically.
@@ -1828,11 +1835,11 @@ without review. When the baseline is empty, delete it.
   (standard window buttons, title-bar container, toolbar internals).
 - Looking up a view by class name (`className`, `NSStringFromClass`) or
   reading private keys (`value(forKey: "_…")`).
-- Hand-drawn glass, gradients, rims, highlights or shadows on a pane or card,
-  other than the pane card's rim recipe (the `Glass` inner glow, top-lit rim
-  highlight and outer line composed as card layers); Liquid Glass on the header
-  controls or behind terminal text without the measured 7:1 paper tint. Pane
-  cards are the only content-layer glass.
+- Hand-drawn glass, gradients, rims, highlights or shadows on a pane or card.
+  Liquid Glass on the header controls or behind terminal text without the
+  measured 7:1 paper tint. Comfortable pane cards are the only content-layer
+  glass and use the system `NSGlassEffectView` (D80); below macOS 26 and in
+  Paper the card draws at most one plain `separatorColor` hairline.
 - A Settings selected row in the accent blue; a flat or fixed sidebar tile
   (tiles use one system colour's gradient); a settings control that does not
   read and write a real config key.
@@ -1871,12 +1878,12 @@ Every UI change is checked in:
     `Surface.pane`; the rendered focused fill is 1–2 levels darker in dark and
     1–3 in light, its dark title ink at least 10 levels brighter, and the
     light title has less contrast;
-  - every comfortable card draws the quiet glass rim at rest in Paper and
-    Glass, dark and light, at 1× and 2×: the rim exists within the token step
-    range above the paper, the top and bottom highlights are stronger than the
-    sides, and the outer line is darker than the window backdrop; Increase
-    Contrast replaces it with one stronger plain edge, compact spacing draws no
-    rim or card edge, and the bands follow the continuous corner;
+  - every comfortable card below macOS 26 and in Paper draws one plain
+    `separatorColor` hairline at rest, dark and light, at 1× and 2×, uniform on
+    all four sides and distinct from the paper, with no gradient layer;
+    Increase Contrast forces Paper and widens and strengthens the hairline,
+    compact spacing draws no edge, and the hairline follows the continuous
+    corner;
   - every header is 40 pt with a 13 pt medium title and a 13 pt regular path;
     the leading slot starts above column 0 and sits in no capsule;
   - the four controls are 22 pt with 11 pt symbols, visible on the focused pane
@@ -1891,15 +1898,22 @@ Every UI change is checked in:
     directions at rest for the 1-, 2- and 4-pane windows in light and dark at
     1× and 2×, failing an edge that differs from `Space.paneGap` by more than
     0.5 pt;
-  - an installed pane card over a plain ground draws the same quiet rim bands
-    with a visible inner glow, a top-lit highlight and an outer line darker
-    than the ground, and paints a body tone of its own in light and dark, so a
-    surface that a WindowServer edge or an inactive wash replaces is caught;
+  - an installed pane card over a plain ground in the fallback path draws the
+    one plain separator hairline, uniform on all four sides and distinct from
+    the paper, paints a body tone of its own in light and dark, and installs no
+    gradient layer, so a surface that a WindowServer edge or an inactive wash
+    replaces is caught;
   - over a black and a white test backdrop the rendered Glass body shifts by
     at least 12 luminance levels while the default text stays at or above 7:1
     on both;
-  - the installed pane material is the behind-window material in the `.active`
-    state, and two non-key renders of the card keep one tone within 2 levels;
+  - on macOS 26 and later a comfortable Glass card installs the system
+    `NSGlassEffectView` with the content in `contentView`, the card radius,
+    clear style in dark and regular in light, and the paper tint at
+    `Glass.paneTintAlpha` with the focused step, and draws no border or
+    gradient layer; the fallback below macOS 26
+    is the behind-window material in the `.active` state with one plain
+    `separatorColor` hairline; Paper and Reduce Transparency install no
+    material; compact keeps the fallback material with no edge;
   - Settings uses the 220 pt sidebar, 32 pt rows, 20 pt tiles, the unified
     toolbar's Back/Forward group, the live Server status row, and the grey
     `Color.settingsSelection` with no accent hue.

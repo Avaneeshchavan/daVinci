@@ -1740,3 +1740,71 @@ a fixed colour.
 
 **Revisit** if AppKit exposes a public glass state that pins the tone active
 and gives a top-lit rim, so the system view can replace the layer recipe.
+
+## D80 — Pane cards use the system Liquid Glass
+
+**Accepted.** The owner called the hand-drawn rim from #648 a hardcoded shadow
+that looked very bad and asked for Apple's default Liquid Glass behaviour
+instead. This overrides two earlier rules: the steady-tone rule for non-key
+windows (design rule 4, rule 8 and the Panes recipe) and D79's quiet-rim
+layer recipe. The owner accepts the system's default Liquid Glass appearance,
+including how the system draws glass in a non-key window.
+
+- **System glass.** On macOS 26 and later a comfortable Glass card's surface
+  is `NSGlassEffectView` through `GlassSurface.makePane`: the header and body
+  are its `contentView`, `cornerRadius` is the card radius, the style is
+  `.clear` in dark and `.regular` in light, and `tintColor` is the card's
+  paper at `Glass.paneTintAlpha` (0.58). The card does not clip the glass view
+  with its layer, so the system edge light just outside the glass frame stays
+  visible; the focus veil follows the same radius. The card adds no layer,
+  gradient, rim, highlight, shadow or border; AppKit draws the glass and its
+  edge. No `NSGlassEffectContainerView` is installed: the header says its
+  default spacing of zero only batches similar glass views and avoids merging,
+  so the cards stay independent surfaces in the split tree. Compact cards keep
+  the behind-window material with no edge, so the split view's one divider is
+  never doubled.
+- **Style and tone.** In the live key-window capture on macOS 27, `.regular`
+  in dark adds a bright frost that renders the card lighter than the base,
+  and `.clear` in light saturates to white; `.clear` in dark and `.regular` in
+  light keep the paper tint darker than the base. With
+  `Glass.paneTintAlpha` 0.58, the dark key window measures backdrop 40,
+  unfocused 29 and focused 27 (72.5% and 67.5%, inside the target's 66–76% of
+  33–38 against 50); dark non-key is 22/21 against 40; light non-key is
+  221/220 against 246; light key is 255 against 232, where the system glass
+  saturates to white. The left edge shows the system outer line (13 on the
+  dark base, 171 on the light non-key base), and the dark top edge is top-lit
+  116, 78, 45 over the first 1.5 pt. The tint keeps the default text at
+  12.0:1 dark and 11.0:1 light over the token base; the pre-26 fallback keeps
+  the 0.90 tint and its 7:1 floor over black and white test backdrops.
+- **Focus.** System glass flattens small tint-colour differences, so the
+  focused card's `tintColor` also raises its alpha by
+  `Glass.paneFocusTintAlphaStep` (0.03). Both styles darken as the tint alpha
+  rises, so the focused card measures 1–2 levels darker in the dark key and
+  non-key captures and in the light non-key capture; in the light key capture
+  both cards saturate to white and focus reads through the focused title ink.
+  `Surface.paneFocused`, `Focus.shade`, `Focus.inactiveDim` and `Focus.veil`
+  are unchanged; `focusShadeProblems` and `focusToneProblems` pass.
+- **Below macOS 26 and Paper.** Keep the behind-window `NSVisualEffectView`
+  with `Glass.paneFallbackMaterial` pinned `.active`, plus at most one plain
+  `separatorColor` hairline (`Line.paneEdge`, 0.5 pt) on the clipped
+  continuous-corner card layer. Paper, Reduce Transparency and Increase
+  Contrast use opaque paper with the same one hairline; Increase Contrast
+  widens it to `Line.paneEdgeIncreaseContrast` (1 pt) in
+  `Line.paneEdgeIncreaseContrastColor`. No gradient, glow or second line.
+  Compact cards draw no edge.
+- **Removed.** `WorkspacePaneRimStyle`, `WorkspacePaneRimRenderer`, the inner
+  glow, rim and outer-line layers, and every `Glass.paneGlow*`,
+  `Glass.paneRim*` and `Glass.paneOuterLine*` token and design text. The
+  render checks that measured those bands are replaced by plain-hairline and
+  system-glass surface checks.
+- **Non-key window.** `NSGlassEffectView` has no pinned-active state, so the
+  card's tone follows the system's own non-key treatment. That is accepted by
+  owner decision; the fallback material below macOS 26 stays pinned active.
+
+**Reason.** The target edge is AppKit's Liquid Glass edge: thin, top-lit, soft
+on the sides and drawn by the system. Composing a glow, highlight and outer
+line by hand produced the wide bright band the owner rejected, and the tint's
+alpha now sets the card-to-backdrop relation without a drawn layer.
+
+**Revisit** if AppKit exposes a public way to pin system glass active while
+keeping its edge, or if the system glass look changes in a future release.
