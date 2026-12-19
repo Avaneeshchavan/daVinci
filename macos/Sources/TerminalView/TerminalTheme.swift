@@ -181,24 +181,25 @@ public enum Tone {
     public static let darkSurfaceBlend: CGFloat = 0.15
 
     /// The dark appearance's step toward black for the gap and window base.
-    /// At 12 % the gap sits 1–2 levels above the unfocused paper without
+    /// At 6 % the gap sits 3–5 levels above the unfocused paper without
     /// moving the paper itself.
-    public static let darkGapBlend: CGFloat = 0.12
+    public static let darkGapBlend: CGFloat = 0.06
 
     /// The pane paper both the chrome and the terminal use. It is the system
-    /// text background in light, and that paper stepped toward black by
-    /// `darkSurfaceBlend` in dark, so the terminal and the card report one
-    /// paper and a program's colour query matches the viewer's surface.
+    /// text background in light, and in dark the system under-page background
+    /// stepped toward black by `darkSurfaceBlend`, so the terminal and the
+    /// card report one paper and a program's colour query matches the viewer's
+    /// surface.
     public static var panePaper: NSColor {
         NSColor(name: nil) { appearance in
             var resolved = NSColor.textBackgroundColor
             appearance.performAsCurrentDrawingAppearance {
-                let paper = NSColor.textBackgroundColor
                 guard appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua else {
-                    resolved = paper
+                    resolved = NSColor.textBackgroundColor
                     return
                 }
-                resolved = paper.blended(withFraction: darkSurfaceBlend, of: .black) ?? paper
+                let base = NSColor.underPageBackgroundColor
+                resolved = base.blended(withFraction: darkSurfaceBlend, of: .black) ?? base
             }
             return resolved
         }
