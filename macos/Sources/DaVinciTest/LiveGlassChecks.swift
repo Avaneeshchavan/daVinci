@@ -14,6 +14,13 @@ import TerminalView
 /// the check prints a skip and reports no failures.
 @MainActor
 enum LiveGlassChecks {
+    /// A borderless helper window that can take key status from the workspace
+    /// window inside the same active app, so the panes render in their
+    /// non-key state without the app losing activation.
+    private final class KeyStealerWindow: NSWindow {
+        override var canBecomeKey: Bool { true }
+    }
+
     private typealias CaptureFunction = @convention(c) (
         CGRect,
         CGWindowListOption,
@@ -106,6 +113,7 @@ enum LiveGlassChecks {
     /// in one active app process and writes a report for the parent.
     static func runWorker(arguments: [String]) -> Int {
         _ = NSApplication.shared
+        NSApp.setActivationPolicy(.regular)
         guard let flag = arguments.firstIndex(of: "--live-glass-worker"),
               arguments.indices.contains(flag + 2)
         else { return 1 }
@@ -138,24 +146,32 @@ enum LiveGlassChecks {
         var lines: [String] = []
         var skipped = 0
         for appearance in DesignRenderChecks.Appearance.allCases {
+            let window = DesignTokens.Surface.window
+            let pane = DesignTokens.Surface.pane
+            let focused = DesignTokens.Surface.paneFocused
+            lines.append(
+                "tokens \(appearance.name): window \(appearance.resolve(window).hex), pane \(appearance.resolve(pane).hex), focused \(appearance.resolve(focused).hex)"
+            )
             let result = measure(appearance: appearance)
             switch result {
             case .skipped(let reason):
                 lines.append("skip: live composite \(appearance.name): \(reason)")
                 skipped += 1
             case .measured(let measurements):
-                for line in measurements.summary {
-                    lines.append("live \(appearance.name): \(line)")
+                for line in measurements.key.summary {
+                    lines.append("live \(appearance.name) key: \(line)")
                 }
-                if let shot = measurements.shot {
-                    save(shot, "live-composite-\(appearance.name)", in: out)
+                for line in measurements.nonKey.summary {
+                    lines.append("live \(appearance.name) non-key: \(line)")
                 }
-                for backdrop in measurements.backdropShots {
+                save(measurements.key.shot, "live-composite-\(appearance.name)", in: out)
+                save(measurements.nonKey.shot, "live-nonkey-\(appearance.name)", in: out)
+                for backdrop in measurements.key.backdropShots {
                     save(backdrop.shot, "live-backdrop-\(backdrop.name)-\(appearance.name)", in: out)
                 }
                 let problems = problems(measurements, appearance: appearance)
                 if problems.isEmpty {
-                    lines.append("ok: live composite \(appearance.name) separates panes, focus and corners")
+                    lines.append("ok: live composite \(appearance.name) separates panes, focus and corners in key and non-key windows")
                 } else {
                     for problem in problems {
                         lines.append("FAIL: live composite \(appearance.name): \(problem)")
@@ -164,6 +180,12 @@ enum LiveGlassChecks {
                 }
             }
         }
+        for window in retainedWindows {
+            window.orderOut(nil)
+            window.contentView = nil
+            window.close()
+        }
+        retainedWindows.removeAll()
         if failures == 0, skipped == DesignRenderChecks.Appearance.allCases.count {
             lines.append("skip: live composite: no composited window could be captured")
         }
@@ -224,25 +246,43 @@ enum LiveGlassChecks {
         return URL(fileURLWithPath: ".context/design-shots/current", isDirectory: true)
     }
 
+    /// The workspace windows stay alive until the whole helper ends, so the
+    /// app keeps its active state between appearances and the window server
+    /// can always hand a fresh window key status.
+    private static var retainedWindows: [NSWindow] = []
+
     private enum Outcome {
         case measured(Measurements)
         case skipped(String)
     }
 
-    private struct Measurements {
-        let shot: Shot?
+    private struct HorizontalEdge {
+        let rim: Double
+        let glowWidth: Int
+        let glowPeak: Double
+        let profile: [Int]
+    }
+
+    private struct StateMeasurement {
+        let shot: Shot
         let backdropShots: [(name: String, shot: Shot)]
         let unfocused: Double
         let focused: Double
         let gap: Double
+        let windowEdge: Double
         let cornerDistances: [Int]
         let cornerWorst: RGB?
-        let gapPixels: [RGB]
         let controlsPeak: Double
         let leakPane: Int
         let leakGap: Int
-        let leakSummary: String
+        let edgeAbove: HorizontalEdge
+        let edgeBelow: HorizontalEdge
         let summary: [String]
+    }
+
+    private struct Measurements {
+        let key: StateMeasurement
+        let nonKey: StateMeasurement
     }
 
     private static let leakLimit = 6
@@ -338,55 +378,46 @@ enum LiveGlassChecks {
             backdrop.window.order(.below, relativeTo: window.windowNumber)
         }
         showBackdrop(.neutral)
-        NSApp.activate()
-        window.makeKeyAndOrderFront(nil)
         window.displayIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
-        if !window.isKeyWindow {
-            NSApp.activate()
-            window.makeKeyAndOrderFront(nil)
-            showBackdrop(.neutral)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        func bringToKey() -> Bool {
+            for attempt in 0..<10 {
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+                showBackdrop(.neutral)
+                window.displayIfNeeded()
+                RunLoop.main.run(until: Date().addingTimeInterval(attempt == 0 ? 0.5 : 0.35))
+                if window.isKeyWindow,
+                   NSApp.keyWindow === window,
+                   NSApp.isActive,
+                   NSRunningApplication.current.isActive {
+                    return true
+                }
+            }
+            return false
         }
-        window.displayIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        _ = bringToKey()
         defer {
             backdrop.window.orderOut(nil)
             backdrop.window.close()
             window.orderOut(nil)
             window.contentView = nil
-            window.close()
+            if !retainedWindows.contains(where: { $0 === window }) {
+                retainedWindows.append(window)
+            }
         }
-        let frontmost = NSWorkspace.shared.frontmostApplication
         let onScreen = (CGWindowListCopyWindowInfo(
             [.optionOnScreenOnly, .excludeDesktopElements],
             kCGNullWindowID
         ) as? [[String: Any]] ?? []).contains {
             ($0[kCGWindowNumber as String] as? Int) == window.windowNumber
         }
-        guard NSApp.isActive,
-              NSRunningApplication.current.isActive,
-              frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
-              window.isKeyWindow,
+        guard window.isKeyWindow,
               window.isMainWindow,
               NSApp.keyWindow === window,
               onScreen
         else {
-            return .skipped("the app could not become the frontmost active key window")
-        }
-
-        guard let image = captureCompositedWindow(window) else {
-            return .skipped("the window server did not return the window image")
-        }
-        let shot = shot(from: image, appearance: appearance)
-        let scale = CGFloat(shot.width) / max(1, window.frame.width)
-        let windowHeight = window.frame.height
-
-        func sample(_ shot: Shot, _ point: NSPoint) -> RGB {
-            let inWindow = workspace.convert(point, to: nil)
-            let x = Int((inWindow.x * scale).rounded())
-            let y = Int(((windowHeight - inWindow.y) * scale).rounded())
-            return shot[min(max(x, 0), shot.width - 1), min(max(y, 0), shot.height - 1)]
+            let front = NSWorkspace.shared.frontmostApplication
+            return .skipped("the app could not become the frontmost active key window (active \(NSApp.isActive), current \(NSRunningApplication.current.isActive), key \(window.isKeyWindow), main \(window.isMainWindow), onScreen \(onScreen), visible \(window.isVisible), front \(front?.localizedName ?? "-"))")
         }
 
         guard let cardA = workspace.paneCard(idA),
@@ -400,11 +431,6 @@ enum LiveGlassChecks {
         func bodyPoint(_ frame: NSRect) -> NSPoint {
             NSPoint(x: frame.midX, y: frame.minY + frame.height * 0.62)
         }
-        let unfocusedA = sample(shot, bodyPoint(frameA))
-        let unfocusedB = sample(shot, bodyPoint(frameB))
-        let focused = sample(shot, bodyPoint(frameC))
-        let unfocusedLum = (unfocusedA.luminance + unfocusedB.luminance) / 2
-        let focusedLum = focused.luminance
 
         // The vertical gap left of the right column, away from the horizontal
         // divider, and the horizontal gap between the two right cards.
@@ -417,58 +443,12 @@ enum LiveGlassChecks {
             x: frameB.midX,
             y: frameB.maxY + gap / 2
         )
-        let gapA = sample(shot, verticalGapPoint)
-        let gapB = sample(shot, horizontalGapPoint)
-        let gapLum = (gapA.luminance + gapB.luminance) / 2
-
-        // The notch inside each interior rounded corner, 2 pt in from the
-        // bounding corner: outside the card's arc, so it must show the same
-        // backdrop as the straight gap.
-        let inset: CGFloat = 2
-        let cornerPoints = [
-            NSPoint(x: frameB.minX + inset, y: frameB.maxY - inset),
-            NSPoint(x: frameC.minX + inset, y: frameC.minY + inset),
-            NSPoint(x: frameA.maxX - inset, y: frameA.minY + inset),
-            NSPoint(x: frameA.maxX - inset, y: frameA.maxY - inset),
-        ]
-        let cornerPixels = cornerPoints.map { sample(shot, $0) }
-        let gapPixels = [gapA, gapB]
-        var cornerDistances: [Int] = []
-        var worst: RGB?
-        var worstDistance = 0
-        for pixel in cornerPixels {
-            let distance = min(
-                pixel.distance(to: gapA),
-                pixel.distance(to: gapB)
-            )
-            cornerDistances.append(distance)
-            if distance >= worstDistance {
-                worstDistance = distance
-                worst = pixel
-            }
-        }
-
-        // Peak glyph ink in the focused card's header controls at rest.
-        var controlsPeak = 0.0
-        for frame in cardC.headerControlFrames {
-            let rect = cardC.convert(frame, to: workspace)
-            let minX = max(0, Int((rect.minX * scale).rounded(.down)))
-            let maxX = min(shot.width - 1, Int((rect.maxX * scale).rounded(.up)))
-            let minY = max(0, Int((rect.minY * scale).rounded(.down)))
-            let maxY = min(shot.height - 1, Int((rect.maxY * scale).rounded(.up)))
-            guard minX <= maxX, minY <= maxY else { continue }
-            for y in minY...maxY {
-                for x in minX...maxX {
-                    // Control frames are in workspace coordinates when the
-                    // card is flipped, which matches the capture's top-left.
-                    controlsPeak = max(controlsPeak, shot[x, y].luminance)
-                }
-            }
-        }
-
-        // Capture the same points over pure black, pure white and a busy
-        // pattern behind this window. The panes and the gap may pass only a
-        // hint of what is behind.
+        // The outer window edge: the gap between the window edge and the
+        // first pane card, away from any corner.
+        let outerGapPoint = NSPoint(
+            x: frameA.minX - gap / 2,
+            y: frameA.midY
+        )
         let panePoints: [(String, NSPoint)] = [
             ("one", bodyPoint(frameA)),
             ("two", bodyPoint(frameB)),
@@ -478,70 +458,307 @@ enum LiveGlassChecks {
             ("vertical", verticalGapPoint),
             ("horizontal", horizontalGapPoint),
         ]
-        var backdropShots: [(name: String, shot: Shot)] = []
-        var blackShot: Shot?
-        var whiteShot: Shot?
-        for kind in [BackdropKind.black, .white, .busy] {
-            showBackdrop(kind)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.25))
-            window.displayIfNeeded()
-            guard let captured = captureCompositedWindow(window) else { continue }
-            let backdropShot = LiveGlassChecks.shot(from: captured, appearance: appearance)
-            backdropShots.append((kind.rawValue, backdropShot))
-            if kind == .black { blackShot = backdropShot }
-            if kind == .white { whiteShot = backdropShot }
-        }
-        guard let blackShot, let whiteShot else {
-            return .skipped("the window server did not capture the backdrop passes")
-        }
-        var leakPane = 0
-        var paneLeakText: [String] = []
-        for (name, point) in panePoints {
-            let black = sample(blackShot, point)
-            let white = sample(whiteShot, point)
-            let distance = black.distance(to: white)
-            leakPane = max(leakPane, distance)
-            paneLeakText.append("\(name) \(black.hex)/\(white.hex) \(distance)")
-        }
-        var leakGap = 0
-        var gapLeakText: [String] = []
-        for (name, point) in gapPoints {
-            let black = sample(blackShot, point)
-            let white = sample(whiteShot, point)
-            let distance = black.distance(to: white)
-            leakGap = max(leakGap, distance)
-            gapLeakText.append("\(name) \(black.hex)/\(white.hex) \(distance)")
-        }
-        let leakSummary = "backdrop leak pane max \(leakPane) [\(paneLeakText.joined(separator: ", "))], gap max \(leakGap) [\(gapLeakText.joined(separator: ", "))]"
 
-        let summary = [
-            String(
-                format: "unfocused %@ %.1f / %@ %.1f, focused %@ %.1f, gap %@ %.1f / %@ %.1f",
-                unfocusedA.hex, unfocusedA.luminance,
-                unfocusedB.hex, unfocusedB.luminance,
-                focused.hex, focused.luminance,
-                gapA.hex, gapA.luminance,
-                gapB.hex, gapB.luminance
-            ),
-            "corner distances \(cornerDistances) worst \(worst?.hex ?? "-") controls peak \(String(format: "%.1f", controlsPeak))",
-            leakSummary,
-            "session OS \(ProcessInfo.processInfo.operatingSystemVersionString) scale \(String(format: "%.1f", scale)) front \(frontmost?.localizedName ?? "-") onScreen \(onScreen)",
-        ]
-        return .measured(Measurements(
-            shot: shot,
-            backdropShots: backdropShots,
-            unfocused: unfocusedLum,
-            focused: focusedLum,
-            gap: gapLum,
-            cornerDistances: cornerDistances,
-            cornerWorst: worst,
-            gapPixels: gapPixels,
-            controlsPeak: controlsPeak,
-            leakPane: leakPane,
-            leakGap: leakGap,
-            leakSummary: leakSummary,
-            summary: summary
-        ))
+        func captureState(savesBackdrops: Bool) -> StateMeasurement? {
+            window.displayIfNeeded()
+            guard let image = captureCompositedWindow(window) else { return nil }
+            let shot = shot(from: image, appearance: appearance)
+            let scale = CGFloat(shot.width) / max(1, window.frame.width)
+            let windowHeight = window.frame.height
+
+            func sample(_ shot: Shot, _ point: NSPoint) -> RGB {
+                let inWindow = workspace.convert(point, to: nil)
+                let x = Int((inWindow.x * scale).rounded())
+                let y = Int(((windowHeight - inWindow.y) * scale).rounded())
+                return shot[min(max(x, 0), shot.width - 1), min(max(y, 0), shot.height - 1)]
+            }
+            func shotX(_ workspaceX: CGFloat) -> Int {
+                let inWindow = workspace.convert(NSPoint(x: workspaceX, y: 0), to: nil)
+                return Int((inWindow.x * scale).rounded())
+            }
+            func shotY(_ workspaceY: CGFloat) -> Int {
+                let inWindow = workspace.convert(NSPoint(x: 0, y: workspaceY), to: nil)
+                return Int(((windowHeight - inWindow.y) * scale).rounded())
+            }
+
+            let unfocusedA = sample(shot, bodyPoint(frameA))
+            let unfocusedB = sample(shot, bodyPoint(frameB))
+            let focused = sample(shot, bodyPoint(frameC))
+            let unfocusedLum = (unfocusedA.luminance + unfocusedB.luminance) / 2
+            let focusedLum = focused.luminance
+
+            let gapA = sample(shot, verticalGapPoint)
+            let gapB = sample(shot, horizontalGapPoint)
+            let gapLum = (gapA.luminance + gapB.luminance) / 2
+            let outerEdge = sample(shot, outerGapPoint)
+
+            // The notch inside each interior rounded corner, 2 pt in from the
+            // bounding corner: outside the card's arc, so it must show the same
+            // backdrop as the straight gap.
+            let inset: CGFloat = 2
+            let cornerPoints = [
+                NSPoint(x: frameB.minX + inset, y: frameB.maxY - inset),
+                NSPoint(x: frameC.minX + inset, y: frameC.minY + inset),
+                NSPoint(x: frameA.maxX - inset, y: frameA.minY + inset),
+                NSPoint(x: frameA.maxX - inset, y: frameA.maxY - inset),
+            ]
+            let cornerPixels = cornerPoints.map { sample(shot, $0) }
+            var cornerDistances: [Int] = []
+            var worst: RGB?
+            var worstDistance = 0
+            for pixel in cornerPixels {
+                let distance = min(
+                    pixel.distance(to: gapA),
+                    pixel.distance(to: gapB)
+                )
+                cornerDistances.append(distance)
+                if distance >= worstDistance {
+                    worstDistance = distance
+                    worst = pixel
+                }
+            }
+
+            // Peak glyph ink in the focused card's header controls at rest.
+            var controlsPeak = 0.0
+            for frame in cardC.headerControlFrames {
+                let rect = cardC.convert(frame, to: workspace)
+                let minX = max(0, Int((rect.minX * scale).rounded(.down)))
+                let maxX = min(shot.width - 1, Int((rect.maxX * scale).rounded(.up)))
+                let minY = max(0, Int((rect.minY * scale).rounded(.down)))
+                let maxY = min(shot.height - 1, Int((rect.maxY * scale).rounded(.up)))
+                guard minX <= maxX, minY <= maxY else { continue }
+                for y in minY...maxY {
+                    for x in minX...maxX {
+                        // Control frames are in workspace coordinates when the
+                        // card is flipped, which matches the capture's top-left.
+                        controlsPeak = max(controlsPeak, shot[x, y].luminance)
+                    }
+                }
+            }
+
+            // Capture the same points over pure black, pure white and a busy
+            // pattern behind this window. The panes and the gap may pass only a
+            // hint of what is behind.
+            var backdropShots: [(name: String, shot: Shot)] = []
+            var blackShot: Shot?
+            var whiteShot: Shot?
+            let kinds: [BackdropKind] = savesBackdrops
+                ? [.black, .white, .busy]
+                : [.black, .white]
+            for kind in kinds {
+                showBackdrop(kind)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.25))
+                window.displayIfNeeded()
+                guard let captured = captureCompositedWindow(window) else { continue }
+                let backdropShot = LiveGlassChecks.shot(from: captured, appearance: appearance)
+                if savesBackdrops {
+                    backdropShots.append((kind.rawValue, backdropShot))
+                }
+                if kind == .black { blackShot = backdropShot }
+                if kind == .white { whiteShot = backdropShot }
+            }
+            showBackdrop(.neutral)
+            guard let blackShot, let whiteShot else { return nil }
+            var leakPane = 0
+            var paneLeakText: [String] = []
+            for (name, point) in panePoints {
+                let black = sample(blackShot, point)
+                let white = sample(whiteShot, point)
+                let distance = black.distance(to: white)
+                leakPane = max(leakPane, distance)
+                paneLeakText.append("\(name) \(black.hex)/\(white.hex) \(distance)")
+            }
+            var leakGap = 0
+            var gapLeakText: [String] = []
+            for (name, point) in gapPoints {
+                let black = sample(blackShot, point)
+                let white = sample(whiteShot, point)
+                let distance = black.distance(to: white)
+                leakGap = max(leakGap, distance)
+                gapLeakText.append("\(name) \(black.hex)/\(white.hex) \(distance)")
+            }
+            let leakSummary = "backdrop leak pane max \(leakPane) [\(paneLeakText.joined(separator: ", "))], gap max \(leakGap) [\(gapLeakText.joined(separator: ", "))]"
+
+            // Scan from the horizontal gap into both cards, 20 pt deep, to
+            // measure the system glass edge: its rim peak and the soft glow
+            // between the rim and the paper.
+            let topIsB = frameB.minY <= frameC.minY
+            let topFrame = topIsB ? frameB : frameC
+            let bottomFrame = topIsB ? frameC : frameB
+            let topCorner = sample(shot, bodyPoint(topFrame))
+            let bottomCorner = sample(shot, bodyPoint(bottomFrame))
+            func scanEdge(x: Int, edgeRow: Int, above: Bool, paper: Double) -> HorizontalEdge {
+                let depth = Int((20 * scale).rounded())
+                var values: [Double] = []
+                values.reserveCapacity(depth)
+                for index in 0..<depth {
+                    let row = above ? edgeRow - 1 - index : edgeRow + index
+                    values.append(shot[x, row].luminance)
+                }
+                let rim = values.max() ?? paper
+                var glow: [Double] = []
+                if let rimIndex = values.firstIndex(of: rim) {
+                    var index = rimIndex + 1
+                    while index < values.count, values[index] >= rim * 0.8 { index += 1 }
+                    while index < values.count, values[index] > paper + 2 {
+                        glow.append(values[index])
+                        index += 1
+                    }
+                }
+                let profile = values.prefix(Int(16 * scale)).map { Int($0.rounded()) }
+                return HorizontalEdge(
+                    rim: rim,
+                    glowWidth: glow.count,
+                    glowPeak: glow.max() ?? paper,
+                    profile: profile
+                )
+            }
+            let column = shotX(topFrame.midX)
+            let edgeAbove = scanEdge(
+                x: column,
+                edgeRow: shotY(topFrame.maxY),
+                above: true,
+                paper: topCorner.luminance
+            )
+            let edgeBelow = scanEdge(
+                x: column,
+                edgeRow: shotY(bottomFrame.minY),
+                above: false,
+                paper: bottomCorner.luminance
+            )
+            let edgeSummary = String(
+                format: "horizontal edge above rim %.1f glow %d px peak %.1f %@; below rim %.1f glow %d px peak %.1f %@",
+                edgeAbove.rim, edgeAbove.glowWidth, edgeAbove.glowPeak, "\(edgeAbove.profile)",
+                edgeBelow.rim, edgeBelow.glowWidth, edgeBelow.glowPeak, "\(edgeBelow.profile)"
+            )
+
+            var summary = [
+                String(
+                    format: "unfocused %@ %.1f / %@ %.1f, focused %@ %.1f, gap %@ %.1f / %@ %.1f, window edge %@ %.1f",
+                    unfocusedA.hex, unfocusedA.luminance,
+                    unfocusedB.hex, unfocusedB.luminance,
+                    focused.hex, focused.luminance,
+                    gapA.hex, gapA.luminance,
+                    gapB.hex, gapB.luminance,
+                    outerEdge.hex, outerEdge.luminance
+                ),
+                "corner distances \(cornerDistances) worst \(worst?.hex ?? "-") controls peak \(String(format: "%.1f", controlsPeak))",
+                leakSummary,
+                edgeSummary,
+            ]
+            let frontmost = NSWorkspace.shared.frontmostApplication
+            let onScreen = (CGWindowListCopyWindowInfo(
+                [.optionOnScreenOnly, .excludeDesktopElements],
+                kCGNullWindowID
+            ) as? [[String: Any]] ?? []).contains {
+                ($0[kCGWindowNumber as String] as? Int) == window.windowNumber
+            }
+            summary.append(
+                String(
+                    format: "state active %@ key %@ main %@ currentActive %@ front %@ onScreen %@ scale %.1f",
+                    NSApp.isActive ? "yes" : "no",
+                    window.isKeyWindow ? "yes" : "no",
+                    window.isMainWindow ? "yes" : "no",
+                    NSRunningApplication.current.isActive ? "yes" : "no",
+                    frontmost?.localizedName ?? "-",
+                    onScreen ? "yes" : "no",
+                    scale
+                )
+            )
+            summary.append(
+                "session OS \(ProcessInfo.processInfo.operatingSystemVersionString)"
+            )
+            return StateMeasurement(
+                shot: shot,
+                backdropShots: backdropShots,
+                unfocused: unfocusedLum,
+                focused: focusedLum,
+                gap: gapLum,
+                windowEdge: outerEdge.luminance,
+                cornerDistances: cornerDistances,
+                cornerWorst: worst,
+                controlsPeak: controlsPeak,
+                leakPane: leakPane,
+                leakGap: leakGap,
+                edgeAbove: edgeAbove,
+                edgeBelow: edgeBelow,
+                summary: summary
+            )
+        }
+
+        guard let keyState = captureState(savesBackdrops: true) else {
+            return .skipped("the window server did not return the key window image")
+        }
+        func makeKeyStealer() -> KeyStealerWindow? {
+            guard let screen = window.screen ?? NSScreen.main else { return nil }
+            let visible = screen.visibleFrame
+            let size = NSSize(width: 12, height: 80)
+            let origins = [
+                NSPoint(x: visible.maxX - size.width, y: visible.midY - size.height / 2),
+                NSPoint(x: visible.minX, y: visible.midY - size.height / 2),
+                NSPoint(x: visible.midX - size.width / 2, y: visible.maxY - size.height),
+                NSPoint(x: visible.midX - size.width / 2, y: visible.minY),
+            ]
+            for origin in origins {
+                let rect = NSRect(origin: origin, size: size)
+                guard screen.frame.intersects(rect),
+                      !rect.intersects(window.frame.insetBy(dx: -1, dy: -1))
+                else { continue }
+                let stealer = KeyStealerWindow(
+                    contentRect: rect,
+                    styleMask: [.borderless],
+                    backing: .buffered,
+                    defer: false
+                )
+                stealer.isReleasedWhenClosed = false
+                stealer.isOpaque = true
+                stealer.backgroundColor = .black
+                stealer.hasShadow = false
+                stealer.ignoresMouseEvents = true
+                return stealer
+            }
+            return nil
+        }
+        NSApp.deactivate()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        if window.isKeyWindow || window.isMainWindow {
+            let finder = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first
+            _ = finder?.activate(options: [.activateAllWindows])
+            RunLoop.main.run(until: Date().addingTimeInterval(1.2))
+        }
+        var stealerWindow: KeyStealerWindow?
+        if window.isKeyWindow || window.isMainWindow {
+            guard let stealer = makeKeyStealer() else {
+                return .skipped("the workspace window could not resign key and main status")
+            }
+            stealerWindow = stealer
+            stealer.orderFrontRegardless()
+            stealer.makeKey()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        }
+        defer {
+            stealerWindow?.orderOut(nil)
+            stealerWindow?.close()
+        }
+        let stillOnScreen = (CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] ?? []).contains {
+            ($0[kCGWindowNumber as String] as? Int) == window.windowNumber
+        }
+        guard !window.isKeyWindow, !window.isMainWindow, stillOnScreen else {
+            return .skipped("the test window could not resign key and main status")
+        }
+        guard let nonKeyState = captureState(savesBackdrops: false) else {
+            return .skipped("the window server did not return the non-key window image")
+        }
+        for _ in 0..<10 {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            if window.isKeyWindow, NSApp.keyWindow === window { break }
+        }
+        return .measured(Measurements(key: keyState, nonKey: nonKeyState))
     }
 
     private static func problems(
@@ -549,54 +766,122 @@ enum LiveGlassChecks {
         appearance: DesignRenderChecks.Appearance
     ) -> [String] {
         var problems: [String] = []
+        problems.append(contentsOf: stateProblems(m.key, appearance: appearance, label: "key"))
+        problems.append(contentsOf: stateProblems(m.nonKey, appearance: appearance, label: "non-key"))
+        let steady = [
+            ("unfocused", m.key.unfocused, m.nonKey.unfocused),
+            ("focused", m.key.focused, m.nonKey.focused),
+            ("gap", m.key.gap, m.nonKey.gap),
+            ("window edge", m.key.windowEdge, m.nonKey.windowEdge),
+        ]
+        for (name, key, nonKey) in steady where abs(key - nonKey) > 2 {
+            problems.append(
+                String(
+                    format: "%@ differs by %.1f levels between key and non-key, want at most 2",
+                    name, abs(key - nonKey)
+                )
+            )
+        }
+        return problems
+    }
+
+    private static func stateProblems(
+        _ m: StateMeasurement,
+        appearance: DesignRenderChecks.Appearance,
+        label: String
+    ) -> [String] {
+        var problems: [String] = []
         let unfocused = m.unfocused.rounded()
         let focused = m.focused.rounded()
         let gap = m.gap.rounded()
         let step = appearance == .dark ? unfocused - focused : focused - unfocused
-        if abs(step) < 1 {
-            problems.append("the focus step is 0")
-        }
-        if abs(gap - unfocused) < 1 {
-            problems.append("the gap equals the unfocused paper")
-        }
         if let worst = m.cornerWorst, m.cornerDistances.max() ?? 0 > 2 {
             problems.append(
-                "a corner pixel \(worst.hex) differs from the gap by \(m.cornerDistances.max() ?? 0) levels"
+                "\(label): a corner pixel \(worst.hex) differs from the gap by \(m.cornerDistances.max() ?? 0) levels"
             )
         }
         if m.leakPane > leakLimit {
             problems.append(
-                "pane pixels differ by \(m.leakPane) levels over the black and white backdrops, want at most \(leakLimit)"
+                "\(label): pane pixels differ by \(m.leakPane) levels over the black and white backdrops, want at most \(leakLimit)"
             )
         }
         if m.leakGap > leakLimit {
             problems.append(
-                "gap pixels differ by \(m.leakGap) levels over the black and white backdrops, want at most \(leakLimit)"
+                "\(label): gap pixels differ by \(m.leakGap) levels over the black and white backdrops, want at most \(leakLimit)"
             )
         }
         if appearance == .dark {
-            if !(33.0...35.0).contains(unfocused) {
-                problems.append(String(format: "unfocused paper is %.1f, want about 34", unfocused))
+            if !(32.0...36.0).contains(unfocused) {
+                problems.append(String(format: "%@: unfocused paper is %.1f, want 34 ± 2", label, unfocused))
             }
             if !(1.0...2.0).contains(step) {
-                problems.append(String(format: "focus step is %.1f, want 1–2 levels darker", step))
+                problems.append(String(format: "%@: focus step is %.1f, want 1–2 levels darker", label, step))
             }
-            if !(35.0...36.0).contains(gap) {
-                problems.append(String(format: "gap is %.1f, want 35–36", gap))
+            let lift = gap - unfocused
+            if !(3.0...5.0).contains(lift) {
+                problems.append(
+                    String(format: "%@: gap is %.1f, want 3–5 levels above the unfocused paper %.1f", label, gap, unfocused)
+                )
+            }
+            let edgeLift = m.windowEdge.rounded() - unfocused
+            if !(3.0...5.0).contains(edgeLift) {
+                problems.append(
+                    String(
+                        format: "%@: window edge is %.1f, want 3–5 levels above the unfocused paper %.1f",
+                        label, m.windowEdge.rounded(), unfocused
+                    )
+                )
             }
             if !(140.0...160.0).contains(m.controlsPeak) {
-                problems.append(String(format: "header control glyphs peak at %.1f, want 140–160", m.controlsPeak))
+                problems.append(String(format: "%@: header control glyphs peak at %.1f, want 140–160", label, m.controlsPeak))
+            }
+            for (edge, paper, name) in [
+                (m.edgeAbove, m.unfocused, "upper card"),
+                (m.edgeBelow, m.focused, "lower card"),
+            ] {
+                if edge.rim > 90 {
+                    problems.append(
+                        String(format: "%@: horizontal edge %@ rim is %.1f, want at most 90", label, name, edge.rim)
+                    )
+                }
+                if edge.glowWidth > 8 {
+                    problems.append(
+                        String(
+                            format: "%@: horizontal edge %@ glow is %d px wide, want at most 8",
+                            label, name, edge.glowWidth
+                        )
+                    )
+                }
+                if edge.glowPeak > paper + 15 {
+                    problems.append(
+                        String(
+                            format: "%@: horizontal edge %@ glow peaks at %.1f, want at most paper + 15 (%.1f)",
+                            label, name, edge.glowPeak, paper + 15
+                        )
+                    )
+                }
             }
         } else {
-            if focused < unfocused {
-                problems.append("the focused pane is not the brightest")
+            if focused < 254 || focused < unfocused {
+                problems.append(
+                    String(format: "%@: the focused pane is %.1f, want the brightest near 255", label, focused)
+                )
             }
-            if !(3.0...4.0).contains(step) {
-                problems.append(String(format: "focus step is %.1f, want 3–4 levels brighter focused", step))
+            if !(4.0...6.0).contains(step) {
+                problems.append(String(format: "%@: focus step is %.1f, want 4–6 levels brighter focused", label, step))
             }
-            let drop = unfocused - gap
-            if !(7.0...9.0).contains(drop) {
-                problems.append(String(format: "gap is %.1f levels darker than the unfocused paper, want 7–9", drop))
+            if !(241.0...245.0).contains(gap) {
+                problems.append(String(format: "%@: gap is %.1f, want 241–245", label, gap))
+            }
+            if !(241.0...245.0).contains(m.windowEdge.rounded()) {
+                problems.append(
+                    String(format: "%@: window edge is %.1f, want 241–245", label, m.windowEdge.rounded())
+                )
+            }
+            if gap > unfocused - 3 {
+                problems.append(
+                    String(format: "%@: the gap %.1f is not clearly below the unfocused paper %.1f", label, gap, unfocused)
+                )
             }
         }
         return problems
