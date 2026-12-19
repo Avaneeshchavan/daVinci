@@ -49,8 +49,11 @@ public struct WorkspaceChrome: @unchecked Sendable {
     /// The paper alpha inside a Glass card's behind-window material below
     /// macOS 26 and in the pre-26 fallback.
     public var paneTintAlpha: CGFloat
-    /// The paper tint alpha of the system glass card on macOS 26 and later.
+    /// The paper tint alpha of the system glass card on macOS 26 and later
+    /// in light.
     public var paneGlassTintAlpha: CGFloat
+    /// The paper tint alpha of the system glass card in dark.
+    public var paneGlassTintAlphaDark: CGFloat
     /// How much the focused card's system glass tint alpha steps so the
     /// rendered focused card stays 1–2 levels darker than an unfocused one.
     public var paneGlassFocusTintStep: CGFloat
@@ -98,6 +101,7 @@ public struct WorkspaceChrome: @unchecked Sendable {
         focusedPaper: NSColor,
         paneTintAlpha: CGFloat,
         paneGlassTintAlpha: CGFloat,
+        paneGlassTintAlphaDark: CGFloat,
         paneGlassFocusTintStep: CGFloat,
         makePaneSurface: @escaping @MainActor (NSView, CGFloat, NSColor) -> WorkspacePaneSurface,
         headerControlHover: CGFloat,
@@ -132,6 +136,7 @@ public struct WorkspaceChrome: @unchecked Sendable {
         self.focusedPaper = focusedPaper
         self.paneTintAlpha = paneTintAlpha
         self.paneGlassTintAlpha = paneGlassTintAlpha
+        self.paneGlassTintAlphaDark = paneGlassTintAlphaDark
         self.paneGlassFocusTintStep = paneGlassFocusTintStep
         self.makePaneSurface = makePaneSurface
         self.headerControlHover = headerControlHover
@@ -168,8 +173,9 @@ public struct WorkspaceChrome: @unchecked Sendable {
         windowBaseAlpha: 0.15,
         panePaper: fallbackPanePaper,
         focusedPaper: fallbackFocusedPaper,
-        paneTintAlpha: 0.80,
-        paneGlassTintAlpha: 0.45,
+        paneTintAlpha: 0.90,
+        paneGlassTintAlpha: 0.90,
+        paneGlassTintAlphaDark: 0.49,
         paneGlassFocusTintStep: 0.04,
         makePaneSurface: { _, radius, _ in
             let fallback = NSVisualEffectView()
@@ -835,10 +841,13 @@ final class WorkspacePaneCardView: NSView {
 
     private func resolvedGlassTint() -> NSColor {
         let chrome = WorkspaceChrome.current
-        // Both styles darken as the tint alpha rises, so the focused card's
-        // step is added in dark and light.
+        // System clear glass darkens as the tint alpha rises in dark, so the
+        // dark appearance keeps the measured alpha while light carries the
+        // high near-opaque tint. The focused card adds its small step to both.
+        let dark = isDarkAppearance()
         let step = isActive ? chrome.paneGlassFocusTintStep : 0
-        let alpha = min(1, max(0, chrome.paneGlassTintAlpha + step))
+        let base = dark ? chrome.paneGlassTintAlphaDark : chrome.paneGlassTintAlpha
+        let alpha = min(1, max(0, base + step))
         var tint = paperColor.withAlphaComponent(alpha)
         effectiveAppearance.performAsCurrentDrawingAppearance {
             tint = paperColor.withAlphaComponent(alpha).usingColorSpace(.sRGB) ?? tint

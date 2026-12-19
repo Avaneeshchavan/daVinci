@@ -51,9 +51,9 @@ public enum DesignTokens {
         /// for the light gap: 66 % lands the gap at the measured 243 against
         /// the white pane paper.
         private static let windowLightLift: CGFloat = 0.66
-        /// The alpha of the behind-window material over the window's
+        /// The alpha of the behind-window material over the window's opaque
         /// `Surface.window` base, so the gap takes the token tone while a
-        /// little of the system material's wallpaper tint stays visible.
+        /// little of the system material's tone stays visible.
         public static let windowBaseAlpha: CGFloat = 0.15
         /// A pane's paper when it is not focused, and the base of Paper. It is
         /// the system paper in light and `Tone.panePaper`, the system paper
@@ -67,13 +67,13 @@ public enum DesignTokens {
         public static var paneFocused: NSColor { Focus.shadedPaper }
         /// Panels and popovers.
         public static var overlay: NSColor { Tone.darkened(.windowBackgroundColor) }
-        /// The pane paper's alpha inside the glass card. The behind-window
-        /// material supplies the rim-free surface and the backdrop shift; this
-        /// tint keeps the paper and text legible. 0.80 is 10 % more translucent
-        /// than the previous 0.90 and still keeps the default text above 7:1
-        /// over the darkest and the brightest test backdrop; the measurement
-        /// is in `docs/design.md`.
-        public static let paneGlassTint: CGFloat = 0.80
+        /// The pane paper's alpha inside the glass card below macOS 26 and in
+        /// the pre-26 fallback. The behind-window material supplies the
+        /// rim-free surface and the backdrop shift; this near-opaque tint
+        /// keeps the paper and text legible. 0.90 keeps the default text above
+        /// 7:1 over the darkest and the brightest test backdrop; the
+        /// measurement is in `docs/design.md`.
+        public static let paneGlassTint: CGFloat = 0.90
     }
 
     /// Glass is the functional layer. On macOS 26 and later a comfortable
@@ -96,12 +96,17 @@ public enum DesignTokens {
         public static var sidebarMaterial: NSVisualEffectView.Material { .sidebar }
 
         /// The paper tint alpha of the system glass card on macOS 26 and
-        /// later. Clear glass with this tint carries the paper in both
-        /// appearances: the live dark composite measures 34 unfocused and 32
-        /// focused against the 36 gap, and light measures 252 unfocused and
-        /// 255 focused against the 244 gap. Measured in `docs/design.md` and
-        /// D82.
-        public static let paneTintAlpha: CGFloat = 0.49
+        /// later in light. Clear glass with a high tint keeps the paper
+        /// near-solid without the regular-style halo; the live light composite
+        /// measures 252 unfocused and 255 focused against the 244 gap.
+        /// Measured in `docs/design.md` and D84.
+        public static let paneTintAlpha: CGFloat = 0.90
+        /// The paper tint alpha of the system glass card in dark. On macOS 27
+        /// clear glass darkens as the tint alpha rises, so 0.49 is the
+        /// measured value that keeps 34 unfocused and 32 focused against the
+        /// 36 gap, and keeps the default text above 7:1. Measured in
+        /// `docs/design.md` and D84.
+        public static let paneTintAlphaDark: CGFloat = 0.49
         /// How much the focused card's system glass tint moves the alpha. Both
         /// styles darken as the tint alpha rises, so the focused step adds this
         /// to render the focused card 1–2 levels darker. Measured in

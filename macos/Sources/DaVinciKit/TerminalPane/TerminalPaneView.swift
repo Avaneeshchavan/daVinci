@@ -722,6 +722,7 @@ extension WorkspaceChrome {
             focusedPaper: tokens.Surface.paneFocused,
             paneTintAlpha: tokens.Surface.paneGlassTint,
             paneGlassTintAlpha: tokens.Glass.paneTintAlpha,
+            paneGlassTintAlphaDark: tokens.Glass.paneTintAlphaDark,
             paneGlassFocusTintStep: tokens.Glass.paneFocusTintAlphaStep,
             makePaneSurface: { content, radius, tint in
                 GlassSurface.makePane(content: content, cornerRadius: radius, tint: tint)
