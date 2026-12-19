@@ -176,14 +176,14 @@ public enum Tone {
     public static let minimumTextContrast: Double = 4.5
 
     /// The dark appearance's one further step toward black for the pane paper
-    /// and the window base: both move 5 % toward black, so the whole app
-    /// reads slightly deeper while the light appearance stays untouched.
-    public static let darkSurfaceBlend: CGFloat = 0.05
+    /// and the window base: both move 15 % toward black, so the whole app
+    /// reads deeper while the light appearance stays untouched.
+    public static let darkSurfaceBlend: CGFloat = 0.15
 
     /// The pane paper both the chrome and the terminal use. It is the system
-    /// text background in light, and that paper stepped 5 % toward black in
-    /// dark, so the terminal and the card report one paper and a program's
-    /// colour query matches the viewer's surface.
+    /// text background in light, and that paper stepped toward black by
+    /// `darkSurfaceBlend` in dark, so the terminal and the card report one
+    /// paper and a program's colour query matches the viewer's surface.
     public static var panePaper: NSColor {
         NSColor(name: nil) { appearance in
             var resolved = NSColor.textBackgroundColor

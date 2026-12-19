@@ -20,11 +20,11 @@ public enum DesignTokens {
     public enum Surface {
         /// The window behind the pane cards and the gap between them. In dark
         /// the system's under-page background is the measured tone of the
-        /// behind-window material, stepped 5 % toward black (`Tone.darkSurfaceBlend`)
-        /// so the whole app reads slightly deeper; in light the system window
-        /// background is the darker base the cards sit on. Both are semantic
-        /// colours, so Increase Contrast and the appearance apply without a
-        /// fixed value.
+        /// behind-window material, stepped toward black by `Tone.darkSurfaceBlend`
+        /// so the whole app reads deeper; in light the selected-content grey is
+        /// lifted toward the system paper by `windowLightLift`, a darker base
+        /// the cards sit on. Both are semantic colours, so Increase Contrast
+        /// and the appearance apply without a fixed value.
         public static var window: NSColor {
             NSColor(name: nil) { appearance in
                 var result = NSColor.windowBackgroundColor
@@ -39,8 +39,8 @@ public enum DesignTokens {
                             .usingColorSpace(.sRGB) {
                         // The raw system window background moves by 15 levels
                         // between macOS 26 and 27. The selected-content grey
-                        // lifted a little toward the system paper stays in the
-                        // measured 228–236 band on both.
+                        // lifted toward the system paper stays in the measured
+                        // 229–235 band on both.
                         result = selected.blended(withFraction: windowLightLift, of: paper) ?? selected
                     }
                 }
@@ -48,16 +48,18 @@ public enum DesignTokens {
             }
         }
         /// The share of the system paper mixed into the selected-content grey
-        /// for the light gap.
-        private static let windowLightLift: CGFloat = 0.22
+        /// for the light gap: 32 % lifts the gap 10 % of the way from the
+        /// selected grey toward the system paper.
+        private static let windowLightLift: CGFloat = 0.32
         /// A pane's paper when it is not focused, and the base of Paper. It is
-        /// the system paper itself; the pane takes no dark step deeper than the
-        /// system surface, so the terminal paper and the card report one tone.
+        /// the system paper in light and `Tone.panePaper`, the system paper
+        /// stepped toward black by `Tone.darkSurfaceBlend`, in dark, so the
+        /// terminal paper and the card report one tone.
         public static var pane: NSColor { Tone.panePaper }
-        /// The focused pane's paper: the pane paper shaded by `Focus.shade`.
-        /// It is darker than the unfocused paper in both appearances, and the
-        /// unfocused pane still carries the veil, so focus reads as a quiet
-        /// tone step rather than a lifted sheet.
+        /// The focused pane's paper: the pane paper shaded by `Focus.shadeDark`
+        /// in dark, and the clean pane paper in light where the unfocused panes
+        /// carry the veil instead. The focused pane is the deepest in dark and
+        /// the brightest in light.
         public static var paneFocused: NSColor { Focus.shadedPaper }
         /// Panels and popovers.
         public static var overlay: NSColor { Tone.darkened(.windowBackgroundColor) }
@@ -403,38 +405,61 @@ public enum DesignTokens {
     // MARK: Focus
 
     public enum Focus {
-        /// No veil over an unfocused pane: the owner wants its neighbours
-        /// almost the same tone as the focused one, a hair lighter. The one
-        /// step that marks focus is the focused paper's shade below.
-        public static let inactiveDim: CGFloat = 0
-        /// How far the focused paper moves toward black. The two appearances
-        /// have different paper brightness, so one fraction cannot produce the
-        /// same rendered step in both; each value is measured against the
-        /// design backdrop: 1 % in both, which renders 1 level darker in dark
-        /// and 2 in light with no veil, so a neighbour reads a hair lighter.
-        public static let shadeDark: CGFloat = 0.01
-        public static let shadeLight: CGFloat = 0.01
-        /// The focused paper: the pane paper shaded toward black. It resolves
-        /// inside the appearance so light and dark both keep the measured
-        /// step, and Increase Contrast keeps it at least as strong.
+        /// The veil over an unfocused pane. In light it lands the unfocused
+        /// paper 6–8 levels below the white focused paper; in dark the veil
+        /// keeps `veilDarkShare` of it so the unfocused paper stays about
+        /// 10 % deeper than the previous build and the dim amount still
+        /// moves it.
+        public static let inactiveDim: CGFloat = 0.35
+        /// The share of the dim veil dark keeps. The focused paper's own
+        /// shade marks focus in dark, so the veil there is only the quiet
+        /// lift toward the window base.
+        public static let veilDarkShare: CGFloat = 0.20
+        /// How far the focused paper moves toward black in dark. Measured on
+        /// the fallback glass path with `veilDarkShare`: 13 % lands 3 sRGB
+        /// levels deeper than the unfocused paper, and the Paper path is at
+        /// least as strong with Increase Contrast.
+        public static let shadeDark: CGFloat = 0.13
+        /// Light focus is carried by the veil over the unfocused panes; the
+        /// focused pane stays the clean, bright paper, so it is never shaded.
+        /// Kept as a zero token so the two appearances read side by side.
+        public static let shadeLight: CGFloat = 0
+        /// The focused paper: the pane paper shaded toward black in dark and
+        /// left the clean system paper in light. It resolves inside the
+        /// appearance so light and dark both keep the measured step, and
+        /// Increase Contrast keeps it at least as strong.
         public static var shadedPaper: NSColor {
             NSColor(name: nil) { appearance in
-                var result = Surface.pane
+                var result = NSColor.textBackgroundColor
                 appearance.performAsCurrentDrawingAppearance {
                     let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                    result = Surface.pane.blended(
-                        withFraction: dark ? shadeDark : shadeLight,
-                        of: .black
-                    ) ?? Surface.pane
+                    let fraction = dark ? shadeDark : shadeLight
+                    if fraction > 0 {
+                        result = Surface.pane.blended(withFraction: fraction, of: .black)
+                            ?? NSColor.textBackgroundColor
+                    } else {
+                        result = NSColor.textBackgroundColor
+                    }
                 }
                 return result
             }
         }
         /// The veil is the window base tone, the same dynamic colour as the
-        /// gap. Over the pane paper it makes an unfocused pane slightly
-        /// lighter in dark, and greyer in light, so the focused pane reads as
-        /// the slightly darker, crisper one.
-        public static var veil: NSColor { Surface.window }
+        /// gap. In light it makes an unfocused pane greyer; in dark it keeps
+        /// only `veilDarkShare` of that tone so the focused shade still sets
+        /// the step. The focused pane is the deepest in dark and the brightest
+        /// in light.
+        public static var veil: NSColor {
+            NSColor(name: nil) { appearance in
+                var result = NSColor.windowBackgroundColor
+                appearance.performAsCurrentDrawingAppearance {
+                    let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    let base = NSColor(cgColor: Surface.window.cgColor) ?? Surface.window
+                    result = dark ? base.withAlphaComponent(veilDarkShare) : base
+                }
+                return result
+            }
+        }
     }
 
     // MARK: Icons
