@@ -41,19 +41,45 @@ public enum GlassSurface {
     }
 
     /// A pane card's surface. It fills its host and keeps the card's header
-    /// and body together; the card paints the paper tint itself.
+    /// and body together.
     ///
-    /// Panes use the behind-window material on every macOS version, never the
-    /// system glass. The system glass draws its specular edge on its horizontal
-    /// sides only, which makes a stacked gap read wider than a side-by-side
-    /// one, and it dims the paper when the window resigns key. The material is
-    /// pinned active and the card tints it once, so the tone follows the
-    /// system appearance rather than the window's key state.
+    /// A comfortable card on macOS 26 and later is the system
+    /// `NSGlassEffectView`: it takes the content in `contentView`, takes the
+    /// corner radius and the paper tint, and draws the glass and its edge
+    /// itself. Compact cards are square and share the split view's one
+    /// divider, so they keep the behind-window material with no edge of their
+    /// own. Below macOS 26 the same material is the fallback and the card
+    /// draws one plain separator hairline.
     public static func makePane(
         content: NSView,
         cornerRadius: CGFloat,
         tint: NSColor?
     ) -> WorkspacePaneSurface {
+        #if compiler(>=6.2)
+        if #available(macOS 26.0, *), !forcesFallback, cornerRadius > 0 {
+            let glass = NSGlassEffectView()
+            glass.cornerRadius = cornerRadius
+            glass.tintColor = tint
+            // The card resolves the style per appearance: clear in dark so
+            // the tint reads darker than the base, regular in light so the
+            // near-white paper still reads slightly darker than the base.
+            glass.style = .clear
+            glass.contentView = content
+            pin(content, to: glass)
+            glass.setAccessibilityElement(false)
+            return WorkspacePaneSurface(
+                view: glass,
+                appliesTint: true,
+                installsContent: true,
+                isSystemGlass: true,
+                updateTint: { [weak glass] color in glass?.tintColor = color },
+                updateCornerRadius: { [weak glass] radius in glass?.cornerRadius = radius },
+                updateDarkGlassStyle: { [weak glass] dark in
+                    glass?.style = dark ? .clear : .regular
+                }
+            )
+        }
+        #endif
         let fallback = NSVisualEffectView()
         fallback.material = DesignRules.paneFallbackMaterial
         fallback.blendingMode = .behindWindow

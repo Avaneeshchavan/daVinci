@@ -69,141 +69,37 @@ public enum DesignTokens {
         public static let paneGlassTint: CGFloat = 0.90
     }
 
-    /// Glass is the functional layer. Below macOS 26 the same surfaces use
-    /// these semantic materials. The comfortable pane card composes its quiet
-    /// glass rim from these measured rim tokens and layers; the compact card
-    /// shares the split view's one divider and draws no rim.
+    /// Glass is the functional layer. On macOS 26 and later a comfortable
+    /// pane card is the system `NSGlassEffectView`; below macOS 26 the same
+    /// surfaces use these semantic materials. Compact cards share the split
+    /// view's one divider and draw no edge of their own.
     public enum Glass {
         /// Floating overlays that sit over the app's content.
         public static var fallbackMaterial: NSVisualEffectView.Material { .popover }
-        /// The pane card's one material on every macOS version. It samples the
-        /// desktop behind the window like the window base does, so the card
-        /// keeps a steady tone and shows the backdrop through its paper. The
-        /// system glass is not used for panes: it has no pinned-active state
-        /// and dims the paper when the window is not key, so the tone would
-        /// follow the window instead of staying steady.
+        /// The pane card's behind-window material below macOS 26 and in the
+        /// pre-26 fallback. It samples the desktop behind the window like the
+        /// window base does, so the card keeps a steady tone and shows the
+        /// backdrop through its paper. On macOS 26 and later a comfortable
+        /// card uses the system `NSGlassEffectView` instead, and the owner
+        /// accepts the system's non-key behaviour (D80).
         public static var paneFallbackMaterial: NSVisualEffectView.Material { .underWindowBackground }
         /// Every sidebar column. It blends behind the window, so the desktop
         /// shows through as it does in the system's own sidebars, in light and
         /// dark.
         public static var sidebarMaterial: NSVisualEffectView.Material { .sidebar }
 
-        // MARK: Pane rim
-
-        /// The comfortable card's quiet glass rim: an inner glow that rises
-        /// toward the edge, a top-lit rim highlight, and a darker outer line.
-        /// Every value is measured in `docs/design.md` and D79.
-        public static let paneGlowDepth: CGFloat = 5
-        public static let paneRimWidth: CGFloat = 1
-        public static let paneOuterLineWidth: CGFloat = 1
-        /// Glow overlay alpha, resolved against the pane paper: stronger on
-        /// the top edge than the bottom and the sides.
-        public static let paneGlowTopDark: CGFloat = 0.115
-        public static let paneGlowTopLight: CGFloat = 0.60
-        public static let paneGlowBottomDark: CGFloat = 0.095
-        public static let paneGlowBottomLight: CGFloat = 0.45
-        public static let paneGlowSideDark: CGFloat = 0.085
-        public static let paneGlowSideLight: CGFloat = 0.35
-        /// Rim highlight: a white overlay in dark, and a near-white tone in
-        /// light, where the paper is already close to white. Stronger on the
-        /// top and bottom edges than on the sides.
-        public static let paneRimTopDark: CGFloat = 0.25
-        public static let paneRimBottomDark: CGFloat = 0.23
-        public static let paneRimSideDark: CGFloat = 0.11
-        public static let paneRimLightTopShade: CGFloat = 0.004
-        public static let paneRimLightSideShade: CGFloat = 0.02
-        /// How far the outer line darkens `Surface.window`.
-        public static let paneOuterLineShadeDark: CGFloat = 0.35
-        public static let paneOuterLineShadeLight: CGFloat = 0.05
-        /// Render-check bounds for the rim's step above the paper. The upper
-        /// bound keeps the rim quieter than the measured target highlight;
-        /// the lower bound catches a rim that vanished.
-        public static let paneRimMinimumStepDark: Int = 20
-        public static let paneRimMinimumStepLight: Int = 1
-        public static let paneRimMaximumStepDark: Int = 58
-        public static let paneRimMaximumStepLight: Int = 8
-
-        public static var paneGlowTop: NSColor {
-            overlayColor(dark: paneGlowTopDark, light: paneGlowTopLight)
-        }
-        public static var paneGlowBottom: NSColor {
-            overlayColor(dark: paneGlowBottomDark, light: paneGlowBottomLight)
-        }
-        public static var paneGlowSide: NSColor {
-            overlayColor(dark: paneGlowSideDark, light: paneGlowSideLight)
-        }
-        public static var paneRimTop: NSColor {
-            rimColor(darkAlpha: paneRimTopDark, lightShade: paneRimLightTopShade)
-        }
-        public static var paneRimBottom: NSColor {
-            rimColor(darkAlpha: paneRimBottomDark, lightShade: paneRimLightTopShade)
-        }
-        public static var paneRimSide: NSColor {
-            rimColor(darkAlpha: paneRimSideDark, lightShade: paneRimLightSideShade)
-        }
-        /// The outer line: the window base darkened so it stays darker than
-        /// the backdrop in both appearances.
-        public static var paneOuterLine: NSColor {
-            NSColor(name: nil) { appearance in
-                var result = Surface.window
-                appearance.performAsCurrentDrawingAppearance {
-                    let dark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                    let fraction = dark ? paneOuterLineShadeDark : paneOuterLineShadeLight
-                    let window = Surface.window.usingColorSpace(.sRGB) ?? Surface.window
-                    result = window.blended(withFraction: fraction, of: .black) ?? window
-                }
-                return result
-            }
-        }
-
-        /// The rim style the card's edge closure installs.
-        public static var paneRimStyle: WorkspacePaneRimStyle {
-            WorkspacePaneRimStyle(
-                glowDepth: paneGlowDepth,
-                rimWidth: paneRimWidth,
-                outerLineWidth: paneOuterLineWidth,
-                glowTop: paneGlowTop,
-                glowBottom: paneGlowBottom,
-                glowSide: paneGlowSide,
-                rimTop: paneRimTop,
-                rimBottom: paneRimBottom,
-                rimSide: paneRimSide,
-                outerLine: paneOuterLine,
-                increaseContrastWidth: Line.paneEdgeIncreaseContrast,
-                increaseContrastColor: Line.paneEdgeIncreaseContrastColor
-            )
-        }
-
-        private static func overlayColor(dark darkAlpha: CGFloat, light lightAlpha: CGFloat) -> NSColor {
-            NSColor(name: nil) { appearance in
-                var result = NSColor.textBackgroundColor
-                appearance.performAsCurrentDrawingAppearance {
-                    let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                    let base = isDark ? NSColor.labelColor : NSColor.textBackgroundColor
-                    let resolved = base.usingColorSpace(.sRGB) ?? base
-                    result = resolved.withAlphaComponent(isDark ? darkAlpha : lightAlpha)
-                }
-                return result
-            }
-        }
-
-        private static func rimColor(darkAlpha: CGFloat, lightShade: CGFloat) -> NSColor {
-            NSColor(name: nil) { appearance in
-                var result = NSColor.textBackgroundColor
-                appearance.performAsCurrentDrawingAppearance {
-                    let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                    if isDark {
-                        let base = NSColor.labelColor.usingColorSpace(.sRGB) ?? .labelColor
-                        result = base.withAlphaComponent(darkAlpha)
-                    } else {
-                        let base = NSColor.textBackgroundColor.usingColorSpace(.sRGB)
-                            ?? .textBackgroundColor
-                        result = base.blended(withFraction: lightShade, of: .black) ?? base
-                    }
-                }
-                return result
-            }
-        }
+        /// The paper tint alpha of the system glass card on macOS 26 and
+        /// later. Dark key-window clear glass with the paper tint at this alpha
+        /// measures 30 (unfocused) and 28 (focused) against the 40 window base,
+        /// 75% and 70%, inside the target's 66–76%. Light non-key regular glass
+        /// measures 220 against the 246 base. Measured in `docs/design.md` and
+        /// D80.
+        public static let paneTintAlpha: CGFloat = 0.58
+        /// How much the focused card's system glass tint moves the alpha. Both
+        /// styles darken as the tint alpha rises, so the focused step adds this
+        /// to render the focused card 1–2 levels darker. Measured in
+        /// `docs/design.md` and D80.
+        public static let paneFocusTintAlphaStep: CGFloat = 0.03
     }
 
     /// The system fills for pointer states. They differ from the pane paper in
@@ -471,17 +367,19 @@ public enum DesignTokens {
     // MARK: Lines and alpha
 
     public enum Line {
-        /// The 0.5 pt hairline the Settings mini-window previews and tile art
-        /// stroke. Pane cards use the `Glass` rim tokens instead.
+        /// The 0.5 pt `separatorColor` hairline a comfortable pane card draws
+        /// below macOS 26 and in Paper; the Settings mini-window previews and
+        /// tile art use the same width.
         public static let paneEdge: CGFloat = 0.5
         /// The compact pane divider: one device pixel in `separatorColor`,
         /// AppKit's thin split-view divider look. The split view draws it
         /// between flush panes with no backdrop gap.
         public static let compactDivider: CGFloat = 1
-        /// Increase Contrast replaces the rim with this plain separator edge.
+        /// Increase Contrast widens the plain separator edge to this width and
+        /// forces Paper, so no card uses glass.
         public static let paneEdgeIncreaseContrast: CGFloat = 1
         /// How far Increase Contrast blends the edge from `separatorColor`
-        /// toward `labelColor`, stronger than the quiet rim in both
+        /// toward `labelColor`, stronger than the rest hairline in both
         /// appearances.
         public static let paneEdgeIncreaseContrastLabelBlend: CGFloat = 0.25
         /// The Increase Contrast pane hairline.
@@ -1316,22 +1214,31 @@ public enum DesignTokens {
 
     // MARK: Helpers
 
-    /// One quiet glass rim around a comfortable pane card: an inner glow, a
-    /// top-lit rim highlight and a darker outer line, all resolved again when
-    /// the appearance changes. Pass `showsEdge` false in compact spacing,
-    /// where the split view draws the one divider between flush panes;
-    /// `increaseContrast` replaces the rim with the plain separator edge.
+    /// One plain `separatorColor` hairline around a comfortable pane card,
+    /// wider and stronger with Increase Contrast. Pass `showsEdge` false in
+    /// compact spacing, where the split view draws the one divider between
+    /// flush panes, and on macOS 26 and later where system glass draws its own
+    /// edge.
     @MainActor
     public static func applyPaneEdge(
         to view: NSView,
         showsEdge: Bool = true,
         increaseContrast: Bool = false
     ) {
-        WorkspacePaneRimRenderer.apply(
+        WorkspacePaneEdgeRenderer.apply(
             to: view,
-            style: Glass.paneRimStyle,
+            style: edgeStyle,
             showsEdge: showsEdge,
             increaseContrast: increaseContrast
+        )
+    }
+
+    private static var edgeStyle: WorkspacePaneEdgeStyle {
+        WorkspacePaneEdgeStyle(
+            width: Line.paneEdge,
+            color: .separatorColor,
+            increaseContrastWidth: Line.paneEdgeIncreaseContrast,
+            increaseContrastColor: Line.paneEdgeIncreaseContrastColor
         )
     }
 }
