@@ -320,8 +320,22 @@ enum LiveGlassChecks {
             window.contentView = nil
             window.close()
         }
-        guard NSApp.isActive, NSRunningApplication.current.isActive, window.isKeyWindow else {
-            return .skipped("the app could not become active and key (no active GUI session)")
+        let frontmost = NSWorkspace.shared.frontmostApplication
+        let onScreen = (CGWindowListCopyWindowInfo(
+            [.optionOnScreenOnly, .excludeDesktopElements],
+            kCGNullWindowID
+        ) as? [[String: Any]] ?? []).contains {
+            ($0[kCGWindowNumber as String] as? Int) == window.windowNumber
+        }
+        guard NSApp.isActive,
+              NSRunningApplication.current.isActive,
+              frontmost?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
+              window.isKeyWindow,
+              window.isMainWindow,
+              NSApp.keyWindow === window,
+              onScreen
+        else {
+            return .skipped("the app could not become the frontmost active key window")
         }
 
         guard let image = captureOwnWindow(CGWindowID(window.windowNumber)) else {
@@ -425,6 +439,7 @@ enum LiveGlassChecks {
                 gapB.hex, gapB.luminance
             ),
             "corner distances \(cornerDistances) worst \(worst?.hex ?? "-") controls peak \(String(format: "%.1f", controlsPeak))",
+            "session OS \(ProcessInfo.processInfo.operatingSystemVersionString) scale \(String(format: "%.1f", scale)) front \(frontmost?.localizedName ?? "-") onScreen \(onScreen)",
         ]
         return .measured(Measurements(
             shot: shot,
