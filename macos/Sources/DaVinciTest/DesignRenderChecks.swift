@@ -1800,13 +1800,15 @@ enum DesignRenderChecks {
     ) -> (problems: [String], summary: String) {
         let savedChrome = WorkspaceChrome.current
         let savedFallback = GlassSurface.forcesFallback
+        let savedIncreaseContrast = WorkspaceMotion.increaseContrastOverride
+        let savedReduceTransparency = WorkspaceMotion.reduceTransparencyOverride
         var problems: [String] = []
         var notes: [String] = []
         defer {
             WorkspaceChrome.current = savedChrome
             GlassSurface.forcesFallback = savedFallback
-            WorkspaceMotion.increaseContrastOverride = nil
-            WorkspaceMotion.reduceTransparencyOverride = nil
+            WorkspaceMotion.increaseContrastOverride = savedIncreaseContrast
+            WorkspaceMotion.reduceTransparencyOverride = savedReduceTransparency
         }
         var chrome = savedChrome
         chrome.makePaneSurface = { content, radius, tint in
