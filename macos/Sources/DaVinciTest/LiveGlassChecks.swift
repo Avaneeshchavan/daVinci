@@ -36,6 +36,11 @@ enum LiveGlassChecks {
         print("skip: live composite requires the macOS 26 SDK")
         return 0
         #endif
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        guard version.majorVersion >= 27 else {
+            print("skip: live composite: the measured targets are macOS 27 system glass (host is macOS \(version.majorVersion).\(version.minorVersion))")
+            return 0
+        }
         guard !NSScreen.screens.isEmpty else {
             print("skip: live composite: no window server session")
             return 0
