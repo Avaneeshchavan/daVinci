@@ -2508,3 +2508,93 @@ and leaves the Weight picker showing only faces the font really ships.
 
 **Revisit** if the owner wants a wider range, a different default, or the
 shader moves to linear-space blending with a target format change.
+## D88 — Ship agent-native as a preview in one six-hour push
+
+**Accepted 2026-12-21.** The owner wants agent control, Ask daVinci and whole-Mac control shipped very fast, as a free, open-source preview that draws contributors in, rather than polished over weeks. Milestone F is rebuilt as [the agent-native push](agent-native-push.md):
+- contracts written up front;
+- a skeleton merged first;
+- 16 parallel tasks with exclusive paths, then 5 integration tasks and 2 fixers;
+- merge on green;
+- a cut list at hour four.
+
+Every feature is labelled Preview. A task is done when its tests pass in `scripts/check` and CI is green. The product bar's soak and measured evidence follow the push, and each task records the speeds it saw. Safety isn't reduced for speed: the consent table, the gate, Esc twice, secure-field rules and rule 9 hold from the first commit.
+
+## D89 — The Ask brain is a pane program, and Codex signs itself in
+
+**Accepted 2026-12-21.** Supersedes the daemon-hosted brain adapter in the earlier plan.
+
+- **The relay.** The ChatGPT-plan brain is the person's own installed Codex, run as `codex app-server` by `davinci brain`, a pane program that the daemon starts in a hidden window. The relay passes JSON-RPC lines between Codex and the app over the app endpoint.
+- **Rules.**
+  - The daemon owns the relay like any pane program (rule 1).
+  - It gains no new code or protocol, and never sees the traffic (rules 7 and 9).
+  - Codex's process tree belongs to the pane.
+- **Sign-in.** Codex signs in by itself (`codex login`, run in a visible pane from Settings › Ask). daVinci never reads, copies or stores the token, which is simpler and safer than completing OpenAI's sign-in flow in the app.
+- **Locked down.** Codex runs with its shell, apps, plugins, browser, computer use and web search off, a read-only sandbox, approvals never granted, ephemeral threads, and one tool that returns daVinci steps. Any other tool or approval request ends the turn.
+- **API keys and local models** need no child: the app calls the provider over HTTPS or loopback with `URLSession`, and keeps keys in the Keychain.
+- **Claude** stays the person-run Claude Code pane with `davinci mcp`, or an Anthropic API key. A daVinci-started subscription `claude` waits for Anthropic's written answer.
+
+## D90 — The app endpoint reuses the daemon's frames on its own socket
+
+**Accepted 2026-12-21.** Refines the app endpoint in [agents](agents.md#the-app-endpoint).
+
+- **The socket.** `app.sock`, in the daemon socket's `run` directory.
+- **The wire.** The same 24-byte frame header, handshake frames, control JSON rules and limits as the [protocol](protocol.md#app-endpoint).
+- **Why.** The CLI and `davinci mcp` reuse their frame code, the fuzz targets apply unchanged, and nothing new is invented on the wire. Panes find the socket from `DAVINCI_SOCKET`'s directory, so the daemon and the pane environment don't change.
+
+## D91 — Agents run agents through panes, and talk by typing
+
+**Accepted 2026-12-21.**
+
+- **Spawn.** `davinci agent spawn` starts any configured agent (`agents.<name>.command`) or command in a split, tab or window, optionally in a new git worktree from `davinci worktree add`.
+- **Message.** A message to another agent is typed into its pane, prefixed with the sender's name and pane, followed by Enter. `--wait` returns the new output once the pane is quiet.
+- **Why.** This works with every harness without its cooperation, the person sees every message, and it needs only existing daemon methods.
+- **Consent.** Typing into a pane the agent didn't create needs the person's go-ahead.
+- **Worktrees.** They are never removed while dirty without `--force`, and branches are never deleted.
+- **Later.** A structured channel between agents can come later if typed messages prove too lossy.
+
+## D92 — Whole-Mac preview: Accessibility first, Drive opt-in, a rule-based gate
+
+**Accepted 2026-12-21.** For the preview, whole-Mac requests act through the best path available:
+1. daVinci's own actions;
+2. the target app's Accessibility elements;
+3. app-targeted events;
+4. Drive, only after the person turns it on.
+
+- **Frames.** They are change-gated captures of the target app by default.
+- **The gate.** It is rule-based, with no separate decision model. It always asks before:
+  - sending, deleting, paying or anything with credentials;
+  - quit and close shortcuts;
+  - multi-line typing and mail drafts;
+  - pressing an element named with a risk word.
+
+  It denies typing destructive shell text into terminals and anything aimed at a secure field.
+- **Before acting.** Every acting step moves the companion first.
+- **Stop.** Esc twice, or the person's own input in Drive, stops everything and releases held keys and buttons.
+- **Later.** A decision model, per-app notes and drawing tools come after the preview.
+
+## D96 — Ask talks at the pointer, and everything it shows can be changed
+
+**Accepted 2026-12-21.** Ask has no fixed panel. It shows what it hears and says in a glass bubble beside the companion, writes answers in cards beside what they're about, draws marks on the target window, and asks for confirmation at the target. A menu bar status item holds Stop and the step list.
+
+- **Why.** The person's eyes are on the pointer and the target, not on the top of the screen. A card beside the thing it explains reads faster than a panel elsewhere.
+- **Full control.** Every card and mark has an id. The person, by voice, and the model, by `edit`, `move`, `pin` and `erase`, can resize, recolour (system colours only), move, pin or close it. Defaults are ordinary settings.
+- **Never restylable:** the confirmation card. A model must not be able to hide its own warning.
+- **Native.** Cards are non-activating `NSPanel`s with `GlassSurface`, tokens and AppKit controls; they are excluded from capture.
+
+## D97 — Speed comes from skipping, overlapping and streaming, not from extra models
+
+**Accepted 2026-12-21.** Nearly all of a request's delay is the model's time to first token, so Ask:
+1. runs instant commands, generated from the action catalog and config schema, with no model;
+2. starts a speculative turn on the stable partial transcript, running only `read` and `view` steps until the final text confirms it;
+3. parses steps from the streamed message text line by line, including on the Codex route;
+4. keeps provider connections warm, pre-starts the next Codex thread and keeps the fixed prompt prefix first so providers can cache it;
+5. uses no separate decision or grounding model: the gate is local rules, and targets are named elements found in the accessibility tree.
+
+Live mode, with a realtime model and the person's API key, is the opt-in route that acts while the person is still talking. Each run records key-up, first feedback, first action and done times, without content, so speed is measured and not assumed.
+
+## D98 — Every model route, Apple speech by default, setup in Settings
+
+**Accepted 2026-12-21.**
+- **Brains:** ChatGPT plan through the person's Codex; Claude through the person's Claude Code; OpenAI and Anthropic keys; any OpenAI-compatible provider or router at any HTTPS base URL with a key; local servers on loopback. Model lists always come from the provider.
+- **Voice:** Apple's on-device recognizer by default (`SpeechAnalyzer` on macOS 26 and later, `SFSpeechRecognizer` on-device before), with vocabulary hints read from the app. A local speech server or cloud speech with a key are options; a cloud engine is labelled as leaving the Mac. Downloading speech models inside the app needs its own decision and license notices.
+- **Setup:** a few native first-run cards appear only when a step needs them (microphone, picking a brain, other-app permissions). Everything else is in Settings › Ask daVinci and Settings › Agents. Secrets, sign-ins, Live mode and permissions are person-only: no agent or Ask step can read or change them.
