@@ -48,11 +48,13 @@ public enum GlassSurface {
     /// glass draws a bright edge rim inside the card and, in light, its own
     /// near-opaque white body passes only about a sixth of the window's
     /// backdrop; keeping the paper opaque enough to flatten that rim also
-    /// closed the backdrop to 0 levels. The behind-window material has no
-    /// edge of its own, carries the measured tones and passes the 8–14 level
-    /// leak at `Surface.paneGlassTint` (D87). Compact cards are square and
-    /// share the split view's one divider, so they keep the same material
-    /// with no edge of their own.
+    /// closed the backdrop to 0 levels. Re-measured for D94, clear glass lit
+    /// the top and bottom edges only and widened the side and stacked gap
+    /// bands, so it still does not match the six equal bands or the side
+    /// profile. The behind-window material has no edge of its own, carries the
+    /// measured tones and passes the 3–8 level leak at `Surface.paneGlassTint`
+    /// (D87, D94). Compact cards are square and share the split view's one
+    /// divider, so they keep the same material with no edge of their own.
     public static func makePane(cornerRadius: CGFloat) -> WorkspacePaneSurface {
         let material = NSVisualEffectView()
         material.material = DesignRules.paneSurfaceMaterial

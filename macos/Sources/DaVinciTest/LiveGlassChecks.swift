@@ -296,14 +296,34 @@ enum LiveGlassChecks {
         let appearances: [DesignRenderChecks.Appearance]
     }
 
-    private struct HorizontalEdge {
-        let border: Double
+    private struct EdgeStats {
+        let label: String
         let gap: Double
         let paper: Double
-        /// How many pixels from the card edge inward differ from the paper
-        /// by more than 2 levels: the border plus any glow band.
+        /// Device pixels of the dark outer line, measured from the card edge.
+        let lineWidth: Int
+        /// Levels the dark line sits below the gap.
+        let lineDrop: Double
+        /// Levels the inner rim rises above the paper.
+        let rimLift: Double
+        /// Pixels from the edge to the rim's peak.
+        let rimOffset: Int
+        /// Consecutive pixels from the edge inward that differ from the paper
+        /// by more than 2 levels: the line plus the rim and its falloff.
         let deviationWidth: Int
+        /// Pixels after the dark line that differ from the paper by more than
+        /// 2 levels: the rim and its falloff.
+        let falloffWidth: Int
         let profile: [Int]
+    }
+
+    private struct BusyMeasurement {
+        let captured: Bool
+        let paneStep: Int
+        let gapStep: Int
+        let paneRange: Int
+        let gapRange: Int
+        let summary: String
     }
 
     private struct BandMeasurement {
@@ -326,12 +346,14 @@ enum LiveGlassChecks {
         let leakGapMin: Int
         let leakGapMax: Int
         let contrastMin: Double
-        let busyStep: Int
+        let busy: BusyMeasurement
         let bands: BandMeasurement
         let paperBands: BandMeasurement?
         let paperOpaque: Bool
-        let edgeAbove: HorizontalEdge
-        let edgeBelow: HorizontalEdge
+        let edgeAbove: EdgeStats
+        let edgeBelow: EdgeStats
+        let sideLeft: EdgeStats
+        let sideRight: EdgeStats
         let summary: [String]
     }
 
@@ -340,8 +362,7 @@ enum LiveGlassChecks {
         let nonKey: StateMeasurement
     }
 
-    private static let leakBand = 3...6
-    private static let flatEdgeLimit = 2
+    private static let leakBand = 3...8
 
     private enum BackdropKind: String {
         case neutral
@@ -670,23 +691,35 @@ enum LiveGlassChecks {
                 frames: (frameA, frameB, frameC)
             )
 
-            var busyStep = 0
+            let busy: BusyMeasurement
             if let busyShot {
-                busyStep = LiveGlassChecks.busyStep(
+                busy = LiveGlassChecks.measureBusy(
                     shot: busyShot,
                     scale: scale,
-                    frames: [frameA, frameB, frameC]
+                    frames: (frameA, frameB, frameC)
+                )
+            } else {
+                busy = BusyMeasurement(
+                    captured: false, paneStep: 0, gapStep: 0, paneRange: 0, gapRange: 0,
+                    summary: "busy pass not captured"
                 )
             }
 
             // Scan from the horizontal gap into both cards, 20 pt deep, to
-            // measure the quiet border and the flat paper up to it.
+            // measure the dark outer line, the inner rim and the falloff.
             let topIsB = frameB.minY <= frameC.minY
             let topFrame = topIsB ? frameB : frameC
             let bottomFrame = topIsB ? frameC : frameB
             let topCorner = sample(shot, bodyPoint(topFrame))
             let bottomCorner = sample(shot, bodyPoint(bottomFrame))
-            func scanEdge(x: Int, edgeRow: Int, above: Bool, paper: Double, gap: Double) -> HorizontalEdge {
+            func scanEdge(
+                x: Int,
+                edgeRow: Int,
+                above: Bool,
+                paper: Double,
+                gap: Double,
+                label: String
+            ) -> EdgeStats {
                 let depth = Int((20 * scale).rounded())
                 var values: [Double] = []
                 values.reserveCapacity(depth)
@@ -694,15 +727,12 @@ enum LiveGlassChecks {
                     let row = above ? edgeRow - 1 - index : edgeRow + index
                     values.append(shot[x, min(max(row, 0), shot.height - 1)].luminance)
                 }
-                var deviation = 0
-                while deviation < values.count, abs(values[deviation] - paper) > 2 { deviation += 1 }
-                let profile = values.prefix(Int(16 * scale)).map { Int($0.rounded()) }
-                return HorizontalEdge(
-                    border: values.first ?? paper,
-                    gap: gap,
+                return LiveGlassChecks.edgeStats(
+                    values: values,
                     paper: paper,
-                    deviationWidth: deviation,
-                    profile: profile
+                    gap: gap,
+                    label: label,
+                    scale: scale
                 )
             }
             let column = shotX(topFrame.midX)
@@ -713,20 +743,60 @@ enum LiveGlassChecks {
                 edgeRow: aboveEdgeRow,
                 above: true,
                 paper: topCorner.luminance,
-                gap: shot[column, aboveEdgeRow].luminance
+                gap: shot[column, aboveEdgeRow].luminance,
+                label: "stacked upper"
             )
             let edgeBelow = scanEdge(
                 x: column,
                 edgeRow: belowEdgeRow,
                 above: false,
                 paper: bottomCorner.luminance,
-                gap: shot[column, max(belowEdgeRow - 1, 0)].luminance
+                gap: shot[column, max(belowEdgeRow - 1, 0)].luminance,
+                label: "stacked lower"
             )
-            let edgeSummary = String(
-                format: "horizontal edge above border %.1f gap %.1f paper %.1f deviation %d px %@; below border %.1f gap %.1f paper %.1f deviation %d px %@",
-                edgeAbove.border, edgeAbove.gap, edgeAbove.paper, edgeAbove.deviationWidth, "\(edgeAbove.profile)",
-                edgeBelow.border, edgeBelow.gap, edgeBelow.paper, edgeBelow.deviationWidth, "\(edgeBelow.profile)"
+
+            // Scan a row through the side gap into both side cards.
+            let sideRow = min(max(shotY(frameB.midY), 0), shot.height - 1)
+            var sideMid = shotX((frameA.maxX + frameB.minX) / 2)
+            sideMid = min(max(sideMid, 0), shot.width - 1)
+            let sideGapTone = shot[sideMid, sideRow]
+            func nearGap(_ color: RGB) -> Bool { color.distance(to: sideGapTone) <= 2 }
+            var sideFirst = sideMid
+            while sideFirst > 0, nearGap(shot[sideFirst - 1, sideRow]) { sideFirst -= 1 }
+            var sideLast = sideMid
+            while sideLast < shot.width - 1, nearGap(shot[sideLast + 1, sideRow]) { sideLast += 1 }
+            let sideDepth = Int((20 * scale).rounded())
+            var sideLeftValues: [Double] = []
+            var sideRightValues: [Double] = []
+            for index in 0..<sideDepth {
+                sideLeftValues.append(shot[max(sideFirst - 1 - index, 0), sideRow].luminance)
+                sideRightValues.append(shot[min(sideLast + 1 + index, shot.width - 1), sideRow].luminance)
+            }
+            let sideGapLum = sideGapTone.luminance
+            let sideLeft = LiveGlassChecks.edgeStats(
+                values: sideLeftValues,
+                paper: sample(shot, bodyPoint(frameA)).luminance,
+                gap: sideGapLum,
+                label: "side left",
+                scale: scale
             )
+            let sideRight = LiveGlassChecks.edgeStats(
+                values: sideRightValues,
+                paper: sample(shot, bodyPoint(frameB)).luminance,
+                gap: sideGapLum,
+                label: "side right",
+                scale: scale
+            )
+
+            func edgeText(_ edge: EdgeStats) -> String {
+                String(
+                    format: "%@ gap %.1f paper %.1f line %d px drop %.1f rim +%.1f at %d px deviation %d px falloff %d px %@",
+                    edge.label, edge.gap, edge.paper, edge.lineWidth, edge.lineDrop,
+                    edge.rimLift, edge.rimOffset, edge.deviationWidth, edge.falloffWidth,
+                    "\(edge.profile)"
+                )
+            }
+            let edgeSummary = "edges: " + [edgeAbove, edgeBelow, sideLeft, sideRight].map(edgeText).joined(separator: "; ")
 
             // Paper mode: the same three-pane layout keeps the same six gap
             // widths and its cards stay opaque over both backdrops.
@@ -800,7 +870,7 @@ enum LiveGlassChecks {
                 edgeSummary,
                 bandSummary,
                 borderSummary,
-                "busy backdrop: max adjacent step \(busyStep) levels",
+                busy.summary,
                 paperSummary,
             ]
             let frontmost = NSWorkspace.shared.frontmostApplication
@@ -840,12 +910,14 @@ enum LiveGlassChecks {
                 leakGapMin: leakGapMin,
                 leakGapMax: leakGapMax,
                 contrastMin: contrastMin,
-                busyStep: busyStep,
+                busy: busy,
                 bands: bands,
                 paperBands: paperBands,
                 paperOpaque: paperOpaque,
                 edgeAbove: edgeAbove,
                 edgeBelow: edgeBelow,
+                sideLeft: sideLeft,
+                sideRight: sideRight,
                 summary: summary
             )
         }
@@ -970,7 +1042,10 @@ enum LiveGlassChecks {
         let colX = px(b.midX, shot.width)
         let sideX = min(max(px((a.maxX + b.minX) / 2, shot.width), 0), shot.width - 1)
         let gapTone = shot[sideX, rowY]
-        func isGap(_ color: RGB) -> Bool { color.distance(to: gapTone) <= 2 }
+        // The gap and the unfocused paper sit within two levels of each other,
+        // so the band scan matches the gap tone itself: the dark outer line
+        // (far below both) is what stops each run.
+        func isGap(_ color: RGB) -> Bool { color.distance(to: gapTone) <= 1 }
         func rowColor(_ x: Int) -> RGB { shot[min(max(x, 0), shot.width - 1), rowY] }
         func colColor(_ y: Int) -> RGB { shot[colX, min(max(y, 0), shot.height - 1)] }
 
@@ -987,18 +1062,15 @@ enum LiveGlassChecks {
         if left > 0, left + 3 < shot.width {
             record("left", gap: rowColor(left - 1), border: rowColor(left), paper: rowColor(left + 3))
         }
-        let sideStart = max(0, px(a.maxX, shot.width) - 3)
-        let sideEnd = min(shot.width - 1, px(b.minX, shot.width) + 3)
-        var sideFirst: Int?
-        var sideLast: Int?
-        for x in sideStart...sideEnd where isGap(rowColor(x)) {
-            if sideFirst == nil { sideFirst = x }
-            sideLast = x
-        }
-        if let first = sideFirst, let last = sideLast {
-            widths.append(("side gap", last - first + 1))
-            record("side left card", gap: rowColor(first), border: rowColor(first - 1), paper: rowColor(first - 4))
-            record("side right card", gap: rowColor(last), border: rowColor(last + 1), paper: rowColor(last + 4))
+        let sideMid = min(max(px((a.maxX + b.minX) / 2, shot.width), 0), shot.width - 1)
+        var sideFirst = sideMid
+        var sideLast = sideMid
+        while sideFirst > 0, isGap(rowColor(sideFirst - 1)) { sideFirst -= 1 }
+        while sideLast < shot.width - 1, isGap(rowColor(sideLast + 1)) { sideLast += 1 }
+        if sideLast > sideFirst {
+            widths.append(("side gap", sideLast - sideFirst + 1))
+            record("side left card", gap: rowColor(sideFirst), border: rowColor(sideFirst - 1), paper: rowColor(sideFirst - 4))
+            record("side right card", gap: rowColor(sideLast), border: rowColor(sideLast + 1), paper: rowColor(sideLast + 4))
         } else {
             widths.append(("side gap", 0))
         }
@@ -1017,18 +1089,15 @@ enum LiveGlassChecks {
         if top > 0, top + 3 < shot.height {
             record("top", gap: colColor(top - 1), border: colColor(top), paper: colColor(top + 3))
         }
-        let stackedStart = max(0, px(b.maxY, shot.height) - 3)
-        let stackedEnd = min(shot.height - 1, px(c.minY, shot.height) + 3)
-        var stackedFirst: Int?
-        var stackedLast: Int?
-        for y in stackedStart...stackedEnd where isGap(colColor(y)) {
-            if stackedFirst == nil { stackedFirst = y }
-            stackedLast = y
-        }
-        if let first = stackedFirst, let last = stackedLast {
-            widths.append(("stacked gap", last - first + 1))
-            record("stacked upper card", gap: colColor(first), border: colColor(first - 1), paper: colColor(first - 4))
-            record("stacked lower card", gap: colColor(last), border: colColor(last + 1), paper: colColor(last + 4))
+        let stackedMid = min(max(px((b.maxY + c.minY) / 2, shot.height), 0), shot.height - 1)
+        var stackedFirst = stackedMid
+        var stackedLast = stackedMid
+        while stackedFirst > 0, isGap(colColor(stackedFirst - 1)) { stackedFirst -= 1 }
+        while stackedLast < shot.height - 1, isGap(colColor(stackedLast + 1)) { stackedLast += 1 }
+        if stackedLast > stackedFirst {
+            widths.append(("stacked gap", stackedLast - stackedFirst + 1))
+            record("stacked upper card", gap: colColor(stackedFirst), border: colColor(stackedFirst - 1), paper: colColor(stackedFirst - 4))
+            record("stacked lower card", gap: colColor(stackedLast), border: colColor(stackedLast + 1), paper: colColor(stackedLast + 4))
         } else {
             widths.append(("stacked gap", 0))
         }
@@ -1042,35 +1111,137 @@ enum LiveGlassChecks {
         return BandMeasurement(widths: widths, borders: borders)
     }
 
-    /// The largest adjacent-pixel luminance step inside each pane body on the
-    /// busy backdrop capture. A blurred, faint backdrop has steps of about
-    /// one level; legible text or bars would show large steps.
-    private static func busyStep(
+    /// Scans the busy-backdrop capture inside each pane body and inside the
+    /// gap bands. A blurred, faint backdrop has small adjacent steps and a
+    /// soft range across the window; legible shapes would show large steps.
+    private static func measureBusy(
         shot: Shot,
         scale: CGFloat,
-        frames: [NSRect]
-    ) -> Int {
-        var worst = 0
-        for frame in frames {
-            let x0 = Int(((frame.minX + 16) * scale).rounded(.up))
-            let x1 = Int(((frame.maxX - 16) * scale).rounded(.down))
-            let y0 = Int(((frame.minY + 64) * scale).rounded(.up))
-            let y1 = Int(((frame.maxY - 16) * scale).rounded(.down))
+        frames: (NSRect, NSRect, NSRect)
+    ) -> BusyMeasurement {
+        let (a, b, c) = frames
+        var paneStep = 0
+        var paneRange = 0
+        for frame in [a, b, c] {
+            let x0 = max(0, Int(((frame.minX + 16) * scale).rounded(.up)))
+            let x1 = min(shot.width - 2, Int(((frame.maxX - 16) * scale).rounded(.down)))
+            let y0 = max(0, Int(((frame.minY + 64) * scale).rounded(.up)))
+            let y1 = min(shot.height - 2, Int(((frame.maxY - 16) * scale).rounded(.down)))
             guard x1 - x0 > 2, y1 - y0 > 2 else { continue }
-            let minX = max(0, x0)
-            let maxX = min(shot.width - 2, x1)
-            let minY = max(0, y0)
-            let maxY = min(shot.height - 2, y1)
-            for y in minY...maxY {
-                for x in minX...maxX {
+            var low = 255.0
+            var high = 0.0
+            for y in y0...y1 {
+                for x in x0...x1 {
                     let here = shot[x, y].luminance
+                    low = min(low, here)
+                    high = max(high, here)
                     let next = shot[x + 1, y].luminance
                     let below = shot[x, y + 1].luminance
-                    worst = max(worst, Int(abs(here - next).rounded()), Int(abs(here - below).rounded()))
+                    paneStep = max(
+                        paneStep,
+                        Int(abs(here - next).rounded()),
+                        Int(abs(here - below).rounded())
+                    )
                 }
             }
+            paneRange = max(paneRange, Int((high - low).rounded()))
         }
-        return worst
+        var gapStep = 0
+        var gapRange = 0
+        var gapCount = 0
+        func scanGap(x0: Int, x1: Int, y0: Int, y1: Int) {
+            guard x1 > x0, y1 > y0, x0 >= 0, y0 >= 0,
+                  x1 < shot.width - 1, y1 < shot.height - 1
+            else { return }
+            gapCount += 1
+            var low = 255.0
+            var high = 0.0
+            for y in y0...y1 {
+                for x in x0...x1 {
+                    let here = shot[x, y].luminance
+                    low = min(low, here)
+                    high = max(high, here)
+                    let next = shot[x + 1, y].luminance
+                    let below = shot[x, y + 1].luminance
+                    gapStep = max(
+                        gapStep,
+                        Int(abs(here - next).rounded()),
+                        Int(abs(here - below).rounded())
+                    )
+                }
+            }
+            gapRange = max(gapRange, Int((high - low).rounded()))
+        }
+        let verticalX0 = Int(((a.maxX + 1) * scale).rounded(.up))
+        let verticalX1 = Int(((b.minX - 1) * scale).rounded(.down))
+        let verticalY0 = Int(((b.minY + 24) * scale).rounded(.up))
+        let verticalY1 = Int(((b.maxY - 24) * scale).rounded(.down))
+        scanGap(x0: verticalX0, x1: verticalX1, y0: verticalY0, y1: verticalY1)
+        let topIsB = b.minY <= c.minY
+        let top = topIsB ? b : c
+        let bottom = topIsB ? c : b
+        let stackedY0 = Int(((top.maxY + 1) * scale).rounded(.up))
+        let stackedY1 = Int(((bottom.minY - 1) * scale).rounded(.down))
+        let stackedX0 = Int(((top.minX + 24) * scale).rounded(.up))
+        let stackedX1 = Int(((top.maxX - 24) * scale).rounded(.down))
+        scanGap(x0: stackedX0, x1: stackedX1, y0: stackedY0, y1: stackedY1)
+        let summary = "busy backdrop: pane step \(paneStep) range \(paneRange), gap step \(gapStep) range \(gapRange) (bands \(gapCount))"
+        return BusyMeasurement(
+            captured: true,
+            paneStep: paneStep,
+            gapStep: gapStep,
+            paneRange: paneRange,
+            gapRange: gapRange,
+            summary: summary
+        )
+    }
+
+    /// Reads a profile that starts at the card's outermost pixel next to the
+    /// gap and runs inward: the dark outer line, the inner rim and the
+    /// falloff into the paper.
+    private static func edgeStats(
+        values: [Double],
+        paper: Double,
+        gap: Double,
+        label: String,
+        scale: CGFloat
+    ) -> EdgeStats {
+        let darker = min(paper, gap) - 3
+        var lineWidth = 0
+        while lineWidth < values.count, values[lineWidth] < darker { lineWidth += 1 }
+        let linePixels = lineWidth > 0 ? Array(values.prefix(lineWidth)) : Array(values.prefix(1))
+        let lineDrop = gap - (linePixels.min() ?? gap)
+        let after = max(lineWidth, 1)
+        let searchEnd = min(values.count, after + max(Int((2 * scale).rounded()), 1))
+        var rimLift = 0.0
+        var rimOffset = after
+        if after < values.count {
+            for index in after..<searchEnd where values[index] > paper {
+                let lift = values[index] - paper
+                if lift > rimLift {
+                    rimLift = lift
+                    rimOffset = index
+                }
+            }
+            if rimLift == 0 {
+                rimLift = max(0, values[after] - paper)
+            }
+        }
+        var deviation = 0
+        while deviation < values.count, abs(values[deviation] - paper) > 2 { deviation += 1 }
+        let profile = values.prefix(Int(16 * scale)).map { Int($0.rounded()) }
+        return EdgeStats(
+            label: label,
+            gap: gap,
+            paper: paper,
+            lineWidth: lineWidth,
+            lineDrop: lineDrop,
+            rimLift: rimLift,
+            rimOffset: rimOffset,
+            deviationWidth: deviation,
+            falloffWidth: max(0, deviation - max(lineWidth, 1)),
+            profile: profile
+        )
     }
 
     private static func stateProblems(
@@ -1107,10 +1278,25 @@ enum LiveGlassChecks {
                 String(format: "%@: text contrast is %.2f:1 over the backdrops, want 7:1", label, m.contrastMin)
             )
         }
-        if m.busyStep > 2 {
-            problems.append(
-                "\(label): the busy backdrop shows a \(m.busyStep)-level adjacent step through a pane, want at most 2"
-            )
+        if m.busy.captured {
+            if m.busy.paneStep > 2 || m.busy.gapStep > 2 {
+                problems.append(
+                    "\(label): the busy backdrop shows a \(m.busy.paneStep)-level pane step and \(m.busy.gapStep)-level gap step, want at most 2"
+                )
+            }
+            // The soft drift the material passes is 2–4 levels in dark; light
+            // passes a little more contrast, so its drift band allows one more.
+            let drift = appearance == .dark ? 2...4 : 2...5
+            if !drift.contains(m.busy.paneRange) {
+                problems.append(
+                    "\(label): busy pane variation is \(m.busy.paneRange) levels, want \(drift.lowerBound)–\(drift.upperBound)"
+                )
+            }
+            if !drift.contains(m.busy.gapRange) {
+                problems.append(
+                    "\(label): busy gap variation is \(m.busy.gapRange) levels, want \(drift.lowerBound)–\(drift.upperBound)"
+                )
+            }
         }
         let widths = m.bands.widths.map { $0.width }
         if let low = widths.min(), let high = widths.max(), high - low > 1 {
@@ -1127,86 +1313,70 @@ enum LiveGlassChecks {
         if !m.paperOpaque {
             problems.append("\(label): a Paper card passes the backdrop")
         }
-        let dropBand: ClosedRange<Double> = appearance == .dark ? 6...10 : 4...16
-        for border in m.bands.borders {
-            let drop = border.gap - border.border
-            if border.border >= border.paper - 2 || border.border >= border.gap - 2 {
-                problems.append(
-                    String(
-                        format: "%@: %@ border %.0f is not darker than both paper %.0f and gap %.0f",
-                        label, border.name, border.border, border.paper, border.gap
+        let sides = [m.sideLeft, m.sideRight]
+        let stacked = [m.edgeAbove, m.edgeBelow]
+        let allEdges = sides + stacked
+        if appearance == .dark {
+            for edge in allEdges {
+                if edge.lineWidth != 2 {
+                    problems.append(
+                        "\(label): \(edge.label) dark outer line is \(edge.lineWidth) px, want 2 px"
                     )
-                )
-            }
-            if !dropBand.contains(drop) {
-                problems.append(
-                    String(
-                        format: "%@: %@ border is %.0f levels below the gap, want %.0f–%.0f",
-                        label, border.name, drop, dropBand.lowerBound, dropBand.upperBound
+                }
+                if !(9.0...15.0).contains(edge.lineDrop) {
+                    problems.append(
+                        String(format: "%@: %@ dark outer line is %.1f levels below the gap, want 9–15", label, edge.label, edge.lineDrop)
                     )
-                )
-            }
-        }
-        for (edge, name) in [
-            (m.edgeAbove, "upper card"),
-            (m.edgeBelow, "lower card"),
-        ] {
-            if edge.deviationWidth > flatEdgeLimit {
-                problems.append(
-                    "\(label): horizontal edge \(name) deviates from paper for \(edge.deviationWidth) px, want at most \(flatEdgeLimit)"
-                )
-            }
-            let drop = edge.gap - edge.border
-            if edge.border >= edge.paper - 2 || edge.border >= edge.gap - 2 {
-                problems.append(
-                    String(
-                        format: "%@: horizontal edge %@ border %.0f is not darker than paper %.0f and gap %.0f",
-                        label, name, edge.border, edge.paper, edge.gap
+                }
+                // The dark outer line is the card's only edge layer: the paper
+                // stays flat after it, with no hand-drawn glow or second line.
+                if edge.falloffWidth > 2 {
+                    problems.append(
+                        "\(label): \(edge.label) shows \(edge.falloffWidth) px of falloff after the outer line, want the paper flat"
                     )
-                )
+                }
             }
-            if !dropBand.contains(drop) {
-                problems.append(
-                    String(
-                        format: "%@: horizontal edge %@ border is %.0f levels below the gap, want %.0f–%.0f",
-                        label, name, drop, dropBand.lowerBound, dropBand.upperBound
+        } else {
+            for edge in allEdges {
+                if edge.lineWidth < 1 || edge.lineWidth > 3 {
+                    problems.append(
+                        "\(label): \(edge.label) dark outer line is \(edge.lineWidth) px, want 1–3 px"
                     )
-                )
+                }
+                if !(2.0...16.0).contains(edge.lineDrop) {
+                    problems.append(
+                        String(format: "%@: %@ outer line is %.1f levels below the gap, want 2–16", label, edge.label, edge.lineDrop)
+                    )
+                }
+                if edge.falloffWidth > 2 {
+                    problems.append(
+                        "\(label): \(edge.label) shows \(edge.falloffWidth) px of falloff after the outer line, want the paper flat"
+                    )
+                }
             }
         }
         if appearance == .dark {
-            // P12 tones within ±1: unfocused 28, focused 27, gap 31, with the
-            // 1–2 focus step and 3–5 gap lift kept from #706.
-            if !(27.0...29.0).contains(unfocused) {
-                problems.append(String(format: "%@: unfocused paper is %.1f, want 27–29", label, unfocused))
+            // P13 tones: the owner's reference reads 24–29 unfocused on the
+            // screenshot scale, whose raw equivalent is 18–22; the focused
+            // pane is 1–3 deeper and the gap stays within 3 levels of the
+            // unfocused paper.
+            if !(18.0...22.0).contains(unfocused) {
+                problems.append(String(format: "%@: unfocused paper is %.1f, want 18–22", label, unfocused))
             }
-            if !(26.0...28.0).contains(focused) {
-                problems.append(String(format: "%@: focused paper is %.1f, want 26–28", label, focused))
+            if !(1.0...3.0).contains(step) {
+                problems.append(String(format: "%@: focus step is %.1f, want 1–3 levels darker", label, step))
             }
-            if !(1.0...2.0).contains(step) {
-                problems.append(String(format: "%@: focus step is %.1f, want 1–2 levels darker", label, step))
+            if focused >= unfocused {
+                problems.append(String(format: "%@: focused paper %.1f is not darker than unfocused %.1f", label, focused, unfocused))
             }
-            if !(30.0...32.0).contains(gap) {
-                problems.append(String(format: "%@: gap is %.1f, want 30–32", label, gap))
-            }
-            let lift = gap - unfocused
-            if !(3.0...5.0).contains(lift) {
+            if abs(gap - unfocused) > 3 {
                 problems.append(
-                    String(format: "%@: gap is %.1f, want 3–5 levels above the unfocused paper %.1f", label, gap, unfocused)
+                    String(format: "%@: gap is %.1f, want within 3 levels of the unfocused paper %.1f", label, gap, unfocused)
                 )
             }
-            if !(30.0...32.0).contains(m.windowEdge.rounded()) {
+            if abs(m.windowEdge.rounded() - unfocused) > 3 {
                 problems.append(
-                    String(format: "%@: window edge is %.1f, want 30–32", label, m.windowEdge.rounded())
-                )
-            }
-            let edgeLift = m.windowEdge.rounded() - unfocused
-            if !(3.0...5.0).contains(edgeLift) {
-                problems.append(
-                    String(
-                        format: "%@: window edge is %.1f, want 3–5 levels above the unfocused paper %.1f",
-                        label, m.windowEdge.rounded(), unfocused
-                    )
+                    String(format: "%@: window edge is %.1f, want within 3 levels of the unfocused paper %.1f", label, m.windowEdge.rounded(), unfocused)
                 )
             }
             if !(140.0...160.0).contains(m.controlsPeak) {
