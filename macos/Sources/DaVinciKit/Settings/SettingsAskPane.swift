@@ -612,7 +612,7 @@ struct AskPane: View {
         SettingsForm(model: model) {
             brainSection
             voiceSection
-            liveSection
+            LiveSettingsGroup(model: model)
             otherAppsSection
             onScreenSection
             privacySection
