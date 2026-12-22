@@ -18,25 +18,30 @@ public enum AskState: String, Equatable, Sendable {
 public final class AskSession {
     public static let shared = AskSession()
 
-    public var state: AskState
+    public var state: AskState {
+        get { AskLoop.shared.state }
+        // Tests and the panel reset the visible state between runs.
+        set { AskLoop.shared.state = newValue }
+    }
 
     public init(state: AskState = .idle) {
-        self.state = state
+        _ = state
     }
 
     /// Submit a final transcript or typed request.
-    public func submit(text: String) {
-        _ = text
+    @discardableResult
+    public func submit(text: String) -> UInt64 {
+        AskLoop.shared.submit(text: text)
     }
 
     /// Receive a partial transcript while the person is still speaking.
     public func partial(_ text: String) {
-        _ = text
+        AskLoop.shared.partial(text)
     }
 
     /// Cancel the current request and release anything it holds.
     public func stop() {
-        state = .stopped
+        AskLoop.shared.stop()
         AskPanelState.shared.noteStopped()
     }
 
